@@ -228,7 +228,13 @@ button{font:inherit;color:inherit}
 @media(max-width:600px){.char-window{grid-template-columns:1fr}.char-stage{padding:10px 16px;grid-template-columns:1fr 1.15fr 1fr;grid-template-rows:auto;border-right:0;border-bottom:1px solid #776749}#charPreview{height:135px}.stage-foot{flex-direction:column;text-align:center}.world-name{font-size:21px}.char-controls{padding:18px}.char-controls h1{margin-bottom:13px}#characterForm{gap:10px}#arsenal{top:70px;bottom:auto;max-height:calc(100dvh - 160px)}}
 
 /* Inventory */
-#inventory{position:absolute;right:16px;bottom:112px;width:min(376px,calc(100vw - 32px));max-height:calc(100dvh - 124px);overflow:auto;padding:12px;z-index:1;pointer-events:auto;background:linear-gradient(180deg,#29251f,#141615)}
+#bagDock{--bag-bottom:14px;position:absolute;right:16px;bottom:var(--bag-bottom);z-index:1;display:flex;flex-direction:column;align-items:flex-end;width:min(376px,calc(100vw - 32px));max-height:calc(100dvh - var(--bag-bottom) - 16px)}
+#btnBag{display:flex;flex:none;align-items:center;gap:7px;min-height:44px;padding:4px 9px;border-color:#96754b;background:linear-gradient(180deg,#42332a,#211b18);box-shadow:0 2px 6px #0009}
+#btnBag:hover,#btnBag[aria-expanded=true]{border-color:#e6bf78;background:linear-gradient(180deg,#57412e,#29221b)}
+#bagIcon{display:grid;place-items:center;width:27px;height:29px;font-size:23px;line-height:1;filter:drop-shadow(0 1px 2px #000)}
+#bagFree{color:#f4dda9;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+#btnBag[data-full] #bagFree{color:#ffb6a0}
+#inventory{width:100%;margin-bottom:8px;overflow:auto;padding:12px;pointer-events:auto;background:linear-gradient(180deg,#29251f,#141615)}
 #inventory[hidden]{display:none}
 #inventory .ph{gap:10px;margin-bottom:10px}
 #inventoryCount{margin-left:auto;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
@@ -239,7 +245,22 @@ button{font:inherit;color:inherit}
 .bag-slot .quantity{position:absolute;right:4px;bottom:2px;color:#fff4d8;font:800 13px/1 'Alegreya Sans',sans-serif;text-shadow:0 1px 2px #000,0 0 4px #000}
 #inventoryDetail{display:flex;justify-content:space-between;align-items:baseline;gap:4px 10px;flex-wrap:wrap;min-height:26px;margin-top:8px;padding:6px 1px 0;border-top:1px solid var(--edge2);font-size:13px;color:var(--dim)}
 #inventoryName[data-item]{color:var(--ink);font-weight:700}
-@media (max-height:540px){#inventory{bottom:92px;max-height:calc(100dvh - 104px)}}
+@media (max-width:860px){#bagDock{--bag-bottom:112px}}
+/* Loot feedback */
+#lootNotices{display:grid;gap:6px;width:min(236px,100%);flex:none}
+#lootNotices:not(:empty){margin-bottom:8px}
+.loot-notice{display:grid;gap:4px;padding:8px 10px;background:linear-gradient(110deg,#352a20f5,#1c1c19f5);animation:loot-reveal .22s ease-out both}
+.loot-source{color:#e4c487;font:13px/1.2 Marcellus,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.loot-reward{display:flex;align-items:center;gap:8px;font-weight:800;color:#fff0d3}
+.loot-coins{font-weight:700;color:#f2ce86}
+.loot-reward-icon,.loot-flight{display:grid;place-items:center;border:1px solid #ac8554;border-radius:5px;background:radial-gradient(circle at 50% 35%,#5a4430,#241c18 80%);box-shadow:0 1px 3px #000a}
+.loot-reward-icon{width:27px;height:27px;flex:none;font-size:17px}
+#lootFlights{position:absolute;inset:0;overflow:hidden;z-index:2}
+.loot-flight,.loot-spark{position:absolute;left:0;top:0;will-change:transform,opacity}
+.loot-flight{width:36px;height:36px;font-size:23px;box-shadow:0 0 15px #f7b755ad,0 1px 5px #000}
+.loot-spark{width:6px;height:6px;border-radius:50%;background:#ffe5a0;box-shadow:0 0 8px 2px #ffae56}
+@keyframes loot-reveal{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@media (max-height:510px){.loot-notice:not(:last-child){display:none}}
 #dbg{position:absolute;left:16px;top:108px;font:12px/1.35 ui-monospace,monospace;background:rgba(0,0,0,.55);padding:6px 9px;border-radius:6px;white-space:pre;color:#cfe}
 @media (max-width:760px){#frames{transform:scale(.8);transform-origin:0 0}#mm{transform:scale(.72);transform-origin:100% 0}#log{display:none}#zoneText h1{font-size:32px}}
 </style>
@@ -269,7 +290,7 @@ button{font:inherit;color:inherit}
     <div id="mmZone" class="panel">—</div>
     <div id="mmRing"><canvas id="mmc" width="196" height="196"></canvas><span class="mmN">N</span></div>
     <div id="mmXY" class="shadow"></div>
-    <div id="mmBtns"><button class="sbtn" id="btnMap">Map · M</button><button class="sbtn" id="btnArs">Character · C</button><button class="sbtn" id="btnLab">Anim lab · K</button><button class="sbtn" id="btnBag" type="button" aria-controls="inventory" aria-expanded="false" aria-keyshortcuts="B">Bag · B</button><button class="sbtn" id="btnHelp">Keys · H</button></div>
+    <div id="mmBtns"><button class="sbtn" id="btnMap">Map · M</button><button class="sbtn" id="btnArs">Character · C</button><button class="sbtn" id="btnLab">Anim lab · K</button><button class="sbtn" id="btnHelp">Keys · H</button></div>
   </div>
 
   <div id="zoneText" class="shadow"><h1></h1><p></p></div>
@@ -298,15 +319,22 @@ button{font:inherit;color:inherit}
   <div id="dbg" hidden></div>
   <div id="prompt" class="panel"></div>
   <div id="stam"><svg viewBox="0 0 40 40"><circle class="bg" cx="20" cy="20" r="15"/><circle class="fg" cx="20" cy="20" r="15"/></svg></div>
-  <section id="inventory" class="panel" aria-labelledby="inventoryTitle" hidden>
-    <div class="ph">
-      <h3 id="inventoryTitle">Inventory</h3>
-      <span id="inventoryCount" aria-live="polite"></span>
-      <button class="x" id="inventoryClose" type="button" aria-label="Close inventory">×</button>
-    </div>
-    <div id="inventoryGrid" role="group" aria-label="Bag slots"></div>
-    <div id="inventoryDetail"><span id="inventoryName"></span><span id="inventoryItemInfo"></span></div>
-  </section>
+  <div id="bagDock">
+    <div id="lootNotices" role="log" aria-label="Loot received" aria-relevant="additions"></div>
+    <section id="inventory" class="panel" aria-labelledby="inventoryTitle" hidden>
+      <div class="ph">
+        <h3 id="inventoryTitle">Inventory</h3>
+        <span id="inventoryCount" aria-live="polite"></span>
+        <button class="x" id="inventoryClose" type="button" aria-label="Close inventory">×</button>
+      </div>
+      <div id="inventoryGrid" role="group" aria-label="Bag slots"></div>
+      <div id="inventoryDetail"><span id="inventoryName"></span><span id="inventoryItemInfo"></span></div>
+    </section>
+    <button class="sbtn" id="btnBag" type="button" aria-label="Inventory" aria-controls="inventory" aria-expanded="false" aria-keyshortcuts="B">
+      <span id="bagIcon" aria-hidden="true">🎒</span><span id="bagFree"></span>
+    </button>
+  </div>
+  <div id="lootFlights" aria-hidden="true"></div>
   <section id="arsenal" class="panel side" hidden>
     <div class="ph"><h3 id="sheetTitle">Character</h3><button class="x" data-close="arsenal" aria-label="Close">×</button></div>
     <div class="doll-layout"><div class="gear-col" id="gearLeft"></div><img id="dollImage" alt="Equipped character"><div class="gear-col" id="gearRight"></div></div>
@@ -4636,10 +4664,14 @@ class InventoryPanel {
     this.game = game;
     this.panel = document.getElementById("inventory");
     this.toggleButton = document.getElementById("btnBag");
+    this.bagIcon = document.getElementById("bagIcon");
+    this.freeCount = document.getElementById("bagFree");
     this.closeButton = document.getElementById("inventoryClose");
     this.count = document.getElementById("inventoryCount");
     this.name = document.getElementById("inventoryName");
     this.info = document.getElementById("inventoryItemInfo");
+    this.notices = document.getElementById("lootNotices");
+    this.flights = document.getElementById("lootFlights");
     this.inspected = null;
 
     const grid = document.getElementById("inventoryGrid");
@@ -4712,7 +4744,95 @@ class InventoryPanel {
       quantity.textContent = slot?.quantity > 1 ? String(slot.quantity) : "";
     });
     this.count.textContent = `${used} / ${this.cells.length} slots`;
+    const free = this.cells.length - used;
+    this.freeCount.textContent = `${free} free`;
+    const label = `Inventory, ${free} free ${free === 1 ? "slot" : "slots"}`;
+    this.toggleButton.setAttribute("aria-label", label);
+    this.toggleButton.title = `${label} (B)`;
+    this.toggleButton.toggleAttribute("data-full", free === 0);
     this.describe(this.inspected);
+  }
+
+  showLoot(corpse, item, coins) {
+    const notice = document.createElement("div");
+    notice.className = "loot-notice panel";
+    const source = document.createElement("div");
+    source.className = "loot-source";
+    source.textContent = `Loot from ${corpse.name}`;
+    notice.append(source);
+
+    for (const [icon, text, className] of [
+      [item?.icon, item?.name, "loot-reward"],
+      ["🪙", coins, "loot-reward loot-coins"]
+    ]) {
+      if (!text) continue;
+      const row = document.createElement("div");
+      row.className = className;
+      const badge = document.createElement("span");
+      badge.className = "loot-reward-icon";
+      badge.setAttribute("aria-hidden", "true");
+      badge.textContent = icon;
+      row.append(badge, document.createTextNode(text));
+      notice.append(row);
+    }
+
+    this.notices.append(notice);
+    if (this.notices.childElementCount > 3) this.notices.firstElementChild.remove();
+    setTimeout(() => notice.remove(), 4800);
+    if (item && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      this.flyLoot(corpse, item.icon, notice.querySelector(".loot-reward-icon"));
+    }
+  }
+
+  flyLoot(corpse, icon, fallback) {
+    const start = this.game.ui.project(corpse.pos.x, corpse.root.position.y + .5, corpse.pos.z);
+    const source = fallback.getBoundingClientRect();
+    const bag = this.bagIcon.getBoundingClientRect();
+    const visible = start && start.x >= 0 && start.x <= innerWidth && start.y >= 0 && start.y <= innerHeight;
+    const x = visible ? start.x : source.x + source.width / 2;
+    const y = visible ? start.y : source.y + source.height / 2;
+    const dx = bag.x + bag.width / 2 - x;
+    const dy = bag.y + bag.height / 2 - y;
+    const lift = Math.min(115, 44 + Math.hypot(dx, dy) * .17);
+    const duration = 740;
+    const transform = (progress, scale, angle = 0) => {
+      const t = progress ** 1.45;
+      const px = x + dx * t;
+      const py = y + dy * t - Math.sin(Math.PI * progress) * lift;
+      return `translate(${px}px,${py}px) translate(-50%,-50%) rotate(${angle}deg) scale(${scale})`;
+    };
+
+    const flight = document.createElement("span");
+    flight.className = "loot-flight";
+    flight.textContent = icon;
+    this.flights.append(flight);
+    const steps = 12;
+    for (let index = 1; index <= 4; index++) {
+      const spark = document.createElement("i");
+      spark.className = "loot-spark";
+      this.flights.append(spark);
+      const trail = Array.from({ length: steps + 1 }, (_, step) => {
+        const progress = step / steps;
+        const behind = Math.max(0, progress - index * .035);
+        const opacity = (1 - index * .15) * Math.sin(Math.PI * progress);
+        return { transform: transform(behind, 1 - index * .15), opacity };
+      });
+      spark.animate(trail, { duration, fill: "both" }).onfinish = () => spark.remove();
+    }
+
+    const frames = Array.from({ length: steps + 1 }, (_, step) => {
+      const progress = step / steps;
+      const scale = .7 + .72 * Math.sin(Math.PI * progress) - .42 * progress;
+      return { transform: transform(progress, scale, -15 * Math.sin(Math.PI * progress)), opacity: step === steps ? .35 : 1 };
+    });
+    flight.animate(frames, { duration, fill: "both" }).onfinish = () => {
+      flight.remove();
+      this.bagIcon.animate([
+        { transform: "scale(1)" },
+        { transform: "scale(1.25)", filter: "drop-shadow(0 0 7px #ffd487)" },
+        { transform: "scale(1)" }
+      ], { duration: 300, easing: "ease-out" });
+    };
   }
 }
 
@@ -4754,8 +4874,10 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
 
     const loot = corpse.loot;
     const collected = [];
+    let coins = "";
+    let receivedItem = null;
     if (loot.copper) {
-      const coins = $p(loot.copper);
+      coins = $p(loot.copper);
       this.player.coins += loot.copper;
       loot.copper = 0;
       collected.push(coins);
@@ -4766,6 +4888,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
       const item = inventoryItems[loot.itemId];
       if (this.player.inventory.add(loot.itemId)) {
         collected.push(`[${item.name}]`);
+        receivedItem = item;
         loot.itemId = null;
         this.ui.inventory.render();
       } else {
@@ -4777,6 +4900,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     if (collected.length) {
       this.heroSave?.write(this.player);
       this.chat(`You loot ${collected.join(" and ")}.`, "loot");
+      this.ui.inventory.showLoot(corpse, receivedItem, coins);
       this.fx.parts.burst(
         {x: corpse.pos.x, y: corpse.root.position.y + .3, z: corpse.pos.z},
         14, [1, .85, .35], {speed: 2, size: .1, life: .6, dir: [0, 1, 0]}
