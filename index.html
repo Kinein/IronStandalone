@@ -266,7 +266,7 @@ button{font:inherit;color:inherit}
 
 #heroSwitcher { position:fixed; inset:0; z-index:12; background:radial-gradient(ellipse at center,transparent 16%,rgba(9,12,17,.42)); touch-action:none; outline:none }
 #heroSwitcher[hidden], #heroSwitcher.flying #heroWheel, #wheelPage[hidden] { display:none }
-#heroSwitcher.flying { background:transparent; cursor:none }
+#heroSwitcher.flying { background:#000; cursor:none }
 .switching-hero #hud { visibility:hidden }
 #heroWheel { --size:min(360px,92vw,88vh); width:var(--size); height:var(--size); position:absolute;
   transform:translate(-50%,-50%); border-radius:50%; border:1px solid var(--edge);
@@ -5124,22 +5124,13 @@ class CharacterSwitcher {
     incoming.root.rotation.y = incoming.yaw;
     const from = g.camRig.pivot.clone(), to = incoming.pos.clone();
     to.y += 1.55;
-    const distance = Math.hypot(to.x - from.x, to.z - from.z);
     this.flight = { incoming, record, raw, from, to, elapsed: 0, arrived: false,
       start: g.camera.position.clone(), startRotation: g.camera.quaternion.clone(),
-      height: Math.max(from.y, to.y) + Math.min(850, 68 + distance * .27),
-      pan: .45 + Math.min(1.15, distance / 1400), reduced: matchMedia("(prefers-reduced-motion: reduce)").matches };
+      reduced: matchMedia("(prefers-reduced-motion: reduce)").matches };
     this.overlay.hidden = false;
     this.overlay.classList.add("flying");
+    this.overlay.style.opacity = "0";
     document.body.classList.add("switching-hero");
-    if (g.ui.mapCanvas && !this.atlas) {
-      const texture = new Ta(g.ui.mapCanvas);
-      this.atlas = new we(new Hn(Qe.size, Qe.size), new Rt({ map: texture }));
-      this.atlas.rotation.x = -Math.PI / 2;
-      this.atlas.position.y = -95;
-      g.scene.add(this.atlas);
-    }
-    if (this.atlas) this.atlas.visible = true;
   }
 
   activate(f) {
@@ -5194,39 +5185,42 @@ class CharacterSwitcher {
     const g = this.game, f = this.flight;
     if (!f) return;
     const ease = x => { x = $s(x, 0, 1); return x * x * (3 - 2 * x); };
-    const rise = .72, land = rise + f.pan, end = land + .78;
-    f.elapsed += Math.min(dt, .1);
-    // Hold the overhead view while the landing chunk is being generated.
-    if (f.arrived && f.elapsed > land && !g.terrain.readyAround(f.to.x, f.to.z, 65)) {
-      f.elapsed = land;
-    }
-    const t = f.reduced ? end : f.elapsed;
-    const pan = ease((t - rise) / f.pan);
-    if (!f.arrived && (pan >= .5 || f.reduced)) this.activate(f);
-    const focus = new A().lerpVectors(f.from, f.to, pan);
-    const overhead = new A(focus.x, Math.max(f.height, g.gen.height(focus.x, focus.z) + 52), focus.z + .1);
+    const rise = f.reduced ? 0 : .48, descend = f.reduced ? 0 : .52;
+    const fadeOut = .12, fadeIn = .14;
     const cam = g.camera;
     g.pool.pump(16);
-    if (!f.reduced && t < rise) {
-      const k = ease(t / rise);
-      cam.position.lerpVectors(f.start, overhead, k);
-      cam.lookAt(f.from);
-      cam.quaternion.slerp(f.startRotation, 1 - k);
-    } else if (t <= land) {
-      cam.position.copy(overhead);
-      cam.lookAt(focus);
-    } else {
-      const k = ease((t - land) / (end - land));
-      cam.position.copy(overhead);
-      cam.lookAt(f.to);
-      cam.quaternion.slerp(f.endRotation, k);
-      cam.position.lerp(f.end, k);
+
+    // Keep the last departure frame covered while preparing the destination.
+    if (!f.arrived && f.elapsed >= rise + fadeOut) {
+      this.activate(f);
+      f.elapsed = 0;
     }
+    const waiting = f.arrived && f.elapsed === 0 && !g.terrain.readyAround(f.to.x, f.to.z, 80);
+    if (!waiting) f.elapsed += Math.min(dt, .1);
+
+    const focus = f.arrived ? f.to : f.from;
+    const followPosition = f.arrived ? f.end : f.start;
+    const followRotation = f.arrived ? f.endRotation : f.startRotation;
+    let overheadMix, darkness;
+    if (f.arrived) {
+      darkness = 1 - ease(f.elapsed / fadeIn);
+      overheadMix = descend ? 1 - ease((f.elapsed - fadeIn) / descend) : 0;
+    } else {
+      darkness = ease((f.elapsed - rise) / fadeOut);
+      overheadMix = rise ? ease(f.elapsed / rise) : 0;
+    }
+    // Both endpoints of this vertical move belong to the same character.
+    // A tiny horizontal offset preserves the follow camera's compass heading overhead.
+    cam.position.set(focus.x + (followPosition.x - focus.x) * .001,
+      focus.y + 32, focus.z + (followPosition.z - focus.z) * .001);
+    cam.lookAt(focus);
+    cam.quaternion.slerp(followRotation, 1 - overheadMix);
+    cam.position.lerp(followPosition, 1 - overheadMix);
+    this.overlay.style.opacity = String(darkness);
     g.sky.mesh.position.copy(cam.position);
     g.renderer.render(g.scene, cam);
-    if (t >= end) {
-      if (this.atlas) this.atlas.visible = false;
-      this.flight = null;
+    if (f.arrived && f.elapsed >= fadeIn + descend) {
+      this.overlay.style.opacity = "";      this.flight = null;
       this.overlay.classList.remove("flying");
       document.body.classList.remove("switching-hero");
       this.close();
