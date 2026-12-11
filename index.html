@@ -4414,8 +4414,8 @@ function Zu(time){
         vec3 base=groundBase*(texture2D(map,vMapUv).rgb*.64+.33);
         vec4 weights=vPaint*smoothstep(.57,.91,vFlatness)*(1.0-smoothstep(85.,270.,vViewPosition.z)*.82);
         // Drift crests and stretches of packed earth leave quieter areas between exposed stones.
-        float patch=.5+.5*sin(vMapUv.x*.79+sin(vMapUv.y*.66))*cos(vMapUv.y*.87-vMapUv.x*.43);
-        weights*=vec4(.74+.20*patch,.70+.21*patch,.39+.47*patch,.60+.28*patch);
+        float paintCoverage=.5+.5*sin(vMapUv.x*.79+sin(vMapUv.y*.66))*cos(vMapUv.y*.87-vMapUv.x*.43);
+        weights*=vec4(.74+.20*paintCoverage,.70+.21*paintCoverage,.39+.47*paintCoverage,.60+.28*paintCoverage);
         vec3 painted=vec3(0.);
         if(weights.x>.001)painted+=weights.x*groundPigment(uLane,uLaneMean,vMapUv*1.98,groundBase);
         if(weights.y>.001)painted+=weights.y*groundPigment(uMeadow,uMeadowMean,vMapUv*2.08,groundBase);
