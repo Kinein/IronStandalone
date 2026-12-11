@@ -5178,7 +5178,7 @@ function screwPress(s){
   s.add(fieldBoard,"#604c3e",[0,3.36,0],0,[3.32,.44,.64]);s.add(fieldBoard,"#897052",[0,.68,0],0,[3.3,.27,2.1]);
   for(let j=0;j<16;j++){const a=It*j/16;s.add(fieldBoard,woodTones[j%4],[.88*Math.sin(a),1.25,.84*Math.cos(a)],[0,a,0],[.31,1.02,.16]);}
   for(const h of [.88,1.48])s.add(w.tor(It,.052),"#514c42",[0,h,0],[Math.PI/2,0,0],[.95,.91,1]);
-  s.add(w.cyl(14),"#aa8c65",[0,1.77,0],0,[.88,.18,.87]);s.add(w.cyl(8),"#665343",[0,2.66,0],0,[.19,1.78,.19]);
+  s.add(w.cyl(14),"#aa8c65",[0,1.77,0],0,[.88,.18,.87]);s.add(w.cyl(8),"#665343",[0,2.85,0],0,[.19,2.16,.19]);
   for(let j=0;j<7;j++)s.add(w.cyl(8),"#917657",[0,1.99+j*.17,0],[.18,j*.45,0],[.255,.092,.255]);
   yardBeam(s,[-1.28,3.86,.19],[1.28,3.86,-.19],.13);s.col(0,0,1.38);
 }
@@ -5283,7 +5283,15 @@ function netYard(put){
 }
 function buildFieldVisit(game,v){
   const parts=[],colliders=[],base=game.gen.height(v.x,v.z),floor=(x,z)=>game.gen.height(...visitPoint(v,x,z))-base;
-  v.build((make,x,z,yaw=0)=>make(St(parts,colliders,x,z,yaw,floor)));
+  v.build((make,x,z,yaw=0)=>{
+    const site=St(parts,colliders,x,z,yaw,floor);
+    if(make!==freightSled && make!==oreSkips && make!==ropeDrum){make(site);return;}
+    const local=[], shape=St(local,[],0,0,0);
+    make({...shape,col:site.col});
+    const across=(site.ground(.85,0)-site.ground(-.85,0))/1.7;
+    const along=(site.ground(0,.85)-site.ground(0,-.85))/1.7;
+    parts.push(Gt(local).rotateZ(Math.atan(across)).rotateX(-Math.atan(along)).rotateY(yaw).translate(x,site.base,z));
+  });
   const mesh=new we(Gt(parts),game.mats.prop);mesh.position.set(v.x,base,v.z);mesh.rotation.y=v.yaw;
   mesh.name=v.name;mesh.castShadow=mesh.receiveShadow=true;game.scene.add(mesh);game.solids.add(mesh);
   for(const [x,z,r] of colliders){const [wx,wz]=visitPoint(v,x,z);game.terrain.addStatic(wx,wz,r);}
