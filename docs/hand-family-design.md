@@ -2,6 +2,56 @@
 
 The player starts as the Operator, who stays in a room with windows onto the family's Hands. Through a window, the player takes control of one Hand to explore, fight, gather, and bring things home. The Hands share one world. Clearing a dangerous road with one Hand can make it safe for another. Losing the Hand who cleared it can make the road dangerous again.
 
+## The three starting classes
+
+Every Hand can fight, gather any resource, talk to people, and earn XP from discovery and gathering as well as combat and quests. A player can adventure with a single Hand or develop several for different jobs.
+
+| Class | Combat and movement | Work in the world |
+|---|---|---|
+| Warrior | A direct, primarily melee fighter. Armor and weapon upgrades give him the strongest returns, with no class-imposed ceiling on gear growth. He can throw or shoot to pull an enemy. | Carries larger loads, mines ore and chops wood faster, and can repair gear. His early contribution is largely the work he does himself. |
+| Ranger | Fast, stealthy, and weak in a sustained fight. Stealing, escaping, and finding another route can make an expedition worthwhile. Climbing, gliding, and potentially a double jump are candidates for unlocks and upgrades. | Identifies herbs and traps, gathers herbs especially well, and earns **3× personal discovery XP**. Improved skinning is a candidate. |
+| Mage | Controls distance, kites, and combines spells. Can conjure personal armor, food, and other temporary supplies. Conjuration can sustain a lightly equipped build up to a ceiling. Gear still helps, with smaller returns than the Warrior receives. | Finds more scrolls and identifies scrolls and dropped armor for the family. Conjurations stay with their caster and cannot be traded. |
+
+**Warrior combat.** Start from regular weapon swings and a few strikes such as Cleave. Talents can improve the auto-attack itself. Charge closes distance and Whirlwind gives the Warrior a way to fight surrounding enemies. His usual approach requires no preparation. Dodge and parry are basic combat outcomes. Retaliation, described below, gives the player something to do after a parry.
+
+**Ranger combat.** Stealth, theft, and movement let the Ranger approach a guarded resource and leave with it. Preparations such as traps can help when he chooses to fight. Discovery and gathering should pay enough XP for a player to spend a session leveling through exploration. Early access to stealth is a proposal. Traversal unlocks can then change which routes the player can reach.
+
+**Mage combat.** Fireball applies a burn. Frostbolt applies a slow. On the same target, the last of these spells to land replaces the previous spell's condition. A Mage can let the burn deal damage until the enemy gets close, then sacrifice the remaining burn for a slow. Frost Nova, Blink, prepared ground runes, and creature summons are candidates for the graph. A stationary-casting passive could increase casting speed, with higher mana cost as a possible tradeoff. Later, the Mage could place portals to travel between chosen locations.
+
+**Later specializations.** The initial game has one graph per starting class. Possible Warrior paths include Berserker, Paladin, Death Knight, and Rogue or Hunter variants. Mage directions include a deeper elemental Mage, Priest, Warlock, Shaman, or a more gear-focused build. A Ranger could become an Assassin for stronger combat, an Explorer for speed and chest detection, or a slower Hoarder who sees hidden resources and additional items nearby. These are future directions. Choosing a starting class is enough for the initial design.
+
+## Talents, skills, and money
+
+A talent purchase is how a Hand learns a skill. Every level-up awards **one talent point** to that Hand. Points can be saved across levels. Open the class graph and buy an eligible node anywhere. Each purchase spends its full point cost and its money price together.
+
+| Node | What a purchase grants | Talent-point cost |
+|---|---|---|
+| Large circle | An active ability the player can use | Several points. Two is an initial benchmark, three is the Polymorph example, and five is under consideration for a major ability. |
+| Small circle | A passive effect or one specific improvement to a learned ability | Always one point, plus money. Each node is purchased once. |
+
+Small circles branch from the abilities they modify. A connecting line shows the prerequisite. Several distinct nodes can improve the same skill, each describing exactly what changes. Leveling supplies points. Skill improvements come from buying nodes. The graph takes the place of the earlier tiered list. Specific connections and any additional investment gates remain to be designed.
+
+| Example branch | Large node | Connected one-point nodes |
+|---|---|---|
+| Mage · Polymorph | Spend three points and money to polymorph a target for 20 seconds. | One duration node extends it to 30 seconds. A further connected node extends it to 40 seconds. |
+| Warrior · Retaliation | After the Warrior parries an attack, the player can press Retaliation to strike back. | One branch shortens the cooldown. Another temporarily raises parry chance after using Retaliation, with a 10% increase proposed. |
+
+These are example values for tuning. Money prices increase with talent-point investment. The exact price curve, starting point allowance, and point allocation for recruits who start above level 1 remain open.
+
+**Two balances.** The skill panel always shows the Hand's unspent talent points, the money the Hand carries, and the Operator's available money. Selecting a node shows its point and money price and its prerequisite. Payment automatically uses the Hand's money first and draws the remainder from the Operator, even in the field. For example, a Hand carrying 7 coins with 20 in the Operator's purse can buy a 12-coin skill. The Hand then has 0 and the Operator has 15. If either the points or the combined money are insufficient, both balances and the build stay as they were.
+
+**Rebuilding a Hand.** A full reset is available only at a physical mailbox. It clears every purchased ability, passive, and improvement for that Hand and returns every point spent on them. Basic actions such as auto-attack and ordinary gathering remain available. The player can spend the returned points along different branches, paying the normal purchase price. Only the point refund is specified so far. The treatment of earlier coin payments and any reset fee remain open.
+
+## Discovery and personal maps
+
+| Map appearance | What the active Hand knows | Discovery reward |
+|---|---|---|
+| Black | No Hand has uncovered this territory. | The first Hand to explore it earns personal discovery XP. |
+| Muted grey | Another Hand explored it. The active Hand has never been there. | Visiting earns this Hand its own discovery XP. |
+| Fully revealed | The active Hand has explored it. | Repeat visits grant no further discovery XP to this Hand. |
+
+Every new Hand begins with its own discovery record. The Ranger multiplier applies on first personal discovery in both black and grey areas. A Warrior can scout a route today and a Ranger can still earn the full Ranger discovery reward there tomorrow.
+
 ## What survives a death
 
 | Record | Who owns it | When a Hand dies |
@@ -17,7 +67,7 @@ The player starts as the Operator, who stays in a room with windows onto the fam
 
 Only one Hand acts under player control at a time. The player can leave a Hand for the Operator or switch to another living Hand. The camera rises into clouds, changes location while the view is obscured, and descends onto the selected Hand. This preserves the surprise of unexplored terrain between the two locations.
 
-**Combat follows actual enemy aggro.** A Hand enters combat while at least one hostile creature is actively pursuing or attacking it. Pets and minions count independently. Combat ends immediately when the last such creature disengages and starts waiting. Lingering damage over time can still hurt the active Hand, but it does not keep the combat flag set. Leaving the body and casting Wizard exchange both require the Hand to be out of combat.
+**Combat follows actual enemy aggro.** A Hand enters combat while at least one hostile creature is actively pursuing or attacking it. Pets and minions count independently. Combat ends immediately when the last such creature disengages and starts waiting. Lingering damage over time can still hurt the active Hand, but it does not keep the combat flag set. Leaving the body and casting Mage exchange both require the Hand to be out of combat.
 
 **An inactive Hand stays where the player left it.** Its health, injuries, poison, and remaining effect durations are preserved. Enemies cannot attack it in stasis. Time spent playing another Hand or logged out grants no passive healing. A living Hand can reach the parked body and help it there. A corpse cannot be rescued.
 
@@ -35,12 +85,27 @@ The grace period gives the player time to orient and move before enemies acquire
 
 The Operator keeps family stores, a cauldron, an anvil, a sewing station, and a garden. Hands bring home ingredients and equipment. The Operator can use stored materials to make supplies for future expeditions.
 
-- **Mail.** Safe areas have physical mailboxes. Dungeons have none. A Hand carrying valuables must reach a mailbox and transfer them to the Operator to secure them. For the reverse trip, the Operator sends the item by mail and the intended Hand collects it at a mailbox. Switching to the Operator does not deposit the field Hand's bag.
+- **Mail and deposits.** Physical mailboxes serve as magical tables linking settled or formerly settled places to the Operator. A town or abandoned house can host one. Activating a mailbox after clearing a site is a possible reward. Dungeons have none. A Hand can mail transferable items to another Hand or the Operator for free. The recipient Hand collects mail at a mailbox. One button lets a Hand deposit its carried money with the Operator. Depositing is the player's choice. Switching Hands leaves the carried money and bag with their owner.
+- **Nearby transfer.** At another living Hand's location, the active Hand can see its shadow and place an item into it. Ownership passes directly to the receiving Hand. Sending valuables onward to the Operator still requires reaching a mailbox.
+- **Scroll of Escape.** A proposed Operator-crafted scroll takes the user to the nearest mailbox that Hand has personally touched. Discovering a mailbox with another Hand gives the family a destination to seek out.
 - **Ranger.** A Ranger can find rare medicinal herbs and use them to heal or cure poison. Helping a parked Hand requires bringing the Ranger to its body.
 - **Warrior.** A Warrior can support another Hand with buffs. Healing is outside that role.
-- **Wizard.** A Wizard can shield and can cast a five-second exchange with another living Hand. The cast requires five seconds out of combat. Exchange swaps their locations, including across a dungeon entrance. Each keeps its own inventory and condition. The Wizard arrives under player control, and the displaced Hand waits in stasis.
+- **Mage.** A Mage can shield and can cast a five-second exchange with another living Hand. The cast requires five seconds out of combat. Exchange swaps their locations, including across a dungeon entrance. Each keeps its own inventory and condition. The Mage arrives under player control, and the displaced Hand waits in stasis.
 
-**Dungeon extraction example.** An injured Hand with boss loot is parked inside a dungeon. A Wizard standing beside a town mailbox completes the exchange. The Wizard is now in the dungeon. The injured Hand is beside the mailbox, still injured and still carrying the loot. The player must take control of that Hand and mail the item to secure it.
+**Dungeon extraction example.** An injured Hand with boss loot is parked inside a dungeon. A Mage standing beside a town mailbox completes the exchange. The Mage is now in the dungeon. The injured Hand is beside the mailbox, still injured and still carrying the loot. The player must take control of that Hand and mail the item to secure it.
+
+## Crafting, identification, and repairs
+
+Crafting professions operate at the Operator's place. Simple field cooking and bandage-making are candidates for exceptions. A Mage can identify armor and scrolls, a Ranger identifies herbs and traps, and a Warrior repairs equipment. The Operator offers identification for money or reagents and can also repair equipment. Disenchanting equipment at the Operator's place is the proposed source of matching repair essence.
+
+| Equipment quality | Repair requirement |
+|---|---|
+| Common | Money. |
+| Uncommon (green) | A higher money price. Severe wear may also require green essence. |
+| Rare (blue) | Money and blue essence for every repair. |
+| Epic (purple) | Money and purple essence for every repair. |
+
+Wear makes equipment consume finite resources. Under this schedule a player who keeps supplying the required materials can maintain a favorite item indefinitely. Permanent item exhaustion, the uncommon wear threshold, essence yields, and whether Operator-crafted gear can be disenchanted are open decisions.
 
 ## World persistence, champions, and quests
 
