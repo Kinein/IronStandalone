@@ -12,7 +12,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigat
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
-    isSpecialEnemyType, tickHand,
+    isSpecialEnemyType, tickHand, handSummary, footSprintSpeed, CharacterSwitcher,
     acquire:(mob,hand)=>ar.prototype.engage.call(mob,hand,false)};
 `);
 
@@ -24,7 +24,9 @@ function fixture() {
     if(!elements.has(id))elements.set(id,element());
     return elements.get(id);
   }};
-  const context = vm.createContext({document,window:{},console,
+  const listeners = {};
+  const window = {addEventListener(type,handler){listeners[type]=handler;}};
+  const context = vm.createContext({document,window,console,
     localStorage:{length:0,getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)}});
   runtime.runInContext(context);
   const api=context.api;
@@ -43,7 +45,7 @@ function fixture() {
     game.profile=record.profile;game.player=hand;game.heroSave=new api.HeroSave(record);
     return hand;
   }
-  return {api,game,recruit,possess,storage};
+  return {api,game,recruit,possess,storage,listeners};
 }
 
 test("possessing a parked Hand restores health, effects and active time",()=>{
@@ -127,4 +129,104 @@ test("the Operator's physical windows show their current living Hands",()=>{
   first.state.dead=true;room.refresh();assert.equal(draws.at(-1),second.profile.id);
   const portraits=room.scene.children.filter(m=>m.material?.map&&m.userData.station==="Hands"&&m.visible);
   assert.deepEqual(Array.from(portraits,m=>m.userData.handId),["Second"]);
+});
+
+test("gliding preserves launch velocity and banks with the actual flight path",()=>{
+  const {game,api,recruit,possess}=fixture();
+  const hand=possess(recruit("Swift","ranger"));
+  hand.skills=["trail"];
+  hand.pos.y+=100;
+  hand.airT=.4;
+  hand.grounded=false;
+  game.solids={live:[],down:()=>-Infinity};
+  game.terrain.collide=()=>{};
+  const cruise=1.5*api.footSprintSpeed*1.11*1.12;
+  const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6,actual+" vs "+expected);
+  for(const launch of [0,6,30]){
+    hand.yaw=0;
+    hand.vel.set(launch,0,0);
+    hand.vy=-4;
+    hand.update(.02,{jump:true,space:true});
+    close(hand.vel.x,launch);
+    close(hand.vel.z,0);
+    close(hand.vy,-4);
+    if(launch)close(hand.glider.rotation.y,Math.PI/2);
+    for(let second=1;second<=2;second++){
+      for(let step=0;step<50;step++)hand.update(.02,{space:true});
+      close(hand.vel.length(),launch+Math.max(0,cruise-launch)*second/2);
+    }
+    hand.update(.02,{space:true,strafeL:true});
+    close(hand.vel.length(),Math.max(launch,cruise));
+    close(hand.glider.rotation.y,Math.atan2(hand.vel.x,hand.vel.z));
+    close(hand.root.rotation.y,hand.glider.rotation.y);
+    assert.ok(hand.glider.rotation.z<0);
+    hand.update(.02,{});
+    assert.equal(hand.glide,null);
+  }
+});
+
+test("returning mid-glide resumes the same flight until Space is released",()=>{
+  const {game,api,recruit,possess,storage}=fixture();
+  const record=recruit("Kite","soldier"),hand=possess(record);
+  game.solids={live:[],down:()=>-Infinity};
+  game.terrain.collide=()=>{};
+  hand.pos.y+=100;
+  hand.grounded=false;
+  hand.airT=.3;
+  hand.vel.set(3,0,4);
+  hand.vy=2;
+  hand.update(.02,{space:true,jump:true});
+  for(let i=0;i<20;i++)hand.update(.05,{space:true,strafeR:true});
+  hand.hp=3.5;
+  hand.ailments.poison=12.4;
+  api.family.mail.Kite={berries:2,spring_water:1};
+  assert.ok(game.heroSave.write(hand));
+  const saved=JSON.parse(storage.get("aldmere.family.v1")).hands[0];
+  const info=api.handSummary(saved);
+  assert.ok(info.danger);
+  assert.equal(info.health,"4 / "+hand.maxHp+" HP");
+  assert.match(info.status,/Poison · 13s.*Gliding.*Mail ×3/);
+  game.time+=800;
+  api.family.hands[0]=saved;
+  const returned=possess(saved);
+  assert.ok(returned.vel.distanceTo(hand.vel)<1e-6);
+  assert.equal(returned.vy,hand.vy);
+  assert.equal(returned.stam,hand.stam);
+  assert.equal(returned.glide.elapsed,hand.glide.elapsed);
+  returned.update(.05,{});
+  assert.ok(returned.glide);
+  assert.ok(returned.vel.length()>hand.vel.length());
+  assert.ok(returned.stam<hand.stam);
+  returned.update(.02,{jump:true,space:true});
+  assert.ok(returned.glide);
+  returned.update(.02,{});
+  assert.equal(returned.glide,null);
+  assert.ok(game.heroSave.write(returned));
+  assert.equal(saved.state.glide,null);
+});
+
+test("opening the Ctrl wheel keeps a held sail and respects Space release",()=>{
+  const {game,api,recruit,possess,listeners}=fixture();
+  const hand=possess(recruit("Wind","ranger"));
+  hand.grounded=false;
+  hand.openGlider();
+  game.input={keys:new Set(["Space","KeyW"]),unlock(){}};
+  game.started=game.entered=true;
+  game.lab={open:false};
+  game.ui.e={help:{hidden:true}};
+  game.ui.inventory.toggle=game.ui.togglePanel=()=>{};
+  const wheel=new api.CharacterSwitcher(game,null);
+  wheel.renderPage=wheel.position=()=>{};
+  const key=(type,key,code,repeat=false)=>listeners[type]({
+    type,key,code,repeat,preventDefault(){},stopImmediatePropagation(){}
+  });
+  key("keydown","Control","ControlLeft");
+  assert.ok(wheel.open);
+  assert.deepEqual([...game.input.keys],["Space"]);
+  key("keydown"," ","Space",true);
+  assert.ok(wheel.open);
+  key("keyup"," ","Space");
+  assert.equal(game.input.keys.has("Space"),false);
+  key("keyup","Control","ControlLeft");
+  assert.equal(wheel.open,false);
 });
