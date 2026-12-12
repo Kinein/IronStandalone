@@ -6514,7 +6514,7 @@ class RidingHorse {
     if (move.time >= move.duration-1e-8) move.time = move.duration;
     const t = move.time/move.duration;
     if (move.kind === "dismount") {
-      player.pos.lerpVectors(move.from,move.to,1-Gp(.27,.83,1-t));
+      player.pos.lerpVectors(move.from,move.to,Gp(.19,.72,t));
       return;
     }
     this.material.opacity = Gp(0,.12,t);
@@ -6542,6 +6542,24 @@ class RidingHorse {
 
   depart(player,dt) {
     this.departureTime += dt;
+    if (this.exitVelocity) {
+      // Keep the horse in motion under the vault, including exits mid-jump.
+      if (this.airborneExit) {
+        this.exitVelocity.y -= rideJumpGravity*dt;
+        const pos = this.root.position;
+        pos.addScaledVector(this.exitVelocity,dt);
+        pos.y = Math.max(pos.y,player.groundAt(pos.x,pos.z,pos.y));
+        for (const sign of [-1,1]) this.updateRein(null,sign,0);
+      } else {
+        this.root.rotation.y -= this.mountSide*dt*1.6;
+        this.nextStep.copy(this.root.position);
+        if (this.freeStep(player,this.nextStep,this.speed*dt)) this.root.position.copy(this.nextStep);
+        else this.speed = 0;
+        this.pose(null,dt);
+      }
+      this.material.opacity = 1-Gp(.025,.16,this.departureTime);
+      return this.material.opacity > 0;
+    }
     this.root.rotation.y -= this.mountSide*dt*(1-Gp(.1,.65,this.departureTime));
     this.speed = Math.min(14,this.speed+dt*21);
     this.nextStep.copy(this.root.position);
@@ -6649,15 +6667,15 @@ class RidingHorse {
     const {transfer} = this;
     const t = transfer ? transfer.time/transfer.duration : 1;
     const mounting = transfer?.kind === "mount";
-    const rise = mounting ? Tt((t-.15)/.85,0,1) : transfer ? 1-t : 1;
+    const exiting = transfer?.kind === "dismount";
+    const rise = mounting ? Tt((t-.15)/.85,0,1) : exiting ? 1-Gp(.32,.77,t) : 1;
     const gather = mounting ? Gp(.12,.28,t)*(1-Gp(.28,.44,t)) : 0;
     const vault = mounting ? Gp(.29,.57,t)*(1-Gp(.63,.89,t)) : 0;
     const settle = mounting ? Gp(.74,.87,t)*(1-Gp(.87,1,t)) : 0;
     const ride = Gp(.06,.97,rise);
     this.cameraRide = Gp(.14,.83,rise);
-    const climb = transfer ? Gp(.12,.48,rise)*(1-Gp(.56,.92,rise)) : 0;
-    const handoff = transfer ? Gp(.67,.96,rise) : 1;
-    const exitLand = transfer?.kind==="dismount" ? Gp(.68,.82,t)*(1-Gp(.82,.99,t)) : 0;
+    const climb = mounting ? Gp(.12,.48,rise)*(1-Gp(.56,.92,rise)) : 0;
+    const handoff = exiting ? 1-Gp(.03,.24,t) : Gp(.67,.96,rise);
     const side = transfer?.side ?? 1;
     const pose = (name,x=0,y=0,z=0,weight=ride) => {
       const rotation = rig.bones[rig.B[name]].rotation;
@@ -6669,7 +6687,7 @@ class RidingHorse {
     this.seat.set(0,1.82,-.06).applyQuaternion(this.body.quaternion).add(this.body.position);
     this.seat.y += this.root.position.y-player.root.position.y;
     pelvis.position.lerp(this.seat,mounting ? Gp(.29,.66,t) : Gp(.12,.81,rise));
-    pelvis.position.y += mounting ? -.14*gather+.22*vault-.065*settle : .30*climb-.11*exitLand;
+    pelvis.position.y += -.14*gather+.22*vault-.065*settle;
     if (mounting) {
       pelvis.position.x -= side*.12*gather;
       pelvis.position.z -= .14*vault;
@@ -6680,19 +6698,14 @@ class RidingHorse {
     pose("chest",-.025+.04*gallop+.05*reach,.12*this.steer+side*.24*climb,.05*bank);
     pose("neck",-.05-.12*tuck-.08*load,0,.04*bank);
     pose("head",-.04-this.body.rotation.x*.26-.07*gallop,.10*this.steer,-.06*bank);
-    rig.bones[rig.B.spine].rotation.x += .19*exitLand+.27*gather+.16*settle;
+    rig.bones[rig.B.spine].rotation.x += .27*gather+.16*settle;
     rig.bones[rig.B.spine].rotation.z += side*(.23*gather+.14*vault);
     rig.bones[rig.B.chest].rotation.y -= side*.38*(gather+vault);
 
     for (const [suffix, sign] of [["L",1],["R",-1]]) {
-      const near = sign===-side;
-      const step = mounting ? 0 : climb*(near ? 1-Gp(.40,.66,rise) : Gp(.28,.65,rise));
-      pose("thigh"+suffix,-.82-.10*tuck-1.10*step,sign*.08,sign*(.69-.44*step),Math.max(ride,step*.86));
-      pose("shin"+suffix,.95+.16*tuck+1.30*step,0,-sign*.30,Math.max(ride,step*.86));
-      pose("foot"+suffix,-.21-.11*tuck-.21*step,0,sign*.03);
-      rig.bones[rig.B["thigh"+suffix]].rotation.x -= .46*exitLand;
-      rig.bones[rig.B["shin"+suffix]].rotation.x += .90*exitLand;
-      rig.bones[rig.B["foot"+suffix]].rotation.x -= .40*exitLand;
+      pose("thigh"+suffix,-.82-.10*tuck,sign*.08,sign*.69);
+      pose("shin"+suffix,.95+.16*tuck,0,-sign*.30);
+      pose("foot"+suffix,-.21-.11*tuck,0,sign*.03);
       if (mounting) {
         // Plant the near foot, then sweep the opposite leg behind the saddle.
         const stirrup = sign===side ? Gp(.16,.36,t)*(1-Gp(.45,.72,t)) : 0;
@@ -6705,12 +6718,61 @@ class RidingHorse {
         rig.bones[rig.B["shin"+suffix]].rotation.x += .98*gather+.52*stirrup-.32*sweep+.15*settle;
         rig.bones[rig.B["foot"+suffix]].rotation.x -= .44*gather+.31*stirrup;
       }
-      const bracing = mounting ? Gp(.10,.30,t)*(1-Gp(.49,.81,t)) : near ? climb : climb*.6;
+      const bracing = mounting ? Gp(.10,.30,t)*(1-Gp(.49,.81,t)) : 0;
       pose("upperArm"+suffix,-.45-.17*gallop-.27*tuck-.10*reach-.87*bracing,0,
         sign*(.13+.15*bracing)-(mounting ? side*.54*bracing : 0),Math.max(ride,bracing));
       pose("foreArm"+suffix,-1.03+.16*tuck+.20*bracing,0,0,Math.max(ride,bracing));
       pose("hand"+suffix,.09+.04*this.effort,0,sign*.06);
-      this.updateRein(rig.bones[rig.B["hand"+suffix]],sign,handoff);
+    }
+    if (exiting) this.poseDismount(rig,t,side);
+    for (const sign of [-1,1]) {
+      this.updateRein(rig.bones[rig.B[sign>0 ? "handL" : "handR"]],sign,handoff);
+    }
+  }
+
+  poseDismount(rig,t,side) {
+    // Brace against the saddle, clear the cantle, drop onto one foot and absorb the landing.
+    const brace = Gp(0,.17,t)*(1-Gp(.38,.66,t));
+    const lift = Gp(.06,.27,t)*(1-Gp(.39,.60,t));
+    const swing = Gp(.06,.28,t)*(1-Gp(.43,.64,t));
+    const cross = Gp(.20,.48,t);
+    const drop = Gp(.39,.62,t)*(1-Gp(.68,.82,t));
+    const land = Gp(.70,.81,t)*(1-Gp(.81,1,t));
+    const bone = name => rig.bones[rig.B[name]];
+    const hips = bone("pelvis");
+    hips.position.y += .23*lift-.15*land;
+    hips.position.z -= .13*lift;
+    hips.rotation.y -= side*.32*lift;
+    hips.rotation.z -= side*.13*brace;
+    bone("spine").rotation.x += .38*brace+.24*land;
+    bone("chest").rotation.y += side*.28*brace;
+    bone("head").rotation.y += side*.45*(brace+drop*.6);
+    bone("head").rotation.x += .17*drop-.13*land;
+
+    for (const sign of [-1,1]) {
+      const suffix = sign>0 ? "L" : "R";
+      const near = sign===side;
+      const thigh = bone("thigh"+suffix).rotation;
+      const shin = bone("shin"+suffix).rotation;
+      const foot = bone("foot"+suffix).rotation;
+      if (near) {
+        thigh.z += sign*.48*lift;
+        thigh.x -= .30*lift+.19*drop;
+        shin.x += .39*lift+.27*drop;
+      } else {
+        thigh.x += 2.08*swing-.40*drop;
+        thigh.y += sign*dl(-.50,.65,cross)*swing;
+        thigh.z += sign*dl(.39,-.74,cross)*swing;
+        shin.x += -.28*swing+.82*drop;
+        foot.x -= .46*drop;
+      }
+      thigh.x -= .58*land;
+      shin.x += 1.14*land;
+      foot.x -= .56*land;
+      const arm = bone("upperArm"+suffix).rotation;
+      arm.x += .47*brace-.21*land;
+      arm.z += near ? sign*(.96*drop+.42*land) : sign*(.12*brace+.29*drop);
+      bone("foreArm"+suffix).rotation.x += .52*brace-.30*land;
     }
   }
 
@@ -6842,7 +6904,7 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     if (this.mount) {
       if (this.mount.transfer) return;
       if (this.isMovingDismount()) {
-        this.dismount(true);
+        this.exitSaddle();
       } else {
         const spot = this.mountSideSpot(false);
         if (spot) this.mount.beginTransfer("dismount",this,spot);
@@ -6887,13 +6949,16 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     return null;
   }
 
-  cancelMountCall() {
-    const horse = this.casting.horse;
-    this.casting = null;
-    this.horseModel = null;
+  sendHorseAway() {
     this.departingHorse?.dispose();
-    this.departingHorse = horse;
-    horse.startDeparture();
+    this.departingHorse = this.horseModel;
+    this.horseModel = null;
+    this.departingHorse.startDeparture();
+  }
+
+  cancelMountCall() {
+    this.casting = null;
+    this.sendHorseAway();
     this.vel.set(0,0,0);
     this.speed = this.st.speed = 0;
     this.moving = this.autorun = false;
@@ -6919,7 +6984,7 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     else this.root.position.copy(this.pos);
     horse.pose(this,dt);
     if (move.time >= move.duration) {
-      if (move.kind === "dismount") this.dismount();
+      if (move.kind === "dismount") this.exitSaddle();
       else {
         this.pos.copy(move.to);
         this.yaw = horse.root.rotation.y;
@@ -6936,6 +7001,22 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
   isMovingDismount() {
     return this.mount && !this.mount.transfer &&
       (!this.grounded || Math.hypot(this.vel.x,this.vel.z) > .5);
+  }
+
+  exitSaddle() {
+    const horse = this.mount;
+    const airborne = !this.grounded;
+    const moving = this.isMovingDismount();
+    this.dismount(true);
+    this.sendHorseAway();
+    this.game.scene.add(horse.root);
+    if (moving) {
+      this.releasePose.side = horse.mountSide;
+      horse.exitVelocity = this.vel.clone();
+      horse.exitVelocity.y = airborne ? this.vy : 0;
+      horse.airborneExit = airborne;
+      horse.speed = Math.hypot(this.vel.x,this.vel.z);
+    }
   }
 
   dismount(carryMotion = false) {
@@ -6971,13 +7052,38 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     const release = this.releasePose;
     if (!release) return;
     release.time += dt;
-    if (release.time >= .16 || this.grounded || this.swimming) {
+    const duration = release.side ? .255 : .16;
+    if (release.time >= duration || this.grounded || this.swimming || this.climb || this.mantle) {
       this.releasePose = null;
       return;
     }
-    const seated = 1-Gp(0,.16,release.time);
-    this.rig.bones[this.rig.B.pelvis].position.lerp(release.hips,seated);
-    this.rig.bones.forEach((bone,i)=>bone.quaternion.slerp(release.joints[i],seated));
+    const bone = name => this.rig.bones[this.rig.B[name]];
+    const seated = (1-Gp(0,.16,release.time))*(1-this.anim.glideF);
+    const hips = bone("pelvis");
+    hips.position.lerp(release.hips,seated);
+    this.rig.bones.forEach((joint,i)=>joint.quaternion.slerp(release.joints[i],seated));
+    if (!release.side) return;
+
+    // Lift off the saddle, twist toward the exit and open into a running landing.
+    // These offsets affect the rig only. The existing airborne controller owns momentum.
+    const side = release.side;
+    const push = Gp(0,.073,release.time)*(1-Gp(.10,duration,release.time))*(1-this.anim.glideF);
+    hips.position.y += .37*push;
+    hips.position.x += side*.31*push;
+    hips.rotation.y -= side*.32*push;
+    bone("spine").rotation.x += .32*push;
+    bone("chest").rotation.z -= side*.27*push;
+    for (const sign of [-1,1]) {
+      const suffix = sign>0 ? "L" : "R";
+      const lead = sign===side;
+      const arm = bone("upperArm"+suffix).rotation;
+      arm.x += (lead ? .64 : -.68)*push;
+      arm.z += sign*(lead ? 1.03 : .58)*push;
+      const thigh = bone("thigh"+suffix).rotation;
+      thigh.x += (lead ? -.82 : 1.64)*push;
+      thigh.z += sign*(lead ? .38 : .51)*push;
+      bone("shin"+suffix).rotation.x += (lead ? .63 : .26)*push;
+    }
   }
   footSpeedScale() {
     return this.role === "ranger" ? 1.11*(knows(this,"trail") ? 1.12 : 1) : 1;
