@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 const moduleBody = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigator.locks?.request)")) + `
   setupFamilyData();
-  globalThis.api = {family, HeroSave, restoreHero, Player:vl, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
+  globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
     isSpecialEnemyType, tickHand, handSummary, footSprintSpeed, CharacterSwitcher,
@@ -231,9 +231,9 @@ test("opening the Ctrl wheel keeps a held sail and respects Space release",()=>{
   assert.equal(wheel.open,false);
 });
 
-function ridingFixture(){
-  const {game,recruit,possess}=fixture();
-  const hand=possess(recruit("Rider","soldier"));
+function traversalFixture(role="soldier"){
+  const {api,game,recruit,possess}=fixture();
+  const hand=possess(recruit("Rider",role));
   game.entered=true;
   game.ui.e={help:{hidden:true}};
   game.solids={live:[],down:()=>-Infinity,ray:()=>null};
@@ -245,11 +245,11 @@ function ridingFixture(){
   const advance=(frames,input={})=>{
     for(let i=0;i<frames;i++)hand.update(.02,input);
   };
-  return {game,hand,advance};
+  return {api,game,hand,advance};
 }
 
 test("the call includes the approach, hop and seat, with immediate control at cast end",()=>{
-  const {game,hand,advance}=ridingFixture();
+  const {game,hand,advance}=traversalFixture();
   const origin=hand.pos.clone();
   hand.toggleMount();
   const horse=hand.casting.horse;
@@ -282,7 +282,7 @@ test("the call includes the approach, hop and seat, with immediate control at ca
 });
 
 test("canceling a horse call restores the rider and the loose horse runs away",()=>{
-  const {game,hand,advance}=ridingFixture();
+  const {game,hand,advance}=traversalFixture();
   for(const frames of [1,26,49]){
     const origin=hand.pos.clone();
     hand.toggleMount();
@@ -327,7 +327,7 @@ test("canceling a horse call restores the rider and the loose horse runs away",(
 });
 
 test("mounted pace follows actual travel, including coasting, braking and a moving dismount",()=>{
-  const {hand,advance}=ridingFixture();
+  const {hand,advance}=traversalFixture();
   hand.toggleMount();
   advance(50);
   const horse=hand.mount;
@@ -357,7 +357,7 @@ test("mounted pace follows actual travel, including coasting, braking and a movi
 });
 
 test("standing exits clear the saddle on either side and settle on the ground",()=>{
-  const {game,hand,advance}=ridingFixture();
+  const {game,hand,advance}=traversalFixture();
   for(const side of [-1,1]){
     hand.placeAt(0,0,0);
     game.terrain.collide=()=>false;
@@ -387,7 +387,7 @@ test("standing exits clear the saddle on either side and settle on the ground",(
 });
 
 test("vaulting off a jumping horse preserves momentum and blends into gliding",()=>{
-  const {game,hand,advance}=ridingFixture();
+  const {game,hand,advance}=traversalFixture();
   hand.toggleMount();
   advance(50);
   advance(150,{fwd:true,shift:true});
@@ -413,4 +413,160 @@ test("vaulting off a jumping horse preserves momentum and blends into gliding",(
   assert.equal(hand.releasePose,null);
   assert.equal(horse.root.parent,null);
   assert.ok(hand.glider.visible);
+});
+
+function climbingFixture(){
+  const {api,game,hand,advance}=traversalFixture("ranger");
+  const solids=game.solids=new api.Solids();
+  function box(y,height,width=6,depth=2){
+    const block=new api.Mesh(new api.Box(width,height,depth));
+    block.position.set(0,y+height/2,.5+depth/2);
+    solids.add(block);
+    solids.prepare(0,0);
+  }
+  const point=name=>hand.rig.bones[hand.rig.B[name]].getWorldPosition(new api.Vector());
+  return {game,hand,advance,box,point};
+}
+
+test("a climbing stride keeps alternating hands and boots planted, then holds still for free",()=>{
+  const {game,hand,advance,box,point}=climbingFixture();
+  const grit=[];
+  game.fx={dust:{emit:(...args)=>grit.push(args)}};
+  box(0,8);
+  advance(20,{fwd:true});
+  assert.equal(hand.climb.kind,"mesh");
+  const limbs=["handL","handR","footL","footR"];
+  const planted=limbs.map(()=>0), swings=limbs.map(()=>0);
+  for(let i=0;i<32;i++){
+    const before=limbs.map(point);
+    advance(1,{fwd:true});
+    const travel=limbs.map((name,j)=>{
+      const p=point(name), delta=p.distanceTo(before[j]);
+      if(delta<.003)planted[j]++;
+      if(delta>.05)swings[j]++;
+      return delta;
+    });
+    assert.ok(Math.min(...travel.slice(0,2))<.015,"at least one hand supports the body");
+    assert.ok(Math.min(...travel.slice(2))<.015,"a boot supports each push");
+  }
+  assert.ok(planted.every(count=>count>10)&&swings.every(count=>count>4));
+  const grains=grit.length;
+  assert.ok(grains>0 && grit.every(args=>args.every(Number.isFinite)));
+  const {stam}=hand, phase=hand.climb.phase;
+  advance(12);
+  const rest=limbs.map(point);
+  advance(30);
+  assert.equal(hand.stam,stam);
+  assert.equal(hand.climb.phase,phase);
+  assert.equal(grit.length,grains);
+  limbs.forEach((name,j)=>{
+    assert.ok(point(name).distanceTo(rest[j])<.009);
+    assert.ok(Math.abs(point(name).z-(j<2?.444:.262))<.012);
+  });
+});
+
+test("diagonal climbs share a speed limit and blocked reaches do not drain stamina",()=>{
+  const {hand,advance,box}=climbingFixture();
+  box(0,9,3);
+  advance(20,{fwd:true});
+  const from=hand.pos.clone();
+  advance(10,{fwd:true});
+  const straight=hand.pos.distanceTo(from);
+  from.copy(hand.pos);
+  advance(10,{fwd:true,left:true});
+  assert.ok(Math.abs(hand.pos.distanceTo(from)-straight)<.005);
+  assert.ok(hand.pos.x>from.x && hand.pos.y>from.y);
+  advance(45,{left:true});
+  const hold=hand.pos.clone(), stamina=hand.stam;
+  advance(20,{left:true});
+  assert.ok(hand.pos.distanceTo(hold)<1e-6);
+  assert.equal(hand.stam,stamina);
+  advance(10,{left:true,fwd:true});
+  assert.ok(hand.pos.y>hold.y+.2);
+  advance(10,{right:true});
+  assert.ok(hand.pos.x<hold.x-.25);
+  advance(10,{back:true});
+  assert.ok(hand.pos.y<hold.y);
+});
+
+test("the pull-up braces on the rim, plants a boot, then stays on the raised platform",()=>{
+  const {hand,advance,box,point}=climbingFixture();
+  box(0,4);
+  for(let i=0;i<100&&!hand.mantle;i++)advance(1,{fwd:true});
+  assert.ok(hand.mantle && !hand.climb);
+  advance(7);
+  const palm=point("handL"), start=hand.pos.clone();
+  advance(5);
+  assert.ok(hand.pos.y>start.y+.25);
+  assert.ok(palm.y>4 && palm.y<4.1 && palm.distanceTo(point("handL"))<.02);
+  advance(13);
+  assert.ok(["footL","footR"].some(name=>point(name).z>.65&&point(name).y>4));
+  advance(45);
+  assert.ok(hand.grounded&&!hand.climb&&!hand.mantle);
+  assert.equal(hand.pos.y,4);
+  assert.ok(point("footL").y>4 && point("footR").y>4);
+  hand.placeAt(0,0,0);
+  box(4.9,.2);
+  advance(100,{fwd:true});
+  assert.ok(hand.climb && !hand.mantle);
+  const stamina=hand.stam;
+  advance(20,{fwd:true});
+  assert.equal(hand.stam,stamina);
+});
+
+test("letting go, kicking into a glide and losing a hold all exit climbing",()=>{
+  const {game,hand,advance,box}=climbingFixture();
+  box(0,9);
+  function catchWall(){
+    hand.placeAt(0,0,0);
+    advance(55,{fwd:true});
+    assert.ok(hand.climb);
+  }
+  catchWall();
+  const y=hand.pos.y;
+  advance(1,{drop:true,fwd:true});
+  advance(10,{fwd:true});
+  assert.ok(!hand.climb&&!hand.glide&&!hand.grounded&&hand.pos.y<y);
+  catchWall();
+  advance(1,{jump:true,space:true});
+  assert.ok(!hand.climb&&hand.glide&&hand.vel.z<0&&hand.vy>0);
+  catchWall();
+  hand.stam=.05;
+  advance(2,{fwd:true});
+  assert.ok(hand.exhausted && !hand.climb && !hand.grounded);
+  hand.stam=hand.stamMax;
+  hand.exhausted=false;
+  catchWall();
+  game.solids.live=[];
+  advance(2);
+  assert.ok(!hand.climb&&!hand.grounded&&hand.vy<0);
+});
+
+test("traversing a steep bank tracks lateral distance and climbing up clears its crest",()=>{
+  const {game,hand,advance}=climbingFixture();
+  game.gen.ground=game.gen.height=(x,z)=>Math.min(5,Math.max(0,2.4*(z-.5)));
+  advance(45,{fwd:true});
+  assert.equal(hand.climb.kind,"terrain");
+  const phase=hand.climb.phase, start=hand.pos.clone();
+  advance(10,{left:true});
+  const cycle=(hand.climb.phase-phase+1)%1;
+  assert.ok(hand.pos.x>start.x+.3 && Math.abs(hand.pos.y-start.y)<.005);
+  assert.ok(cycle>.32 && cycle<.42);
+  advance(140,{fwd:true});
+  assert.ok(!hand.climb&&!hand.mantle&&hand.grounded);
+  assert.equal(hand.pos.y,5);
+});
+
+test("low ledges use a short step-up and narrow trim cannot be mounted",()=>{
+  const {game,hand,advance,box}=climbingFixture();
+  box(0,1.05);
+  advance(5,{fwd:true});
+  assert.ok(hand.mantle && hand.mantle.dur<.65);
+  advance(40);
+  assert.ok(hand.grounded && Math.abs(hand.pos.y-1.05)<.001);
+  hand.placeAt(0,0,0);
+  game.solids.items=[];
+  box(0,1.05,6,.22);
+  advance(20,{fwd:true});
+  assert.ok(!hand.mantle && !hand.climb && hand.pos.y===0);
 });
