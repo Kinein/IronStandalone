@@ -40,6 +40,15 @@ button{font:inherit;color:inherit}
 #stationPanel h2,#notesPanel h3{margin:0 25px 10px 0;font:24px Marcellus,Georgia,serif}
 #stationContent{display:grid;gap:7px}#stationContent p,#stationContent h3{margin:.12em 0}#stationContent h3{font:18px Marcellus,Georgia,serif}#stationContent p{color:#d2cbb7}
 #stationContent .hearth-action{text-align:left}#stationClose{position:absolute;right:9px;top:9px}
+.hearth-action.hand-choice{display:grid;gap:4px;text-align:left;overflow-wrap:anywhere;padding:8px 10px}
+.hand-choice .hand-health{display:flex;align-items:center;gap:8px;color:#e0e6d6;font-size:13px;font-variant-numeric:tabular-nums}
+.hand-health meter{flex:1;height:10px;border:none;background:#151c18;border-radius:4px;overflow:hidden}
+.hand-health meter::-webkit-meter-bar{background:#151c18;border:none}
+.hand-health meter::-webkit-meter-optimum-value{background:#8cba80}
+.hand-health meter::-webkit-meter-suboptimum-value{background:#e2af62}
+.hand-health meter::-webkit-meter-even-less-good-value{background:#e07b65}
+.hand-choice .hand-status{font-size:13px;color:#d9c394}
+.hand-choice .hand-status.danger{color:#ffb19a}
 .hearth-recipe{padding-top:6px;border-top:1px solid #85765560;display:grid;gap:3px}
 #familyTracker{top:48px;left:15px;max-width:min(25vw,250px);font-size:13px;color:#eddfbe;text-shadow:0 2px 3px #000;background:#17201ccb;padding:5px 9px;border-left:2px solid #bba06a}
 #conditions{bottom:165px;left:50%;transform:translateX(-50%);font-size:13px;color:#ffeecc;background:#362625df;border:1px solid #a87a57;padding:3px 9px;border-radius:4px}
@@ -398,6 +407,9 @@ button{font:inherit;color:inherit}
 #wheelChoices button, #wheelCenter { position:absolute; transform:translate(-50%,-50%); display:grid; justify-items:center; align-content:center }
 #wheelChoices button { border:0; background:none; padding:0; cursor:pointer; width:24%; font-size:clamp(11px,2.4vmin,16px); text-shadow:0 1px 3px #000 }
 #wheelChoices img, #wheelSelf { width:min(56px,12vmin); aspect-ratio:1; border-radius:50%; border:2px solid #aa9265; background:radial-gradient(circle,#655748,#201e22) }
+#wheelChoices [data-danger] img { border-color:#ef9279 }
+#wheelSelf[hidden] { display:none }
+#wheelHint[data-danger] { color:#ffb19a }
 #wheelChoices .chosen img { border-color:#ffe0a2; box-shadow:0 0 0 3px #dfbc7866; transform:scale(1.08) }
 #wheelChoices b, #wheelName { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100% }
 #wheelChoices b { margin-top:3px }
@@ -6839,15 +6851,22 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     return this.role === "ranger" ? 1.11*(knows(this,"trail") ? 1.12 : 1) : 1;
   }
 
-  openGlider() {
-    const startSpeed = Math.hypot(this.vel.x,this.vel.z);
-    const heading = startSpeed > 0 ? Math.atan2(this.vel.x,this.vel.z) : this.yaw;
+  openGlider(resume = null) {
+    const startSpeed = resume?.startSpeed ?? Math.hypot(this.vel.x,this.vel.z);
+    const heading = resume?.heading ?? (startSpeed > 0 ? Math.atan2(this.vel.x,this.vel.z) : this.yaw);
     this.glide = {
-      elapsed:0, startSpeed,
+      elapsed:resume?.elapsed ?? 0, startSpeed,
       cruiseSpeed:Math.max(startSpeed,1.5*footSprintSpeed*this.footSpeedScale()),
-      heading, course:heading, yaw:this.yaw,
+      heading, course:resume?.course ?? heading, yaw:this.yaw, turnRate:0,
+      resumed:!!resume
     };
-    this.useStam(tr.glideOpen);
+    if (resume) {
+      this.vy = resume.vy;
+      this.airT = resume.airT;
+      this.stamIdle = 0;
+      this.steerGlider(0,0,0);
+      this.gliderK = this.anim.glideF = 1;
+    } else this.useStam(tr.glideOpen);
     this.jumped = false;
     if (this.casting) this.interruptCast();
     this.anim.stopAction();
@@ -6860,10 +6879,34 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     if (forward > 0 || this.yaw !== glide.yaw) glide.course = this.yaw;
     glide.yaw = this.yaw;
     const turn = Si(glide.course+strafe*.48-glide.heading);
-    glide.heading = Si(glide.heading+turn*(1-Math.exp(-1.5*dt)));
+    const delta = turn*(1-Math.exp(-1.5*dt));
+    glide.heading = Si(glide.heading+delta);
+    // Bank into the actual flight path, including strafes and turns across ±π.
+    if (dt > 0) glide.turnRate += (delta/dt-glide.turnRate)*(1-Math.exp(-8*dt));
     const speed = dl(glide.startSpeed,glide.cruiseSpeed,glide.elapsed/glideRampSeconds);
     this.vel.x = Math.sin(glide.heading)*speed;
     this.vel.z = Math.cos(glide.heading)*speed;
+  }
+
+  updateGlider() {
+    const glide = this.glide;
+    const target = glide ? 1 : 0;
+    this.gliderK += (target-this.gliderK)*Math.min(1,this._dt*(glide ? 9 : 12));
+    if (this.gliderK <= .02) {
+      if (this.glider) this.glider.visible = false;
+      return;
+    }
+    if (!this.glider) {
+      this.game.glider ??= makeGlider();
+      this.glider = this.game.glider;
+      this.game.scene.add(this.glider);
+    }
+    const sail = this.glider, size = this.rig.meta.H || 1, spread = this.gliderK;
+    sail.visible = true;
+    sail.position.copy(this.handsPos());
+    const bank = Tt(-(glide?.turnRate ?? 0)*.16,-.4,.4);
+    sail.rotation.set(.12,this.root.rotation.y,bank,"YXZ");
+    sail.scale.set(size*(.3+.7*spread),size*spread,size*(.5+.5*spread));
   }
 
   recalc(e){let t=this.level;this.maxHp=110+24*(t-1)+Object.values(this.equipment??{}).reduce((sum,id)=>sum+Math.round((inventoryItems[id]?.stats?.Health??0)*(this.role==="soldier"?1.5:this.role==="wizard"?.75:1)),0),this.maxMana=this.role==="wizard"?100+12*(t-1):100,this.dmgMin=3+1.4*t+gearAttack(this),this.dmgMax=5+2*t+gearAttack(this),e&&(this.hp=this.maxHp,this.mana=this.maxMana)}rollDamage(){return (this.dmgMin+Math.random()*(this.dmgMax-this.dmgMin))*(this.role==="ranger"?.82:1)*(this.ailments?.bolster>0?1.2:1)}get inCombat(){return this.game.mobs.some(e=>!e.dead&&e.target===this&&e.state==="combat")}combatPing(){this.combatT=0}gainXp(e){if(!(this.level>=sr||e<=0))for(this.xp+=e;this.level<sr&&this.xp>=pl(this.level);)this.xp-=pl(this.level),this.level++,this.recalc(!0),this.game.onLevelUp(this)}placeAt(e,t,i){this.pos.set(e,this.game.gen.ground(e,t),t),i!==void 0&&(this.yaw=i),this.vel.set(0,0,0),this.vy=0,this.grounded=!0,this.swimming=!1,this.resetTraversal()}resetTraversal(){this.releasePose=null;this.dismount();if(this.casting?.id==="mount")this.casting=null;this.climb=null,this.mantle=null,this.glide=null,this.whirlT=-1,this.spinYaw=0,this.pitch=0,this.eating&&(this.eating=null,this.dropApple(),this.anim.full&&this.anim.full.name==="eat"&&this.anim.clearFull()),this.looting=null}equipLoadout(e,t,i="draw"){if(this.dead||this.casting||this.busyT>0)return!1;if(i==="instant")return this.equip(e,t),!0;if(i==="pickup")return this.anim.stopAction(),this.busyT=1.2,this.anim.playFull("pickup",{},()=>this.equip(e,t)),!0;let n=e&&Mi[e].hands===2;return this.anim.play(n?"equipBack":"equipHip",{},()=>this.equip(e,t)),!0}ensureTarget(){let e=this.target;if(e&&!e.dead)return e;let t=this.game.nearestEnemy(this,40);return t&&this.game.setTarget(t),t}toggleAutoAttack(){if(this.dead)return;if(this.autoAttack){this.autoAttack=!1;return}if(!this.ensureTarget()){this.game.error("You have no target.");return}wakeAction(this,true);this.autoAttack=!0}canAct(e){if(!allowedAbility(this,e))return false;return this.dead?!1:this.eating?(this.standUp(),!1):this.climb||this.glide||this.mantle?(this.game.error("Can't do that now."),!1):this.busyT>0?!1:this.rollT>=0?(this.game.error("Can't do that while rolling."),!1):this.casting?(this.game.error("Another action is in progress."),!1):this.gcd>0||this.cd[e]>0?(this.game.error("Ability is not ready yet."),!1):!0}checkTarget(e,t){if(!e)return this.game.error("You have no target."),!1;if(Ti(this.pos,e.pos)>t)return this.game.error("Out of range."),!1;if(!fl(this,e,1.75)){if(this.moving||this.lastInp&&this.lastInp.rmb)return this.game.error("You are facing the wrong way!"),!1;this.yaw=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)}return!0}surfaceDust(e,t){let i=this.game.gen,n=i.zones[i.zoneAt(e,t)].id,a=i.height(e,t),r=i.waterAt(e,t,!0);return a-r<.2?null:/frostpeak|rimewatch/.test(n)||n==="pinehollow"&&a>95?[.95,.97,1,.75]:n==="cinder"?[.3,.28,.27,.6]:/ashen|scorch|redrock/.test(n)?[.84,.7,.5,.55]:i.roadFactor(e,t)>.3?[.6,.52,.42,.45]:a-r<1.6?[.82,.76,.6,.45]:null}kickDust(e,t){let i=this.pos,n=this.surfaceDust(i.x,i.z);if(n)for(let a=0;a<t;a++){let r=Math.random()*Oi,o=(.6+Math.random())*(.8+e*1.6);this.game.fx.dust.emit(i.x+Math.cos(r)*.3,i.y+.08,i.z+Math.sin(r)*.3,Math.cos(r)*o,.4+Math.random()*.6*e,Math.sin(r)*o,n[0],n[1],n[2],n[3]*(.6+.4*e),.35+Math.random()*.35*(1+e),.5+Math.random()*.4,-.4,3.5)}}footfalls(){let e=this.anim.phase,t=this._ph??e;if(this._ph=e,!this.grounded||this.swimming||this.speed<4.2)return;let i=e;i<t-.5&&(i+=1);let n=a=>i>t&&(t<a&&i>=a||t<a+1&&i>=a+1);for(let[a,r]of[[0,"footL"],[.5,"footR"]]){if(!n(a))continue;let o=this.rig.bones[this.rig.B[r]].getWorldPosition(ul),l=this.surfaceDust(o.x,o.z);if(l)for(let h=0;h<4;h++){let c=Math.random()*Oi,d=.5+Math.random()*.7;this.game.fx.dust.emit(o.x,o.y-.02,o.z,Math.cos(c)*d-this.vel.x*.08,.35+Math.random()*.4,Math.sin(c)*d-this.vel.z*.08,l[0],l[1],l[2],l[3]*.7,.28+Math.random()*.22,.45+Math.random()*.3,-.3,3.5)}}}faceToward(e,t,i){let n=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z),a=Si(n-this.yaw);this.yaw=Si(this.yaw+Tt(a,-i*t,i*t))}useStrike(){if(!this.canAct("strike"))return;let e=this.ensureTarget(),t=this.prof;this.checkTarget(e,this.attackRange(e))&&this.spendPower(20)&&(wakeAction(this,true),this.gcd=1,this.cd.strike=6,this.autoAttack=!0,this.swingTimer=Math.max(this.swingTimer,t.ranged?1:.9),t.ranged==="pistol"&&t.heavy?this.anim.play(t.heavy,{},i=>this.fire(e,i%2?"off":"main",t.speed*t.mult*1.1,!0)):t.ranged?this.shoot(e,!0):this.swing(e,!0),this.combatPing())}spendPower(cost){
@@ -6934,7 +6977,12 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
       if (this.exhausted || this.stam <= 0) i.error("You are too tired to glide.",true);
       else if (t.space && clearance > 1.3) this.openGlider();
     }
-    if (this.glide && (!t.space || this.exhausted)) this.glide = null;
+    // A returning Hand takes over an open sail with no key held. The next
+    // Space press hands control back to the normal hold-and-release input.
+    if (this.glide) {
+      if (t.space || t.jump) this.glide.resumed = false;
+      if (this.exhausted || (!t.space && !this.glide.resumed)) this.glide = null;
+    }
     this.moveDir.set(g,0,v);
     if (this.grounded || this.swimming) {
       this.vel.x = g*m;
@@ -7036,7 +7084,7 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     }if(this.updateWhirl(e),this.updateStam(e),this.moving=this.mount?this.mount.speed>.05:(l!==0||h!==0||this.climb&&c!==0)&&this.rollT<0,this.speed=this.rollT>=0||this.climb||this.mantle?0:Math.hypot(this.vel.x,this.vel.z),this.casting){let C=this.casting;if(this.moving||!this.grounded)this.interruptCast();else if(C.id==="gather"||C.id==="exchange")advanceFieldCast(i,this,C,e);else if(C.id==="mount"){
       C.t += e;
       if(C.t >= C.dur) this.saddleUp();
-    }else if(C.target&&C.target.dead)this.interruptCast();else{if(C.t+=e,Math.random()<.9){let I=O1[C.school]||[1,1,1];for(let U of["handL","handR"]){let k=this.rig.bones[this.rig.B[U]].getWorldPosition(ul);i.fx.parts.emit(k.x+(Math.random()-.5)*.15,k.y+(Math.random()-.5)*.15,k.z+(Math.random()-.5)*.15,(Math.random()-.5)*.6,.4+Math.random()*.6,(Math.random()-.5)*.6,I[0],I[1],I[2],.9,.14,.45,0,1)}}if(C.t>=C.dur){let I=ml[C.id];this.mana-=I.mana,this.cd[C.id]=I.cd,this.casting=null,this.combatPing()}}}this.swingTimer=Math.max(0,this.swingTimer-e);let _=this.target;this.pendingReload&&(!this.anim.action||this.anim.action.name!==this.prof.shot)&&(this.pendingReload=!1,this.anim.play("rifleReload"),this.swingTimer=Math.max(this.swingTimer,1.25)),_&&!_.dead&&(this.autoAttack||this.casting&&this.casting.id!=="mount"||this.anim.action&&this.anim.action.impact!=null&&!this.anim.action.fired)&&!this.moving&&!t.rmb&&this.rollT<0&&Ti(this.pos,_.pos)<45&&this.faceToward(_,e,7),this.autoAttack&&(!_||_.dead?this.autoAttack=!1:this.swingTimer<=0&&!this.casting&&this.rollT<0&&this.busyT<=0&&!this.swimming&&!this.climb&&!this.glide&&!this.mantle&&this.whirlT<0&&Ti(this.pos,_.pos)<=this.attackRange(_)&&(fl(this,_,1.75)?(this.swingTimer=this.prof.speed,this.prof.ranged?this.shoot(_):this.swing(_),this.combatPing()):(this.moving||t.rmb)&&i.error("You are facing the wrong way!",!0)));let M=this.st;M.speed=this.mount?0:this.speed,M.grounded=!!this.mount||this.grounded,M.swim=this.swimming,M.vy=this.vy,M.airT=this.airT,M.jump=this.jumped,M.jumpMove=this.jumpMove,M.jumpLead=this.jumpLead,M.jumpStyle=this.jumpStyle,M.jumpPhase=this.jumpPhase;let S=this.climb;M.climb=!!S,M.glide=!!this.glide,M.glideTurn=this.turnRate||0,M.glideFwd=this.glide?Math.hypot(this.vel.x,this.vel.z)/8:0,M.tired=this.exhausted||this.stam<this.stamMax*.22,S&&(M.climbPhase=S.phase,M.climbMove=S.move,M.climbLat=S.lat,M.climbDown=S.down),M.combat=this.autoAttack&&_&&!_.dead||n&&this.combatT<5,M.back=y,M.lowerYaw=this.rollT>=0?0:x,M.guard=this.prof.guard,M.carry=this.prof.carry;let T=this.anim.action&&!/^equip/.test(this.anim.action.name);this.mount||this.climb||this.glide||this.mantle||this.eating||this.looting||this.updateSheath(e,M.combat||n||this.autoAttack||T||!!this.labOverride||this.casting&&this.prof.ranged==="wand"),M.lookYaw=0,_&&!_.dead&&Ti(this.pos,_.pos)<34&&(M.lookYaw=Si(Math.atan2(_.pos.x-this.pos.x,_.pos.z-this.pos.z)-this.yaw)),this.applyKnockback(e),this.trackTurn(e),a&&Object.assign(M,a.st),this.anim.update(e,M),this.syncRoot(),this.mount?this.mount.pose(this,e):(this.blendReleasePose(e),this.ground(e,!0),this.footfalls()),this.afterAnim(),this.updateFlash(e)}syncRoot(){let e=this.climb&&this.climb.kind==="terrain"?this.climb.pitch:0;this.pitch+=(e-this.pitch)*Math.min(1,this._dt*10),this.root.position.copy(this.pos),this.root.rotation.order="YXZ",this.root.rotation.set(this.pitch,this.yaw+this.spinYaw,0)}onHit(e,t,i){this.flash=1,this.react(e,i),this.combatPing(),this.casting?.id==="mount"?this.interruptCast():this.casting&&Math.random()<.35&&(this.casting.dur+=.35)}stagger(e,t){if(this.dead||this.rollT>=0||this.climb||this.glide||this.mantle||this.whirlT>=0||!this.grounded||this.swimming)return;this.eating&&(this.eating=null,this.dropApple()),this.looting=null,this.casting&&this.interruptCast();let i=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)-this.yaw;this.anim.stopAction(),this.anim.playFull("stagger",{fb:Math.cos(i)>=0?1:-1,dir:Math.sign(Math.sin(i))||1,amt:t.heavy?1:.8}),this.busyT=Math.max(this.busyT,t.heavy?.5:.35),this.autorun=!1}afterAnim(){super.afterAnim();let e=this.game,t=this.gear;t&&!t.stowable&&(this.mount||this.climb||this.glide||this.mantle||this.eating)&&t.setHidden(!0);let i=this.glide?1:0;if(this.gliderK+=(i-this.gliderK)*Math.min(1,this._dt*(i?9:12)),this.gliderK>.02){this.glider||(this.glider=makeGlider(),e.scene.add(this.glider));let n=this.glider,a=this.rig.meta.H||1,r=this.gliderK;n.visible=!0,n.position.copy(this.handsPos()),n.rotation.order="YXZ",n.rotation.set(.12,this.yaw,Tt(-(this.turnRate||0)*.16,-.4,.4)),n.scale.set(a*(.3+.7*r),a*r,a*(.5+.5*r))}else this.glider&&(this.glider.visible=!1);this.whirlT>.15&&this.whirlT<Di-.2&&(t.main&&t.main.userData.tip&&e.fx.trails.add(t.main),t.off&&t.off.userData.tip&&e.fx.trails.add(t.off)),this.updateCore(this._dt)}die(){(this.climb||this.glide||this.mantle)&&(this.climb=null,this.glide=null,this.mantle=null),this.resetTraversal(),this.dead=!0,this.hp=0,this.autoAttack=!1,this.casting=null,this.rollT=-1,this.ward=0,this.wardT=0,this.game.fx.ward(this,!1),this.anim.stopAction();let e=er[Math.floor(Math.random()*er.length)];this.anim.playFull(e,{dir:Math.random()<.5?1:-1,side:Math.random()<.5?1:-1}),setTimeout(()=>this.dead&&this.gear.drop(this.game.scene),350),this.game.onPlayerDeath(e)}revive(e,t){this.dead=!1,this.anim.clearFull(),this.recalc(!1),this.hp=Math.round(this.maxHp*.7),this.mana=this.maxMana*.7,this.gear.clearDropped(),this.equip(this.gear.mh,this.gear.oh),this.placeAt(e,t),this.combatT=99}},F1=70,B1=9,ar=class extends gl{constructor(e,t,i,n,a,r){super(e);let o=ju[t];this.isMob=!0,this.T=o,this.typeId=t,this.name=o.name,this.family=o.family,this.level=i,this.spawn=n,this.maxHp=Math.round((45+28*(i-1))*o.hp),this.hp=this.maxHp,this.dmg=(2.6+1.8*i)*o.dmg,this.atkSpeed=o.atkSpeed,this.crit=.05,this.material=y0();let l=o.rig==="quad";this.rig=l?rp(o.look,this.material):x0(o.look,this.material),this.anim=new ja(this.rig,l?_0:gn),this.root=this.rig.root;let h=o.scale||1;if(this.root.scale.setScalar(h),this.height=this.rig.meta.height*h,this.radius=(l?Math.max(this.rig.meta.girth*1.1,this.rig.meta.len*.42):.38*(o.look.bulk||1)*(o.look.height||1)+.05)*h,!l){this.gear=new Ka(this);let c=o.gear,d=c?c[Math.floor(Math.random()*c.length)]:[];this.equip(d[0]||null,d[1]||null),this.gear.setDrawn(!1)}this.home=new A(a,0,r),this.pos.set(a,e.gen.height(a,r),r),this.yaw=Math.random()*Oi,this.state="idle",this.wanderTo=null,this.wanderT=Math.random()*6,this.swingTimer=0,this.fleeT=0,this.fled=!1,this.deadT=0,this.curSpeed=0,this.attacks=0,this.castT=0,this.aggressive=o.aggro>0,this.st={speed:0,grounded:!0,combat:!1,lookYaw:0,pant:l&&(o.look.ears==="pointy"||o.look.ears==="big"),animScale:1/h},this.prof&&(this.st.guard=this.prof.guard,this.st.carry=this.prof.carry),this.syncRoot()}rollDamage(){return this.dmg*(.85+Math.random()*.3)}aggroRange(e){return Tt(this.T.aggro+(this.level-e.level)*1.2,5,this.prof&&this.prof.ranged?34:30)}engage(e,t=!0,reason="proximity"){
+    }else if(C.target&&C.target.dead)this.interruptCast();else{if(C.t+=e,Math.random()<.9){let I=O1[C.school]||[1,1,1];for(let U of["handL","handR"]){let k=this.rig.bones[this.rig.B[U]].getWorldPosition(ul);i.fx.parts.emit(k.x+(Math.random()-.5)*.15,k.y+(Math.random()-.5)*.15,k.z+(Math.random()-.5)*.15,(Math.random()-.5)*.6,.4+Math.random()*.6,(Math.random()-.5)*.6,I[0],I[1],I[2],.9,.14,.45,0,1)}}if(C.t>=C.dur){let I=ml[C.id];this.mana-=I.mana,this.cd[C.id]=I.cd,this.casting=null,this.combatPing()}}}this.swingTimer=Math.max(0,this.swingTimer-e);let _=this.target;this.pendingReload&&(!this.anim.action||this.anim.action.name!==this.prof.shot)&&(this.pendingReload=!1,this.anim.play("rifleReload"),this.swingTimer=Math.max(this.swingTimer,1.25)),_&&!_.dead&&(this.autoAttack||this.casting&&this.casting.id!=="mount"||this.anim.action&&this.anim.action.impact!=null&&!this.anim.action.fired)&&!this.moving&&!t.rmb&&this.rollT<0&&Ti(this.pos,_.pos)<45&&this.faceToward(_,e,7),this.autoAttack&&(!_||_.dead?this.autoAttack=!1:this.swingTimer<=0&&!this.casting&&this.rollT<0&&this.busyT<=0&&!this.swimming&&!this.climb&&!this.glide&&!this.mantle&&this.whirlT<0&&Ti(this.pos,_.pos)<=this.attackRange(_)&&(fl(this,_,1.75)?(this.swingTimer=this.prof.speed,this.prof.ranged?this.shoot(_):this.swing(_),this.combatPing()):(this.moving||t.rmb)&&i.error("You are facing the wrong way!",!0)));let M=this.st;M.speed=this.mount?0:this.speed,M.grounded=!!this.mount||this.grounded,M.swim=this.swimming,M.vy=this.vy,M.airT=this.airT,M.jump=this.jumped,M.jumpMove=this.jumpMove,M.jumpLead=this.jumpLead,M.jumpStyle=this.jumpStyle,M.jumpPhase=this.jumpPhase;let S=this.climb;M.climb=!!S,M.glide=!!this.glide,M.glideTurn=this.glide?.turnRate??0,M.glideFwd=this.glide?this.speed/this.glide.cruiseSpeed:0,M.tired=this.exhausted||this.stam<this.stamMax*.22,S&&(M.climbPhase=S.phase,M.climbMove=S.move,M.climbLat=S.lat,M.climbDown=S.down),M.combat=this.autoAttack&&_&&!_.dead||n&&this.combatT<5,M.back=y,M.lowerYaw=this.rollT>=0?0:x,M.guard=this.prof.guard,M.carry=this.prof.carry;let T=this.anim.action&&!/^equip/.test(this.anim.action.name);this.mount||this.climb||this.glide||this.mantle||this.eating||this.looting||this.updateSheath(e,M.combat||n||this.autoAttack||T||!!this.labOverride||this.casting&&this.prof.ranged==="wand"),M.lookYaw=0,_&&!_.dead&&Ti(this.pos,_.pos)<34&&(M.lookYaw=Si(Math.atan2(_.pos.x-this.pos.x,_.pos.z-this.pos.z)-this.yaw)),this.applyKnockback(e),this.trackTurn(e),a&&Object.assign(M,a.st),this.anim.update(e,M),this.syncRoot(),this.mount?this.mount.pose(this,e):(this.blendReleasePose(e),this.ground(e,!0),this.footfalls()),this.afterAnim(),this.updateFlash(e)}syncRoot(){let e=this.climb&&this.climb.kind==="terrain"?this.climb.pitch:0;this.pitch+=(e-this.pitch)*Math.min(1,this._dt*10),this.root.position.copy(this.pos),this.root.rotation.order="YXZ",this.root.rotation.set(this.pitch,(this.glide?.heading??this.yaw)+this.spinYaw,0)}onHit(e,t,i){this.flash=1,this.react(e,i),this.combatPing(),this.casting?.id==="mount"?this.interruptCast():this.casting&&Math.random()<.35&&(this.casting.dur+=.35)}stagger(e,t){if(this.dead||this.rollT>=0||this.climb||this.glide||this.mantle||this.whirlT>=0||!this.grounded||this.swimming)return;this.eating&&(this.eating=null,this.dropApple()),this.looting=null,this.casting&&this.interruptCast();let i=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)-this.yaw;this.anim.stopAction(),this.anim.playFull("stagger",{fb:Math.cos(i)>=0?1:-1,dir:Math.sign(Math.sin(i))||1,amt:t.heavy?1:.8}),this.busyT=Math.max(this.busyT,t.heavy?.5:.35),this.autorun=!1}afterAnim(){super.afterAnim();let e=this.game,t=this.gear;t&&!t.stowable&&(this.mount||this.climb||this.glide||this.mantle||this.eating)&&t.setHidden(!0);this.updateGlider();this.whirlT>.15&&this.whirlT<Di-.2&&(t.main&&t.main.userData.tip&&e.fx.trails.add(t.main),t.off&&t.off.userData.tip&&e.fx.trails.add(t.off)),this.updateCore(this._dt)}die(){(this.climb||this.glide||this.mantle)&&(this.climb=null,this.glide=null,this.mantle=null),this.resetTraversal(),this.dead=!0,this.hp=0,this.autoAttack=!1,this.casting=null,this.rollT=-1,this.ward=0,this.wardT=0,this.game.fx.ward(this,!1),this.anim.stopAction();let e=er[Math.floor(Math.random()*er.length)];this.anim.playFull(e,{dir:Math.random()<.5?1:-1,side:Math.random()<.5?1:-1}),setTimeout(()=>this.dead&&this.gear.drop(this.game.scene),350),this.game.onPlayerDeath(e)}revive(e,t){this.dead=!1,this.anim.clearFull(),this.recalc(!1),this.hp=Math.round(this.maxHp*.7),this.mana=this.maxMana*.7,this.gear.clearDropped(),this.equip(this.gear.mh,this.gear.oh),this.placeAt(e,t),this.combatT=99}},F1=70,B1=9,ar=class extends gl{constructor(e,t,i,n,a,r){super(e);let o=ju[t];this.isMob=!0,this.T=o,this.typeId=t,this.name=o.name,this.family=o.family,this.level=i,this.spawn=n,this.maxHp=Math.round((45+28*(i-1))*o.hp),this.hp=this.maxHp,this.dmg=(2.6+1.8*i)*o.dmg,this.atkSpeed=o.atkSpeed,this.crit=.05,this.material=y0();let l=o.rig==="quad";this.rig=l?rp(o.look,this.material):x0(o.look,this.material),this.anim=new ja(this.rig,l?_0:gn),this.root=this.rig.root;let h=o.scale||1;if(this.root.scale.setScalar(h),this.height=this.rig.meta.height*h,this.radius=(l?Math.max(this.rig.meta.girth*1.1,this.rig.meta.len*.42):.38*(o.look.bulk||1)*(o.look.height||1)+.05)*h,!l){this.gear=new Ka(this);let c=o.gear,d=c?c[Math.floor(Math.random()*c.length)]:[];this.equip(d[0]||null,d[1]||null),this.gear.setDrawn(!1)}this.home=new A(a,0,r),this.pos.set(a,e.gen.height(a,r),r),this.yaw=Math.random()*Oi,this.state="idle",this.wanderTo=null,this.wanderT=Math.random()*6,this.swingTimer=0,this.fleeT=0,this.fled=!1,this.deadT=0,this.curSpeed=0,this.attacks=0,this.castT=0,this.aggressive=o.aggro>0,this.st={speed:0,grounded:!0,combat:!1,lookYaw:0,pant:l&&(o.look.ears==="pointy"||o.look.ears==="big"),animScale:1/h},this.prof&&(this.st.guard=this.prof.guard,this.st.carry=this.prof.carry),this.syncRoot()}rollDamage(){return this.dmg*(.85+Math.random()*.3)}aggroRange(e){return Tt(this.T.aggro+(this.level-e.level)*1.2,5,this.prof&&this.prof.ranged?34:30)}engage(e,t=!0,reason="proximity"){
     if(e.isPlayer&&(e.wake>0||this.game.atHome))return;
     if(this.dead||this.state==="evade"||this.state==="combat"&&this.target===e)return;
     this.game.activity?.add("Aggro",this,e,{reason});
@@ -7576,6 +7624,12 @@ function restoreHero(player, record) {
   player.gear.setDrawn(false);
   const x = number(state.x, Qe.start.x, -Js, Js), z = number(state.z, Qe.start.z, -Js, Js);
   placeHand(player,{x,y:state.y,z,yaw:number(state.yaw,Qe.start.yaw,-Math.PI*2,Math.PI*2)});
+  const flight = state.glide;
+  if (flight && !player.dead && !player.grounded && player.stam > 0 &&
+      [flight.startSpeed,flight.elapsed,flight.heading,flight.course,flight.vy,flight.airT].every(Number.isFinite) &&
+      flight.startSpeed >= 0 && flight.elapsed >= 0 && flight.elapsed <= glideRampSeconds) {
+    player.openGlider(flight);
+  }
 }
 
 class HeroSave {
@@ -7585,6 +7639,10 @@ class HeroSave {
     const state = { level: player.level, xp: player.xp, hp: player.hp, mana: player.mana, stam: player.stam, stamMax: player.stamMax,
       coins: player.coins, x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, dead: player.dead,
       bag: player.inventory.slots, worn: player.equipment, main: player.dead?null:player.gear.mh, off: player.dead?null:player.gear.oh };
+    if (player.glide && !player.dead && !player.grounded && player.stam > 0) {
+      const {startSpeed,elapsed,heading,course} = player.glide;
+      state.glide = {startSpeed,elapsed,heading,course,vy:player.vy,airT:player.airT};
+    } else state.glide = null;
     this.record.state={...this.record.state,...state,ailments:player.ailments,skills:player.skills,ward:player.ward,wardT:player.wardT,maxHp:player.maxHp,wearHits:player.wearHits,
       cooldowns:{...player.cd},globalCooldown:player.gcd,stealth:!!player.stealth,
       parryRemaining:Math.max(0,(player.parryUntil??0)-(player.game.time??0))};
@@ -8220,7 +8278,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
         float hgt = max(position.y - 1.2, 0.0);
         float sway = (sin(uTime * 1.3 + wp.x * 0.07 + wp.z * 0.05) * 0.6 + sin(uTime * 2.7 + wp.x * 0.21) * 0.25) * hgt * hgt * 0.006;
         transformed.x += sway; transformed.z += sway * 0.6;
-      #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&(!this.locked&&!document.pointerLockElement&&this.lock(),e.camRig.rotate(n,a),t.classList.remove("hov"))}else e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{e.camRig.zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #rideBurst, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),shift:e.has("ShiftLeft")||e.has("ShiftRight"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t){let i=this.g,n=i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount)&&!n.dead){let v=Cl(n.yaw-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);let a=this.pivot,r=n.mount?dl(1.55,2.45,n.mount.cameraRide):n.swimming?.9:n.dead?.7:1.55,o=n.pos.y+r;this.pivY=this.pivY==null||Math.abs(o-this.pivY)>6?o:this.pivY+(o-this.pivY)*Math.min(1,e*12),a.set(n.pos.x,this.pivY,n.pos.z);let l=Math.cos(this.pitch),h=-Math.sin(this.yaw)*l,c=Math.sin(this.pitch),d=-Math.cos(this.yaw)*l,u=this.dist;for(let v=1;v<=16;v++){let y=v/16*this.dist,x=a.x+h*y,_=a.y+c*y,b=a.z+d*y;if(_<i.gen.height(x,b)+.45){u=Math.max(.8,y-.5);break}}this.colD=this.colD==null?u:u<this.colD?this.colD+(u-this.colD)*Math.min(1,e*22):this.colD+(u-this.colD)*Math.min(1,e*2.5);let f=Math.min(this.colD,this.dist),p=i.camera;p.position.set(a.x+h*f,a.y+c*f,a.z+d*f);let m=i.gen.height(p.position.x,p.position.z);p.position.y=Math.max(p.position.y,m+.4),a.y>.3&&(p.position.y=Math.max(p.position.y,.3));let g=this._look||(this._look=new A);if(g.copy(a),this.shakeT>0){this.shakeT=Math.max(0,this.shakeT-e);let v=this.shakeT*this.shakeT*1.4,y=i.time*47;p.position.x+=Math.sin(y*1.31)*v,p.position.y+=Math.sin(y*1.73+1.2)*v*.8,p.position.z+=Math.sin(y*.97+2.1)*v,g.y+=Math.sin(y*1.13+.4)*v*.4}p.lookAt(g)}},W0=class{constructor(record){this.profile=record.profile;let e=this.canvas=document.getElementById("c"),t=this.renderer=new lo({canvas:e,antialias:!0,powerPreference:"high-performance"});t.setPixelRatio(Math.min(devicePixelRatio||1,1.5)),t.setSize(innerWidth,innerHeight,!1),t.shadowMap.enabled=!0,t.shadowMap.type=wu,t.toneMapping=Su,t.toneMappingExposure=1.05,this.scene=new co,this.scene.fog=new ho(12375784,280,1900),this.camera=new Nt(60,innerWidth/innerHeight,.1,6e3),this.time=0,this.timeU={value:0},this.scaleU={value:1},this.hemi=new Eo(14084351,5918784,1.25),this.sun=new Oa(16773596,2.7),this.sun.castShadow=!0;let i=this.sun.shadow;i.mapSize.set(2048,2048),i.bias=-4e-4,i.normalBias=.04,Object.assign(i.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:500}),i.camera.updateProjectionMatrix(),this.fill=new Oa(13162751,.55),this.fill.position.set(-.6,.35,-.5),this.scene.add(this.hemi,this.sun,this.sun.target,this.fill),this.gen=new Oo,this.pool=new Vo(this.gen,$s((navigator.hardwareConcurrency||4)-1,1,4)),this.mats={terrain:Zu(this.timeU),prop:Z1(this.timeU,workshopPaint()),woodland:groveMaterials(),fire:new Rt({color:16747050,transparent:!0,opacity:.85,blending:Pi,depthWrite:!1}),glowWarm:new Rt({color:16767370}),glowCold:new Rt({color:8052991})},this.terrain=new Go(this.scene,this.gen,this.pool,this.mats,cp()),this.grass=new Wo(this.scene,this.gen,this.timeU),this.water=new jo(this.scene),this.water.addBodies(this.gen),this.sky=new Xo(this.scene),this.mats.puddle=puddleMaterial(this.sky),this.sky.u.sunDir.value.copy(Qp),this.fx={},this.fx.parts=new or(this.scene,this.scaleU),this.fx.dust=new or(this.scene,this.scaleU,600,Po),this.fx.amb=new _l(this.scene,this.scaleU),this.fx.ring=new bl(this.scene,this.gen),this.fx.proj=new Ml(this.scene,this.fx.parts),this.fx.trails=new wl(this.scene),this.fx.spell=new Sl(this.scene,this.fx.parts,this.fx.proj),this.fx.muzzle=(a,r)=>this.fx.spell.muzzle(a,r),this.fx.nova=(a,r)=>this.fx.spell.nova(a,r),this.fx.ward=(a,r,o)=>this.fx.spell.ward(a,r,o),this.timeScale=1,this.lab={open:!1,combat:!1,hold:!1,orbit:!1,st:{},pin:!1},this.solids=new Rl,this.buildLandmarks(),this.player=new vl(this),this.scene.add(this.player.root);restoreHero(this.player,record),this.mobs=[],this.combat=new xl(this),this.spawns=new yl(this),this.camRig=new G0(this),this.camRig.yaw=this.player.yaw,this.buildPickups(),this.ui=new Al(this),this.input=new V0(this,e),this.skyMixTarget=new A,this.atmo={top:new me,horizon:new me,fog:new me,water:new me,near:280,far:1900,sun:1,init:!1},this.atmoT=0,this.zoneIdx=-1,this.started=!1,this.entered=!1,this.dbg=!1,this.ray=new Lo,this.hoverT=0,this.hovered=null,this.fps=60,this.loadT=0,this.frameNo=0,this.frustum=new un,this._pv=new Re,this.pool.request({kind:"map",S:1024,cx:0,cz:0,extent:Qe.size},3e3,a=>this.ui.setWorldMap(a)),this.requestTile(),addEventListener("resize",()=>this.resize()),this.resize(),this.clock=new Co,this.renderer.setAnimationLoop(()=>this.frame())}buildLandmarks(){this.landmarkPins=[],this.landmarkFx=[],this.landmarks=[];let e=this.gen.poi.map(n=>({...n}));for(let n of Qe.zones)e.push({type:"waystone",name:"",x:n.graveyard[0],z:n.graveyard[1],zone:n.name});let t=(n,a)=>{let r=1e9,o=0,l=0;for(let h of this.gen.roadSegs){let c=((n-h.ax)*h.dx+(a-h.az)*h.dz)/h.len2;c=$s(c,0,1);let d=h.ax+h.dx*c,u=h.az+h.dz*c,f=Math.hypot(d-n,u-a);f<r&&(r=f,o=d,l=u)}return{d:r,x:o,z:l}},i=new Set(["house","farm","graveyard","keep","temple","windmill","watchtower","hut","ruins","shrine","magetower","ruinedtower","monolith","tower"]);e.forEach((n,a)=>{let r=this.gen.zones[this.gen.zoneAt(n.x,n.z)],o=n.yaw;if(o===void 0)if(["town","village","camp","waystone"].includes(n.type))o=0;else{let d=t(n.x,n.z);o=i.has(n.type)&&d.d<160?Math.atan2(d.x-n.x,d.z-n.z):a*1.37%lr}let l=n.type==="town"?52:n.type==="camp"?30:0,h=[];if(l)for(let d of this.gen.roadSegs){let u=d.ax-n.x,f=d.az-n.z,p=d.len2,m=2*(u*d.dx+f*d.dz),g=u*u+f*f-l*l,v=m*m-4*p*g;if(!(v<0))for(let y of[-1,1]){let x=(-m+y*Math.sqrt(v))/(2*p);x>=0&&x<=1&&h.push(Math.atan2(f+d.dz*x,u+d.dx*x)-o)}}let c={type:n.type,name:n.name,x:n.x,z:n.z,zone:r.name,r:n.type==="town"?95:n.type==="village"?60:Math.max(45,(n.flatten||10)*1.8)};this.landmarkPins.push(c),this.landmarks.push({l:n,i:a,yaw:o,gates:h,zone:r,built:!1,group:null})}),this.buildBridges(),this.lmT=0,this.updateLandmarks(!1,700)}buildBridges(){for(let e of this.gen.bridges)e.deck||this.scene.add(up(e,this.mats,this.gen))}buildLandmark(e){let{l:t,i,yaw:n}=e,a=this.gen,r=Math.cos(n),o=Math.sin(n),l=a.height(t.x,t.z),h=(g,v)=>[t.x+g*r+v*o,t.z-g*o+v*r],c=(g,v,y)=>{for(let[x,_]of[[0,0],[y,0],[-y,0],[0,y],[0,-y]]){let[b,M]=h(g+x,v+_);if(a.roadFactor(b,M)>0||a.height(b,M)-a.waterAt(b,M,!0)<.5)return!0}return!1},d=/ashen|scorch|redrock/.test(e.zone.id),u={gates:e.gates,blocked:c,floor:(x,z)=>a.height(...h(x,z))-l,snow:/^(frostpeak|rimewatch)$/.test(e.zone.id),wet:/^(mirefen|blackwater)$/.test(e.zone.id),woodland:/^(greenhollow|millbrook|goldenreach)$/.test(e.zone.id),name:t.name,inland:t.inland,rock:e.zone.palette.rock,stone:d?"#c8b08a":e.zone.id==="cinder"?"#3e3836":"#a8a49a"};if(t.type==="dock"){let g=t.water??a.waterAt(t.x,t.z);u.water=g,u.ground=l,u.deck=g+1-l}let{group:f,colliders:p,extras:m}=dp(t.type,this.mats,i+1,u);f.position.set(t.x,l,t.z),f.rotation.y=n,f.updateMatrixWorld(!0),this.scene.add(f);if(t.type==="ruins"&&u.wet){const pier=marshLanding(a,t,this.mats);if(pier){f.updateMatrixWorld(true);f.attach(pier)}}this.solids.add(f,m);
+      #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&(!this.locked&&!document.pointerLockElement&&this.lock(),e.camRig.rotate(n,a),t.classList.remove("hov"))}else e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{e.camRig.zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #rideBurst, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),shift:e.has("ShiftLeft")||e.has("ShiftRight"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t){let i=this.g,n=i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount||n.glide)&&!n.dead){let v=Cl((n.glide?.heading??n.yaw)-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);let a=this.pivot,r=n.mount?dl(1.55,2.45,n.mount.cameraRide):n.swimming?.9:n.dead?.7:1.55,o=n.pos.y+r;this.pivY=this.pivY==null||Math.abs(o-this.pivY)>6?o:this.pivY+(o-this.pivY)*Math.min(1,e*12),a.set(n.pos.x,this.pivY,n.pos.z);let l=Math.cos(this.pitch),h=-Math.sin(this.yaw)*l,c=Math.sin(this.pitch),d=-Math.cos(this.yaw)*l,u=this.dist;for(let v=1;v<=16;v++){let y=v/16*this.dist,x=a.x+h*y,_=a.y+c*y,b=a.z+d*y;if(_<i.gen.height(x,b)+.45){u=Math.max(.8,y-.5);break}}this.colD=this.colD==null?u:u<this.colD?this.colD+(u-this.colD)*Math.min(1,e*22):this.colD+(u-this.colD)*Math.min(1,e*2.5);let f=Math.min(this.colD,this.dist),p=i.camera;p.position.set(a.x+h*f,a.y+c*f,a.z+d*f);let m=i.gen.height(p.position.x,p.position.z);p.position.y=Math.max(p.position.y,m+.4),a.y>.3&&(p.position.y=Math.max(p.position.y,.3));let g=this._look||(this._look=new A);if(g.copy(a),this.shakeT>0){this.shakeT=Math.max(0,this.shakeT-e);let v=this.shakeT*this.shakeT*1.4,y=i.time*47;p.position.x+=Math.sin(y*1.31)*v,p.position.y+=Math.sin(y*1.73+1.2)*v*.8,p.position.z+=Math.sin(y*.97+2.1)*v,g.y+=Math.sin(y*1.13+.4)*v*.4}p.lookAt(g)}},W0=class{constructor(record){this.profile=record.profile;let e=this.canvas=document.getElementById("c"),t=this.renderer=new lo({canvas:e,antialias:!0,powerPreference:"high-performance"});t.setPixelRatio(Math.min(devicePixelRatio||1,1.5)),t.setSize(innerWidth,innerHeight,!1),t.shadowMap.enabled=!0,t.shadowMap.type=wu,t.toneMapping=Su,t.toneMappingExposure=1.05,this.scene=new co,this.scene.fog=new ho(12375784,280,1900),this.camera=new Nt(60,innerWidth/innerHeight,.1,6e3),this.time=0,this.timeU={value:0},this.scaleU={value:1},this.hemi=new Eo(14084351,5918784,1.25),this.sun=new Oa(16773596,2.7),this.sun.castShadow=!0;let i=this.sun.shadow;i.mapSize.set(2048,2048),i.bias=-4e-4,i.normalBias=.04,Object.assign(i.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:500}),i.camera.updateProjectionMatrix(),this.fill=new Oa(13162751,.55),this.fill.position.set(-.6,.35,-.5),this.scene.add(this.hemi,this.sun,this.sun.target,this.fill),this.gen=new Oo,this.pool=new Vo(this.gen,$s((navigator.hardwareConcurrency||4)-1,1,4)),this.mats={terrain:Zu(this.timeU),prop:Z1(this.timeU,workshopPaint()),woodland:groveMaterials(),fire:new Rt({color:16747050,transparent:!0,opacity:.85,blending:Pi,depthWrite:!1}),glowWarm:new Rt({color:16767370}),glowCold:new Rt({color:8052991})},this.terrain=new Go(this.scene,this.gen,this.pool,this.mats,cp()),this.grass=new Wo(this.scene,this.gen,this.timeU),this.water=new jo(this.scene),this.water.addBodies(this.gen),this.sky=new Xo(this.scene),this.mats.puddle=puddleMaterial(this.sky),this.sky.u.sunDir.value.copy(Qp),this.fx={},this.fx.parts=new or(this.scene,this.scaleU),this.fx.dust=new or(this.scene,this.scaleU,600,Po),this.fx.amb=new _l(this.scene,this.scaleU),this.fx.ring=new bl(this.scene,this.gen),this.fx.proj=new Ml(this.scene,this.fx.parts),this.fx.trails=new wl(this.scene),this.fx.spell=new Sl(this.scene,this.fx.parts,this.fx.proj),this.fx.muzzle=(a,r)=>this.fx.spell.muzzle(a,r),this.fx.nova=(a,r)=>this.fx.spell.nova(a,r),this.fx.ward=(a,r,o)=>this.fx.spell.ward(a,r,o),this.timeScale=1,this.lab={open:!1,combat:!1,hold:!1,orbit:!1,st:{},pin:!1},this.solids=new Rl,this.buildLandmarks(),this.player=new vl(this),this.scene.add(this.player.root);restoreHero(this.player,record),this.mobs=[],this.combat=new xl(this),this.spawns=new yl(this),this.camRig=new G0(this),this.camRig.yaw=this.player.yaw,this.buildPickups(),this.ui=new Al(this),this.input=new V0(this,e),this.skyMixTarget=new A,this.atmo={top:new me,horizon:new me,fog:new me,water:new me,near:280,far:1900,sun:1,init:!1},this.atmoT=0,this.zoneIdx=-1,this.started=!1,this.entered=!1,this.dbg=!1,this.ray=new Lo,this.hoverT=0,this.hovered=null,this.fps=60,this.loadT=0,this.frameNo=0,this.frustum=new un,this._pv=new Re,this.pool.request({kind:"map",S:1024,cx:0,cz:0,extent:Qe.size},3e3,a=>this.ui.setWorldMap(a)),this.requestTile(),addEventListener("resize",()=>this.resize()),this.resize(),this.clock=new Co,this.renderer.setAnimationLoop(()=>this.frame())}buildLandmarks(){this.landmarkPins=[],this.landmarkFx=[],this.landmarks=[];let e=this.gen.poi.map(n=>({...n}));for(let n of Qe.zones)e.push({type:"waystone",name:"",x:n.graveyard[0],z:n.graveyard[1],zone:n.name});let t=(n,a)=>{let r=1e9,o=0,l=0;for(let h of this.gen.roadSegs){let c=((n-h.ax)*h.dx+(a-h.az)*h.dz)/h.len2;c=$s(c,0,1);let d=h.ax+h.dx*c,u=h.az+h.dz*c,f=Math.hypot(d-n,u-a);f<r&&(r=f,o=d,l=u)}return{d:r,x:o,z:l}},i=new Set(["house","farm","graveyard","keep","temple","windmill","watchtower","hut","ruins","shrine","magetower","ruinedtower","monolith","tower"]);e.forEach((n,a)=>{let r=this.gen.zones[this.gen.zoneAt(n.x,n.z)],o=n.yaw;if(o===void 0)if(["town","village","camp","waystone"].includes(n.type))o=0;else{let d=t(n.x,n.z);o=i.has(n.type)&&d.d<160?Math.atan2(d.x-n.x,d.z-n.z):a*1.37%lr}let l=n.type==="town"?52:n.type==="camp"?30:0,h=[];if(l)for(let d of this.gen.roadSegs){let u=d.ax-n.x,f=d.az-n.z,p=d.len2,m=2*(u*d.dx+f*d.dz),g=u*u+f*f-l*l,v=m*m-4*p*g;if(!(v<0))for(let y of[-1,1]){let x=(-m+y*Math.sqrt(v))/(2*p);x>=0&&x<=1&&h.push(Math.atan2(f+d.dz*x,u+d.dx*x)-o)}}let c={type:n.type,name:n.name,x:n.x,z:n.z,zone:r.name,r:n.type==="town"?95:n.type==="village"?60:Math.max(45,(n.flatten||10)*1.8)};this.landmarkPins.push(c),this.landmarks.push({l:n,i:a,yaw:o,gates:h,zone:r,built:!1,group:null})}),this.buildBridges(),this.lmT=0,this.updateLandmarks(!1,700)}buildBridges(){for(let e of this.gen.bridges)e.deck||this.scene.add(up(e,this.mats,this.gen))}buildLandmark(e){let{l:t,i,yaw:n}=e,a=this.gen,r=Math.cos(n),o=Math.sin(n),l=a.height(t.x,t.z),h=(g,v)=>[t.x+g*r+v*o,t.z-g*o+v*r],c=(g,v,y)=>{for(let[x,_]of[[0,0],[y,0],[-y,0],[0,y],[0,-y]]){let[b,M]=h(g+x,v+_);if(a.roadFactor(b,M)>0||a.height(b,M)-a.waterAt(b,M,!0)<.5)return!0}return!1},d=/ashen|scorch|redrock/.test(e.zone.id),u={gates:e.gates,blocked:c,floor:(x,z)=>a.height(...h(x,z))-l,snow:/^(frostpeak|rimewatch)$/.test(e.zone.id),wet:/^(mirefen|blackwater)$/.test(e.zone.id),woodland:/^(greenhollow|millbrook|goldenreach)$/.test(e.zone.id),name:t.name,inland:t.inland,rock:e.zone.palette.rock,stone:d?"#c8b08a":e.zone.id==="cinder"?"#3e3836":"#a8a49a"};if(t.type==="dock"){let g=t.water??a.waterAt(t.x,t.z);u.water=g,u.ground=l,u.deck=g+1-l}let{group:f,colliders:p,extras:m}=dp(t.type,this.mats,i+1,u);f.position.set(t.x,l,t.z),f.rotation.y=n,f.updateMatrixWorld(!0),this.scene.add(f);if(t.type==="ruins"&&u.wet){const pier=marshLanding(a,t,this.mats);if(pier){f.updateMatrixWorld(true);f.attach(pier)}}this.solids.add(f,m);
     const visit=fieldVisits.find(v=>v.region===t.name);
     if(visit)f.attach(buildFieldVisit(this,visit));
     for(let[g,v,y]of p)this.terrain.addStatic(t.x+g*r+v*o,t.z-g*o+v*r,y);if(t.type==="dock"){let g=l+u.deck+.11,[v,y]=h(0,24);a.addDeck({ax:t.x,az:t.z,bx:v,bz:y,h0:g,h1:g,half:1.6})}if(m.length&&this.landmarkFx.push({x:t.x,z:t.z,extras:m}),t.name==="Hollowbrook Camp"){let g=new zs(16751168,40,26,1.6);g.position.set(t.x,l+1.6,t.z),this.scene.add(g),this.campLight=g}e.group=f,e.built=!0}updateLandmarks(e=!1,t=0){let i=this.player?this.player.pos:Qe.start,n=[];for(let a of this.landmarks){let r=Math.hypot(a.l.x-i.x,a.l.z-i.z);!a.built&&r<1500&&(e||r<t?this.buildLandmark(a):n.push([r,a])),a.group&&(a.group.visible=r<1700)}n.sort((a,r)=>a[0]-r[0]);for(let a=0;a<Math.min(2,n.length);a++)this.buildLandmark(n[a][1]),n[a][1].group.visible=!0}resize(){this.renderer.setSize(innerWidth,innerHeight,!1),this.camera.aspect=innerWidth/innerHeight,this.camera.updateProjectionMatrix(),this.scaleU.value=innerHeight*this.renderer.getPixelRatio()/(2*Math.tan(this.camera.fov*Math.PI/360)),this.ui&&this.ui.mapOpen&&this.ui.sizeMap()}requestTile(){if(this.tilePending)return;let e=this.player?this.player.pos:{x:Qe.start.x,z:Qe.start.z},t=Math.round(e.x/100)*100,i=Math.round(e.z/100)*100;this.tilePending=!0,this.pool.request({kind:"map",S:384,cx:t,cz:i,extent:768},50,n=>{this.tilePending=!1,this.ui.setTile(n)})}error(e,t){this.ui.error(e,t),e==="Interrupted"&&this.ui.castFail()}chat(e,t){this.ui.chat(e,t)}fct(e,t,i,n){this.ui.fct(e,t,i,n)}shake(e){this.camRig.shakeT=Math.max(this.camRig.shakeT,e)}addMob(e){this.mobs.push(e),this.scene.add(e.root)}removeMob(e,t){let i=this.mobs.indexOf(e);i>=0&&this.mobs.splice(i,1),this.scene.remove(e.root),e.dispose(),this.spawns.released(e,t),this.player.target===e&&this.setTarget(null),this.hovered===e&&(this.hovered=null)}setTarget(e){let t=this.player;t.target!==e&&(t.target&&(t.target.hover=!1),t.target=e,e||(t.autoAttack=!1))}nearestEnemy(e,t){let i=null,n=1e9;for(let a of this.mobs){if(a.dead)continue;let r=a.pos.x-e.pos.x,o=a.pos.z-e.pos.z,l=Math.hypot(r,o);if(l>t)continue;let h=(Math.sin(e.yaw)*r+Math.cos(e.yaw)*o)/(l||1),c=l*(h>.3?1:2.2)*(a.state==="combat"&&a.target===e?.6:1);c<n&&(n=c,i=a)}return i}tabTarget(){let e=this.player,t=this.mobs.filter(n=>!n.dead&&Math.hypot(n.pos.x-e.pos.x,n.pos.z-e.pos.z)<40).map(n=>{let a=n.pos.x-e.pos.x,r=n.pos.z-e.pos.z,o=Math.hypot(a,r),l=(Math.sin(this.camRig.yaw)*a+Math.cos(this.camRig.yaw)*r)/(o||1);return{m:n,s:o*(l>.2?1:3)}}).sort((n,a)=>n.s-a.s).map(n=>n.m);if(!t.length)return this.error("No enemies nearby.");let i=t.indexOf(e.target);this.setTarget(t[(i+1)%t.length])}pickMob(e,t){let i=new re(e/innerWidth*2-1,-(t/innerHeight)*2+1);this.ray.setFromCamera(i,this.camera);let n=this.ray.ray,a=new A,r=null,o=1e9;for(let l of this.mobs){a.set(l.pos.x,l.root.position.y+l.height*.5,l.pos.z);let h=a.clone().sub(n.origin).dot(n.direction);if(h<0||h>160)continue;let c=Math.max(l.radius*1.3,l.height*.45)+.15;n.distanceSqToPoint(a)<c*c&&h<o&&(o=h,r=l)}return r}clickSelect(e,t,i){if(!this.entered)return;if(this.atHome){const target=this.room.pick(e,t);if(target?.handId)this.switcher.choose(target.handId);else if(target)this.hearth.show(target.station);return;}let n=this.ui.plateAt(e,t)||this.pickMob(e,t);if(n&&n.dead){i&&n.lootable&&!n.looted&&this.player.lootCorpse(n);return}n?this.setTarget(n):i||this.setTarget(null)}hover(e,t){if(this.atHome){const target=this.room.pick(e,t);this.canvas.title=target?.label??target?.station??"";return;}let i=performance.now();if(i-this.hoverT<50)return;this.hoverT=i;let n=this.ui.plateAt(e,t)||this.pickMob(e,t);this.hovered&&this.hovered!==n&&(this.hovered.hover=!1),this.hovered=n,n&&(n.hover=!0),this.canvas.classList.toggle("hov",!!n)}useAbility(e){if(this.atHome||!this.entered||!allowedAbility(this.player,e))return;let t=this.player;
@@ -8448,7 +8506,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     }
 
     let e=Math.min(.05,elapsed)*(this.started?this.timeScale:1);this.time+=e,this.timeU.value=this.time,this.fps+=(1/Math.max(e,1e-4)-this.fps)*.05;let t=this.player,i=this.ui;if(!this.started){this.loadT+=e,this.pool.pump(40),this.terrain.update(t.pos.x,t.pos.z,e,!0);let d=this.terrain.progressAround(700);i.progress(d*.95,d<.5?"Raising the land\u2026":"Planting forests and placing camps\u2026"),(this.terrain.readyAround(t.pos.x,t.pos.z,700)||this.loadT>45)&&(this.grass.update(t.pos.x,t.pos.z,9999),this.spawns.update(0,t.pos),this.started=!0,Zt("fieldTravel").hidden=false,i.progress(1,"Ready"),i.hideLoading(),this.enter(),t.dead&&i.showDeath(!0));return}let n=this.input.state();
-    if(!this.entered||i.mapOpen||this.switcher?.open)n={};
+    if(!this.entered||i.mapOpen||this.switcher?.open)n={space:n.space};
     this.pool.pump(8),n.rmb&&!t.dead&&!t.mount&&(t.yaw=this.camRig.yaw),t.update(e,n),this.input.jump=!1,this.input.drop=!1,this.spawns.update(e,t.pos),this.frameNo++,this.frustum.setFromProjectionMatrix(this._pv.multiplyMatrices(this.camera.projectionMatrix,this.camera.matrixWorldInverse));for(let d=this.mobs.length-1;d>=0;d--){let u=this.mobs[d];u.update(e)||this.removeMob(u,!0)}let a=this.mobs;for(let d=0;d<a.length;d++){let u=a[d];if(!u.dead)for(let f=d+1;f<a.length;f++){let p=a[f];if(p.dead)continue;let m=p.pos.x-u.pos.x,g=p.pos.z-u.pos.z,v=(u.radius+p.radius)*.9,y=m*m+g*g;if(y<v*v&&y>1e-6){let x=Math.sqrt(y),_=(v-x)/x*.5;u.pos.x-=m*_,u.pos.z-=g*_,p.pos.x+=m*_,p.pos.z+=g*_}}}if(!t.dead)for(let d of a){if(d.dead||Math.abs(d.pos.y-t.pos.y)>1.8)continue;let u=d.pos.x-t.pos.x,f=d.pos.z-t.pos.z,p=(d.radius+t.radius)*.95,m=u*u+f*f;if(m<p*p&&m>1e-6){let g=Math.sqrt(m),v=(p-g)/g;d.pos.x+=u*v*.7,d.pos.z+=f*v*.7,t.pos.x-=u*v*.3,t.pos.z-=f*v*.3}}this.camRig.update(e,n),this.terrain.update(t.pos.x,t.pos.z,e),this.grass.update(t.pos.x,t.pos.z,24),this.water.update(t.pos.x,t.pos.z,this.time),this.ui.tile&&(Math.abs(t.pos.x-this.ui.tile.cx)>160||Math.abs(t.pos.z-this.ui.tile.cz)>160)&&this.requestTile(),this.fx.parts.update(e),this.fx.dust.update(e),this.fx.proj.update(e),this.fx.trails.update(),this.fx.spell.update(e,this.time),this.updatePickups(e);let r=t.target;this.fx.ring.update(r,r?r.dead?"#9a9a9a":r.aggressive?"#ff3a2a":"#ffd93d":null,this.time),this.updateAtmosphere(e),this.fx.amb.update(e,this.camera.position,this.time,this.atmo.particles||"none"),this.lmT-=e,this.lmT<=0&&(this.lmT=.25,this.updateLandmarks(),this.updateSubzone(),this.familyWorld?.refresh()),this.lab.st&&this.lab.st.climbMove&&(this.lab.st.climbPhase=((this.lab.st.climbPhase||0)+e*1.2)%1),this.solT=(this.solT||0)-e,this.solT<=0&&(this.solT=.2,this.solids.prepare(t.pos.x,t.pos.z));let o=60+(t.sprinting?7:0)+(t.glide?5:0);Math.abs(this.camera.fov-o)>.01&&(this.camera.fov+=(o-this.camera.fov)*Math.min(1,e*5),this.camera.updateProjectionMatrix());for(let d of a)if(d.dead&&d.lootable&&!d.looted&&Math.random()<.18){let u=d.pos.x-t.pos.x,f=d.pos.z-t.pos.z;if(u*u+f*f>4900)continue;this.fx.parts.emit(d.pos.x+(Math.random()-.5)*d.radius*2,d.root.position.y+.15+Math.random()*.35,d.pos.z+(Math.random()-.5)*d.radius*2,0,.5+Math.random()*.4,0,1,.85,.35,1,.09,.9,0,.5)}for(let d of this.landmarkFx){let u=Math.hypot(d.x-t.pos.x,d.z-t.pos.z);u<250&&qp(d.extras,this.time,this.fx.parts,u<80)}this.campLight&&(this.campLight.intensity=34+Math.sin(this.time*11)*5+Math.sin(this.time*17.3)*3);let l=this.gen.zoneAt(t.pos.x,t.pos.z);if(l!==this.zoneIdx&&this.entered){this.zoneIdx=l;let d=this.gen.zones[l];i.zone(d.name,`Level ${d.levels[0]}\u2013${d.levels[1]}`),i.e.mmZone.textContent=this.subzone?this.subzone.name:d.name,this.time>3&&this.chat(`Entering ${d.name}.`,"sys")}let h=t.pos,c=96/2048;this.sun.target.position.set(Math.round(h.x/c)*c,Math.round(h.y/c)*c,Math.round(h.z/c)*c);
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.sky.u.sunDir.value,220);
     this.sky.mesh.position.copy(this.camera.position);
@@ -8493,9 +8551,10 @@ class CharacterSwitcher {
       event.stopImmediatePropagation();
       if (!this.open) return;
       if (event.type === "keyup") {
+        if (event.code === "Space") game.input.keys.delete("Space");
         if (ctrl) this.choose(this.selected);
       } else if (event.key === "Escape") this.close();
-      else if (event.key === "Enter" || event.key === " ") this.choose(this.selected);
+      else if (!event.repeat && (event.key === "Enter" || event.key === " ")) this.choose(this.selected);
       else if (event.key === "PageDown" || event.key === "PageUp") this.turnPage(event.key === "PageDown" ? 1 : -1);
       else if (["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"].includes(event.key) && this.buttons.length) {
         const step = ["ArrowRight", "ArrowDown"].includes(event.key) ? 1 : -1;
@@ -8507,7 +8566,11 @@ class CharacterSwitcher {
     window.addEventListener("keyup", onKey, true);
     window.addEventListener("blur", () => { if (this.open) this.close(); });
     window.addEventListener("resize", () => { if (this.open) this.position(); });
-    this.overlay.onpointermove = event => { if (this.open) this.highlight(this.pick(event)); };
+    this.overlay.onpointermove = event => {
+      if (!this.open) return;
+      const id = this.pick(event);
+      if (id !== this.selected) this.highlight(id);
+    };
     this.overlay.onclick = event => {
       if (!this.open) return;
       if (event.target.closest("#wheelPage")) this.turnPage(1);
@@ -8527,7 +8590,9 @@ class CharacterSwitcher {
     closeHandPanel(g);
     this.others=livingHands().filter(r=>r.profile.id!==g.profile.id);
     if(!g.atHome)this.others.unshift(operatorRecord);
+    const holdGlider = g.player.glide && g.input.keys.has("Space");
     g.input.keys.clear();
+    if (holdGlider) g.input.keys.add("Space");
     g.input.jump = g.input.drop = g.input.rmb = g.input.lmb = false;
     g.input.unlock();
     g.ui.loot.close(false);
@@ -8538,7 +8603,6 @@ class CharacterSwitcher {
     this.page = 0;
     this.overlay.hidden = false;
     heroElement("wheelSelf").src = heroElement("pfPortrait").src;
-    heroElement("wheelName").textContent = g.profile.name;
     this.renderPage();
     this.position();
     this.overlay.focus();
@@ -8564,11 +8628,13 @@ class CharacterSwitcher {
     const entries = this.others.slice(this.page * 6, this.page * 6 + 6);
     const items = heroElement("wheelChoices");
     items.replaceChildren();
-    this.buttons = entries.map(({ profile, state }, i) => {
+    this.buttons = entries.map((record, i) => {
+      const {profile} = record;
       const angle = 2 * Math.PI * i / entries.length;
       const button = document.createElement("button");
       button.type = "button";
       button.dataset.id = profile.id;
+      button.dataset.name = profile.name;
       button.style.left = (50 + 34 * Math.sin(angle)) + "%";
       button.style.top = (50 - 34 * Math.cos(angle)) + "%";
       const image = document.createElement("img"), label = document.createElement("b");
@@ -8581,7 +8647,14 @@ class CharacterSwitcher {
       image.src = this.faces.get(profile.id);
       image.alt = "";
       label.textContent = profile.name;
-      button.title = profile.name + " · " + heroClasses[profile.role].name + " · Lv " + (state?.level ?? 1);
+      button.title = profile.name;
+      if (record !== operatorRecord) {
+        const {name,health,status,danger} = handSummary(record);
+        button.title = [name,health,status].filter(Boolean).join(" · ");
+        button.dataset.condition = [health,status].filter(Boolean).join(" · ");
+        if (danger) button.dataset.danger = "true";
+      }
+      button.setAttribute("aria-label",button.title);
       button.append(image, label);
       items.append(button);
       return button;
@@ -8589,7 +8662,7 @@ class CharacterSwitcher {
     const pages = Math.ceil(this.others.length / 6), pager = heroElement("wheelPage");
     pager.hidden = pages <= 1;
     pager.textContent = (this.page + 1) + " / " + pages + " ›";
-    heroElement("wheelHint").textContent = entries.length ? "Choose a Hand" : "Create a Hand in the window room";
+    this.defaultHint = entries.length ? "Choose a Hand" : "Create a Hand in the window room";
     this.highlight(null);
   }
 
@@ -8608,7 +8681,13 @@ class CharacterSwitcher {
 
   highlight(id) {
     this.selected = id;
-    for (const button of this.buttons) button.classList.toggle("chosen", button.dataset.id === id);
+    const selected = this.buttons.find(button => button.dataset.id === id);
+    for (const button of this.buttons) button.classList.toggle("chosen", button === selected);
+    heroElement("wheelSelf").hidden = !!selected;
+    heroElement("wheelName").textContent = selected?.dataset.name ?? this.game.profile.name;
+    const hint = heroElement("wheelHint");
+    hint.toggleAttribute("data-danger",!!selected?.dataset.danger);
+    hint.textContent = selected ? selected.dataset.condition || "Release Ctrl to switch" : this.defaultHint;
   }
 
   close() {
@@ -8674,7 +8753,17 @@ class CharacterSwitcher {
     g.player = incoming;
     g.heroSave = new HeroSave(f.record);
     g.scene.add(g.player.root);
-    g.camRig.yaw = g.player.yaw;
+    if (incoming.glide) {
+      // Draw the suspended pose during the descent without advancing the simulation.
+      incoming._dt = 0;
+      incoming.st.grounded = false;
+      incoming.st.glide = true;
+      incoming.st.glideFwd = incoming.vel.length()/incoming.glide.cruiseSpeed;
+      incoming.anim.update(0,incoming.st);
+      incoming.syncRoot();
+      incoming.updateGlider();
+    }
+    g.camRig.yaw = incoming.glide?.heading ?? incoming.yaw;
     g.camRig.pivY = g.camRig.colD = null;
     g.camRig.shakeT = 0;
     g.camRig.update(0, {});
@@ -8822,6 +8911,7 @@ function setupFamilyData(){
 }
 function handConditions(p){
   const a=p.ailments, status=[];
+  if(p.glide?.resumed)status.push("Gliding · tap Space to fold");
   if(p.wake>0)status.push(p.wake===Infinity?"Protected until you move":"Wake protection · "+Math.ceil(p.wake)+"s");
   if(a.mageArmor>0)status.push("Mage Armor");if(p.stealth)status.push("Hidden");if(a.poison>0)status.push("Poison · "+Math.ceil(a.poison)+"s");if(a.bolster>0)status.push("Bolstered");
   if(a.sickness>0)status.push("Food sickness · "+Math.ceil(a.sickness/60)+"m");
@@ -8830,6 +8920,48 @@ function handConditions(p){
   if(p.cursed)status.push("Grave-reader’s pall · half recovery");
   return status.join("   •   ");
 }
+function handSummary(record) {
+  const {profile,state = {}} = record;
+  const name = profile.name+" · "+heroClasses[profile.role].name+" · Lv "+(state.level ?? 1);
+  const knownHealth = Number.isFinite(state.hp) && state.maxHp > 0;
+  const health = knownHealth ? Math.ceil(state.hp)+" / "+state.maxHp+" HP" : "";
+  const ailments = state.ailments ?? {};
+  const status = [];
+  if (ailments.poison > 0) status.push("Poison · "+Math.ceil(ailments.poison)+"s");
+  if (ailments.fracture > 0) status.push("Broken limb");
+  if (ailments.sickness > 0) status.push("Food sickness");
+  if (state.glide) status.push("Gliding");
+  const mail = Object.values(family.mail[profile.id] ?? {}).reduce((total,count)=>total+count,0);
+  if (mail) status.push("Mail ×"+mail);
+  return {name,health,status:status.join(" · "),danger:ailments.poison > 0 || (knownHealth && state.hp <= state.maxHp*.25)};
+}
+
+function handChoice(record,action) {
+  const {name,health,status,danger} = handSummary(record);
+  const button = hearthButton("",action);
+  button.classList.add("hand-choice");
+  button.append(hearthText(name,"strong"));
+  if (health) {
+    const row = hearthText(health,"span");
+    row.className = "hand-health";
+    const bar = document.createElement("meter");
+    bar.setAttribute("aria-hidden","true");
+    bar.max = record.state.maxHp;
+    bar.low = bar.max*.25;
+    bar.high = bar.max*.60;
+    bar.optimum = bar.max;
+    bar.value = record.state.hp;
+    row.append(bar);
+    button.append(row);
+  }
+  if (status) {
+    const detail = hearthText(status,"span");
+    detail.className = danger ? "hand-status danger" : "hand-status";
+    button.append(detail);
+  }
+  return button;
+}
+
 function hearthButton(label,action,disabled=false){
   const b=document.createElement("button");b.type="button";b.className="hearth-action";b.textContent=label;b.disabled=disabled;b.onclick=action;return b;
 }
@@ -8845,7 +8977,7 @@ function setupStations(g,creator){
     const f=family,alive=livingHands(),v=f.vault;
     if(current==="Hands"){
       text(alive.length+" / "+handCapacity()+" living · Recruits start at level "+(f.relic==="won"?5:1));
-      for(const r of alive)btn(r.profile.name+" · "+heroClasses[r.profile.role].name+" · Lv "+(r.state?.level??1),()=>g.switcher.choose(r.profile.id));
+      for(const r of alive)view.append(handChoice(r,()=>g.switcher.choose(r.profile.id)));
       btn("Create a Hand",creator,alive.length>=handCapacity());
       if(handCapacity()===1)text("A Hand reaching level 5 opens the second window.");
       if(alive.length)text("Hold Ctrl to choose the Operator or another living Hand outside combat.");
@@ -10304,7 +10436,7 @@ function finishExchange(g,id){
   const p=g.player,r=livingHands().find(r=>r.profile.id===id);
   if(!r||r===g.heroSave.record||p.inCombat||p.dead||g.atHome||!knows(p,"exchange"))return;
   const dest=activeLocation(r);
-  Object.assign(r.state,{x:p.pos.x,y:p.pos.y,z:p.pos.z,yaw:p.yaw});
+  Object.assign(r.state,{x:p.pos.x,y:p.pos.y,z:p.pos.z,yaw:p.yaw,glide:null});
   placeHand(p,dest);
   g.setTarget(null);p.autoAttack=p.autorun=false;if(g.camRig)g.camRig.yaw=p.yaw;
   g.ui.loot?.close(false);closeHandPanel(g);
@@ -10515,7 +10647,7 @@ function showHandPanel(g,mode,context=null,selected=null){
     return;
   }
   if(mode==="Exchange"){
-    for(const r of livingHands().filter(r=>r!==record))body.append(hearthButton(r.profile.name,()=>{closeHandPanel(g);castHandAction(g,"exchange",r.profile.id);}));
+    for(const r of livingHands().filter(r=>r!==record))body.append(handChoice(r,()=>{closeHandPanel(g);castHandAction(g,"exchange",r.profile.id);}));
     if(livingHands().length===1)text("Another living Hand is needed.");return;
   }
   const atBox=mode==="Mailbox";
