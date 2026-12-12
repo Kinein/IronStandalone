@@ -695,7 +695,7 @@ button{font:inherit;color:inherit}
       <dt>N</dt><dd>Open saved text and voice messages.</dd>
       <dt>Hold Ctrl</dt><dd>Hold to choose a living Hand or return to the Operator. Release over a portrait. Enemy pursuit prevents switching.</dd>
       <dt>Space · Shift</dt><dd>Jump · tap to roll, hold to sprint on foot</dd>
-      <dt>V</dt><dd>Call your horse · press again to dismount. At speed, you carry your momentum.</dd>
+      <dt>V</dt><dd>Call your horse · move, press V again or Esc to cancel. Press V while riding to dismount with your momentum.</dd>
       <dt>Riding</dt><dd>Hold W to accelerate. Release W to keep your pace. S brakes, A/D steer, and Space jumps. Tap Shift for a burst or hold it for full gallop.</dd>
       <dt>Hold Space in the air</dt><dd>Glide — press again after jumping or falling, keep holding to stay up</dd>
       <dt>Run into a wall</dt><dd>Rangers can climb it (W/S/A/D) · Space kicks off into the glider · X lets go — moving on walls, sprinting and gliding use stamina</dd>
@@ -6252,7 +6252,7 @@ function up(bridge,mats,world) {
   mesh.castShadow=mesh.receiveShadow=true; mesh.position.set(bridge.ax,base,bridge.az);return mesh;
 }
 
-const rideCruise = 18, rideMaximum = 27, rideBurstSeconds = 1.4, rideJumpGravity = 34;
+const rideCruise = 16, rideMaximum = 22, rideBurstSeconds = 1.4, rideJumpGravity = 34;
 
 // Elliptical sections from tail to nose, in the horse's local coordinates.
 function horseProfile(rings) {
@@ -6277,7 +6277,9 @@ function horseProfile(rings) {
 }
 
 class RidingHorse {
-  constructor(material) {
+  constructor() {
+    // The rider remains opaque when a departing horse fades out.
+    const material = this.material = y0();
     this.root = new _t();
     this.body = new _t();
     this.root.add(this.body);
@@ -6374,7 +6376,7 @@ class RidingHorse {
         indices.push(a-4,a,b-4,b-4,a,b);
       }
     }
-    const straps = new Oe();
+    const straps = this.straps = new Oe();
     this.reinSegments = segments;
     this.reinPoints = new be(positions,3);
     straps.setAttribute("position",this.reinPoints);
@@ -6416,7 +6418,10 @@ class RidingHorse {
     const limit = (bursting ? rideMaximum : rideCruise) * (1-.42*bend*bend);
     // Releasing the reins holds the current pace. Corners and excess burst speed bleed it off.
     const target = braking ? 0 : forward || bursting ? limit : Math.min(this.speed,limit);
-    const rate = braking ? 25 : target > this.speed ? (bursting ? 9 : 3.8) : 1.9+8*bend*bend;
+    // A strong push off the line eases into a sustained run.
+    const pace = Gp(3,rideCruise,this.speed);
+    const acceleration = bursting ? dl(13,7,pace) : dl(9,4.5,pace);
+    const rate = braking ? 25 : target > this.speed ? acceleration : 1.9+8*bend*bend;
     const previous = this.speed;
     if (grounded) this.speed = Os(previous,target,dt*rate);
     const effort = dt>0 ? Tt((this.speed-previous)/(dt*10),-1,1) : 0;
@@ -6466,43 +6471,122 @@ class RidingHorse {
 
   beginTransfer(kind, player, spot) {
     const {side, point} = spot;
+    this.resetDrive();
+    this.mountSide = side;
+    const mounting = kind === "mount";
     this.transfer = {
       kind, side, from:player.pos.clone(), to:point,
-      time:0, duration:kind==="mount" ? .88 : .69,
+      time:0, duration:mounting ? 1 : .69,
     };
-    this.mountSide = side;
-    const anchor = kind==="mount" ? point : player.pos;
-    this.root.position.copy(anchor);
     this.root.rotation.y = player.yaw;
-    this.speed = this.effort = this.burstTime = this.steer = this.windup = 0;
+    this.root.position.copy(mounting ? point : player.pos);
+    if (mounting) {
+      // Shorten the run-in near walls, steep drops or water.
+      const probe = point.clone();
+      for (let step=1; step<=5; step++) {
+        if (!this.freeStep(player,probe,-.4)) break;
+        this.root.position.copy(probe);
+      }
+      this.transfer.approach = this.root.position.clone();
+      this.material.opacity = 0;
+      this.material.transparent = true;
+      this.material.needsUpdate = true;
+      this.pose(player,0);
+    }
+  }
+
+  freeStep(player,point,distance) {
+    const yaw = this.root.rotation.y;
+    const x = point.x+Math.sin(yaw)*distance, z = point.z+Math.cos(yaw)*distance;
+    const y = player.groundAt(x,z,point.y);
+    if (Math.abs(x)>4950 || Math.abs(z)>4950 || Math.abs(y-point.y)>.45 ||
+        player.game.gen.waterAt(x,z)-y>1.15 || !player.roomAt(x,y,z)) return false;
+    const direction = Math.sign(distance);
+    if (player.game.solids.ray(point.x,point.y+1,point.z,
+        Math.sin(yaw)*direction,0,Math.cos(yaw)*direction,Math.abs(distance)+.68,player._po)) return false;
+    point.set(x,y,z);
+    return !player.game.terrain.collide(point,.68);
   }
 
   stepTransfer(player, dt) {
     const move = this.transfer;
-    move.time = Math.min(move.duration,move.time+dt);
+    move.time += dt;
+    if (move.time >= move.duration-1e-8) move.time = move.duration;
     const t = move.time/move.duration;
-    const across = move.kind==="mount" ? Gp(.27,.83,t) : 1-Gp(.27,.83,1-t);
-    player.pos.lerpVectors(move.from,move.to,across);
+    if (move.kind === "dismount") {
+      player.pos.lerpVectors(move.from,move.to,1-Gp(.27,.83,1-t));
+      return;
+    }
+    this.material.opacity = Gp(0,.12,t);
+    if (t >= .12 && this.material.transparent) {
+      this.material.transparent = false;
+      this.material.needsUpdate = true;
+    }
+    const position = this.root.position;
+    const x = position.x, z = position.z;
+    const approach = 1-(1-Tt(t/.35,0,1))**2;
+    position.lerpVectors(move.approach,move.to,approach);
+    this.speed = dt>0 ? Math.hypot(position.x-x,position.z-z)/dt : 0;
+    // The Hand's world position stays at the launch point until the cast succeeds.
+    player.root.position.lerpVectors(move.from,move.to,Gp(.29,.81,t));
+    player.root.rotation.y = this.root.rotation.y;
+  }
+
+  startDeparture() {
+    this.transfer = null;
+    this.departureTime = 0;
+    this.nextStep = this.root.position.clone();
+    this.material.transparent = true;
+    this.material.needsUpdate = true;
+  }
+
+  depart(player,dt) {
+    this.departureTime += dt;
+    this.root.rotation.y -= this.mountSide*dt*(1-Gp(.1,.65,this.departureTime));
+    this.speed = Math.min(14,this.speed+dt*21);
+    this.nextStep.copy(this.root.position);
+    if (this.freeStep(player,this.nextStep,this.speed*dt)) {
+      this.root.position.copy(this.nextStep);
+    } else {
+      this.speed = 0;
+      this.departureTime = Math.max(.85,this.departureTime);
+    }
+    this.pose(null,dt);
+    this.material.opacity = Math.min(this.material.opacity+dt*9,1-Gp(.85,1.35,this.departureTime));
+    return this.departureTime < 1.35;
+  }
+
+  dispose() {
+    this.root.removeFromParent();
+    this.straps.dispose();
+    this.material.dispose();
   }
 
   pose(player, dt) {
-    const grounded = player.grounded;
+    const grounded = player?.grounded ?? true;
     const smooth = 1-Math.exp(-dt*18);
-    if (!this.transfer) {
+    const riding = player && !this.transfer;
+    if (riding) {
       this.root.position.copy(player.pos);
       this.root.rotation.y = player.yaw;
     }
 
-    this.gaitSpeed = dl(this.gaitSpeed,this.speed,smooth);
-    const speed = this.gaitSpeed;
-    const pivot = Math.abs(this.steer)*(1-Tt(speed/3,0,1));
-    const stride = Tt(speed/3+pivot*.66,0,1);
-    const trot = Gp(3,7,speed);
-    const gallop = Gp(8,16,speed);
-    if (grounded) this.phase = (this.phase+dt*(.8+.067*speed)*stride)%1;
+    // Use distance actually covered after collisions. Cadence rises with pace,
+    // while the time each hoof spends planted shortens as the stride opens up.
+    const speed = riding ? Math.hypot(player.vel.x,player.vel.z) : this.speed;
+    this.gaitSpeed = dl(this.gaitSpeed,speed,smooth);
+    const pace = this.gaitSpeed;
+    const pivot = Math.abs(this.steer)*(1-Tt(pace/3,0,1));
+    const stride = Tt(pace/1.8+pivot*.66,0,1);
+    const trot = Gp(2.5,5.5,pace);
+    const canter = Gp(6,10,pace);
+    const gallop = Gp(11,rideMaximum,pace);
+    const running = .68*canter+.32*gallop;
+    const strideLength = 1.72+.29*speed+.52*Gp(2,7,speed);
+    if (grounded) this.phase = (this.phase+dt*(speed/strideLength+.72*pivot))%1;
     const angle = this.phase*Math.PI*2;
     const beat = Math.cos(angle);
-    const bank = this.steer*stride*Math.min(1,speed/rideCruise);
+    const bank = this.steer*stride*Math.min(1,pace/rideCruise);
 
     // Take-off, tuck, extension, and absorption share one continuous pose.
     const load = this.windup ? Gp(0,1,1-this.windup/this.windupDuration) : 0;
@@ -6515,26 +6599,31 @@ class RidingHorse {
     const absorb = this.landing > 0 ? this.impact*Math.sin(Math.PI*Gp(0,1,landTime)) : 0;
     const gait = grounded ? 1-load : 1-flight;
     const suspension = Math.cos(angle-2*Math.PI*.86);
-    const bob = gait*stride*dl(.015*Math.cos(2*angle),.056*suspension,gallop)-.15*load-.19*absorb;
-    const pitch = gait*(.052*gallop*Math.sin(angle-.65*Math.PI)-.045*this.effort)+.085*load-.25*arc*flight+.09*absorb;
+    const beatHeight = dl(.013,.032,trot)*Math.cos(2*angle);
+    const bob = gait*stride*(dl(beatHeight,(.045+.022*gallop)*suspension,canter)-.048*running)-.15*load-.19*absorb;
+    const pitch = gait*(.052*stride*running*Math.sin(angle-.65*Math.PI)-.045*this.effort)+.085*load-.25*arc*flight+.09*absorb;
     this.body.position.y = dl(this.body.position.y,bob,smooth);
     this.body.rotation.set(dl(this.body.rotation.x,pitch,smooth),0,dl(this.body.rotation.z,-.11*bank,smooth));
-    this.neck.rotation.set(.044*gait*stride*beat+.084*gallop+.10*this.effort+.13*load+.15*reach,
+    this.neck.rotation.set(.044*gait*stride*beat+.084*running+.10*this.effort+.13*load+.15*reach,
       .105*this.steer,0);
     this.head.rotation.x = -.03*gait*stride*beat-.07*reach;
     this.tail.rotation.set(.13+stride*(.16+.10*beat)+.14*tuck,0,.085*stride*Math.sin(angle)-.20*bank);
 
     for (const {hip,knee,hoof,upper,lower,side,front} of this.legs) {
-      const contact = (side>0 ? dl(.50,.12,gallop) : 0) +
-        (front ? dl(dl(.25,.50,trot),.39,gallop) : 0);
-      const cycle = (1+this.phase-contact)%1, stance = dl(.65,.32,gallop);
-      const extent = gait*stride*(dl(.25,.72,gallop)*(1-pivot)-pivot*.17*side*this.steer);
+      // Four-beat walk, diagonal trot, three-beat canter, then split the middle pair.
+      const lead = dl(.50,dl(.23,.13,gallop),canter);
+      const contact = (side>0 ? lead : 0) +
+        (front ? dl(dl(.25,.50,trot),dl(.23,.38,gallop),canter) : 0);
+      const cycle = (1+this.phase-contact)%1;
+      const reachZ = .34+.10*trot+.13*running;
+      const stance = dl(2*reachZ/strideLength,.54,pivot);
+      const extent = gait*stride*(reachZ*(1-pivot)-pivot*.17*side*this.steer);
       let z, lift = 0;
       if (cycle < stance) z = extent*(1-2*cycle/stance);
       else {
         const swing = (cycle-stance)/(1-stance);
         z = -extent*Math.cos(swing*Math.PI);
-        lift = Math.sin(swing*Math.PI)**2*gait*stride*dl(.115,front ? .35 : .30,gallop);
+        lift = Math.sin(swing*Math.PI)**2*gait*stride*dl(.105+.065*trot,front ? .35 : .30,running);
       }
       const bodyPitch = this.body.rotation.x;
       const down = hip.position.y+this.body.position.y+hip.position.x*this.body.rotation.z-hip.position.z*bodyPitch-.057-lift;
@@ -6551,14 +6640,19 @@ class RidingHorse {
       hoof.rotation.x = -(hip.rotation.x+knee.rotation.x+bodyPitch)*.91+lift*.85;
     }
 
-    this.poseRider(player,{gallop,bank,load,tuck,reach,absorb});
+    if (player) this.poseRider(player,{gallop:running,bank,load,tuck,reach,absorb});
+    else for (const side of [-1,1]) this.updateRein(null,side,0);
   }
 
   poseRider(player, {gallop,bank,load,tuck,reach,absorb}) {
     const {rig} = player;
     const {transfer} = this;
     const t = transfer ? transfer.time/transfer.duration : 1;
-    const rise = transfer?.kind==="dismount" ? 1-t : t;
+    const mounting = transfer?.kind === "mount";
+    const rise = mounting ? Tt((t-.15)/.85,0,1) : transfer ? 1-t : 1;
+    const gather = mounting ? Gp(.12,.28,t)*(1-Gp(.28,.44,t)) : 0;
+    const vault = mounting ? Gp(.29,.57,t)*(1-Gp(.63,.89,t)) : 0;
+    const settle = mounting ? Gp(.74,.87,t)*(1-Gp(.87,1,t)) : 0;
     const ride = Gp(.06,.97,rise);
     this.cameraRide = Gp(.14,.83,rise);
     const climb = transfer ? Gp(.12,.48,rise)*(1-Gp(.56,.92,rise)) : 0;
@@ -6573,30 +6667,48 @@ class RidingHorse {
     // The saddle carries the hips. Shoulders and head counter the horse's motion.
     const pelvis = rig.bones[rig.B.pelvis];
     this.seat.set(0,1.82,-.06).applyQuaternion(this.body.quaternion).add(this.body.position);
-    this.seat.y += this.root.position.y-player.pos.y;
-    pelvis.position.lerp(this.seat,Gp(.12,.81,rise));
-    pelvis.position.y += .30*climb-.11*exitLand;
+    this.seat.y += this.root.position.y-player.root.position.y;
+    pelvis.position.lerp(this.seat,mounting ? Gp(.29,.66,t) : Gp(.12,.81,rise));
+    pelvis.position.y += mounting ? -.14*gather+.22*vault-.065*settle : .30*climb-.11*exitLand;
+    if (mounting) {
+      pelvis.position.x -= side*.12*gather;
+      pelvis.position.z -= .14*vault;
+    }
     pose("pelvis",this.body.rotation.x*.68,side*.18*climb,this.body.rotation.z*.86-side*.13*climb);
     pose("spine",.07+.15*gallop-.42*this.body.rotation.x+.045*this.effort+.21*tuck+.13*load+.12*absorb+.34*climb,
       -.09*this.steer, this.body.rotation.z*-.33);
     pose("chest",-.025+.04*gallop+.05*reach,.12*this.steer+side*.24*climb,.05*bank);
     pose("neck",-.05-.12*tuck-.08*load,0,.04*bank);
     pose("head",-.04-this.body.rotation.x*.26-.07*gallop,.10*this.steer,-.06*bank);
-    rig.bones[rig.B.spine].rotation.x += .19*exitLand;
+    rig.bones[rig.B.spine].rotation.x += .19*exitLand+.27*gather+.16*settle;
+    rig.bones[rig.B.spine].rotation.z += side*(.23*gather+.14*vault);
+    rig.bones[rig.B.chest].rotation.y -= side*.38*(gather+vault);
 
     for (const [suffix, sign] of [["L",1],["R",-1]]) {
       const near = sign===-side;
-      const step = climb*(near ? 1-Gp(.40,.66,rise) : Gp(.28,.65,rise));
-      pose("thigh"+suffix,-.82-.10*tuck-1.10*step,sign*.08,sign*(.58-.44*step),Math.max(ride,step*.86));
-      pose("shin"+suffix,.95+.16*tuck+1.30*step,0,-sign*.38,Math.max(ride,step*.86));
+      const step = mounting ? 0 : climb*(near ? 1-Gp(.40,.66,rise) : Gp(.28,.65,rise));
+      pose("thigh"+suffix,-.82-.10*tuck-1.10*step,sign*.08,sign*(.69-.44*step),Math.max(ride,step*.86));
+      pose("shin"+suffix,.95+.16*tuck+1.30*step,0,-sign*.30,Math.max(ride,step*.86));
       pose("foot"+suffix,-.21-.11*tuck-.21*step,0,sign*.03);
       rig.bones[rig.B["thigh"+suffix]].rotation.x -= .46*exitLand;
       rig.bones[rig.B["shin"+suffix]].rotation.x += .90*exitLand;
       rig.bones[rig.B["foot"+suffix]].rotation.x -= .40*exitLand;
-      const bracing = near ? climb : climb*.6;
+      if (mounting) {
+        // Plant the near foot, then sweep the opposite leg behind the saddle.
+        const stirrup = sign===side ? Gp(.16,.36,t)*(1-Gp(.45,.72,t)) : 0;
+        const sweep = sign!==side ? Gp(.33,.56,t)*(1-Gp(.665,.90,t)) : 0;
+        const cross = Gp(.49,.73,t);
+        const thigh = rig.bones[rig.B["thigh"+suffix]].rotation;
+        thigh.x += -.54*gather-.85*stirrup+1.95*sweep-.10*settle;
+        thigh.z += sign*(dl(-.60,.45,cross)*sweep-.40*stirrup);
+        thigh.y += sign*dl(.72,-.44,cross)*sweep;
+        rig.bones[rig.B["shin"+suffix]].rotation.x += .98*gather+.52*stirrup-.32*sweep+.15*settle;
+        rig.bones[rig.B["foot"+suffix]].rotation.x -= .44*gather+.31*stirrup;
+      }
+      const bracing = mounting ? Gp(.10,.30,t)*(1-Gp(.49,.81,t)) : near ? climb : climb*.6;
       pose("upperArm"+suffix,-.45-.17*gallop-.27*tuck-.10*reach-.87*bracing,0,
-        sign*(.13+.15*bracing),Math.max(ride,bracing));
-      pose("foreArm"+suffix,-1.03+.16*tuck+.20*bracing);
+        sign*(.13+.15*bracing)-(mounting ? side*.54*bracing : 0),Math.max(ride,bracing));
+      pose("foreArm"+suffix,-1.03+.16*tuck+.20*bracing,0,0,Math.max(ride,bracing));
       pose("hand"+suffix,.09+.04*this.effort,0,sign*.06);
       this.updateRein(rig.bones[rig.B["hand"+suffix]],sign,handoff);
     }
@@ -6605,7 +6717,7 @@ class RidingHorse {
   updateRein(handBone,side,grip) {
     this.bit.set(side*.15,-.095,.417);
     this.root.worldToLocal(this.head.localToWorld(this.bit));
-    this.root.worldToLocal(handBone.getWorldPosition(this.hand));
+    if (handBone) this.root.worldToLocal(handBone.getWorldPosition(this.hand));
     this.reinRest.set(side*.16,1.79,.23).applyQuaternion(this.body.quaternion).add(this.body.position);
     this.hand.lerp(this.reinRest,1-grip);
     const offset = side>0 ? 0 : 4*(this.reinSegments+1);
@@ -6741,9 +6853,18 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     if (this.casting?.id === "mount") { this.interruptCast(); return; }
     if (this.dead || this.casting || this.busyT > 0 || this.rollT >= 0 ||
         this.whirlT >= 0 || this.swimming || !this.grounded || this.eating || this.looting) return;
-    this.autorun = this.autoAttack = false;
+    const spot = this.mountSideSpot(true);
+    if (!spot) { this.game.error("There’s no room to call your horse here."); return; }
+    this.autorun = this.autoAttack = this.sprinting = false;
+    this.shiftT = 0;
     this.anim.stopAction();
-    wakeAction(this);this.casting = {id:"mount", name:"Call horse", t:0, dur:1};
+    this.gear.setDrawn(false);
+    wakeAction(this);
+    this.horseModel ??= new RidingHorse();
+    const horse = this.horseModel;
+    horse.beginTransfer("mount",this,spot);
+    this.game.scene.add(horse.root);
+    this.casting = {id:"mount", name:"Call horse", t:0, dur:horse.transfer.duration, horse};
   }
 
   mountSideSpot(mounting) {
@@ -6766,33 +6887,44 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     return null;
   }
 
-  saddleUp() {
+  cancelMountCall() {
+    const horse = this.casting.horse;
     this.casting = null;
-    const spot = this.mountSideSpot(true);
-    if (!spot) { this.game.error("There’s no room to call your horse here."); return; }
-    this.mount = this.horseModel ??= new RidingHorse(this.material);
-    this.mount.beginTransfer("mount",this,spot);
-    this.game.scene.add(this.mount.root);
-    this.shiftT = 0;
-    this.sprinting = false;
-    this.gear.setDrawn(false);
+    this.horseModel = null;
+    this.departingHorse?.dispose();
+    this.departingHorse = horse;
+    horse.startDeparture();
+    this.vel.set(0,0,0);
+    this.speed = this.st.speed = 0;
+    this.moving = this.autorun = false;
+    this.anim.update(0,this.st);
+    this.root.position.copy(this.pos);
+    this.root.rotation.y = this.yaw;
   }
 
   updateMountTransfer(dt) {
-    const horse = this.mount;
+    const horse = this.mount ?? this.casting.horse;
     const move = horse.transfer;
-    horse.stepTransfer(this,dt);
+    this._dt = dt;
     this.vel.set(0,0,0);
     this.speed = this.st.speed = 0;
     this.moving = this.st.combat = this.st.back = false;
     this.st.lowerYaw = this.st.lookYaw = this.st.turnRate = 0;
+    this.st.grounded = true;
     this.updateStam(dt);
     this.anim.update(dt,this.st);
     this.syncRoot();
+    horse.stepTransfer(this,dt);
+    if (move.kind === "mount") this.casting.t = move.time;
+    else this.root.position.copy(this.pos);
     horse.pose(this,dt);
     if (move.time >= move.duration) {
       if (move.kind === "dismount") this.dismount();
       else {
+        this.pos.copy(move.to);
+        this.yaw = horse.root.rotation.y;
+        this.casting = null;
+        this.mount = horse;
         horse.transfer = null;
         this.radius = .68;
       }
@@ -6909,11 +7041,20 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     sail.scale.set(size*(.3+.7*spread),size*spread,size*(.5+.5*spread));
   }
 
-  recalc(e){let t=this.level;this.maxHp=110+24*(t-1)+Object.values(this.equipment??{}).reduce((sum,id)=>sum+Math.round((inventoryItems[id]?.stats?.Health??0)*(this.role==="soldier"?1.5:this.role==="wizard"?.75:1)),0),this.maxMana=this.role==="wizard"?100+12*(t-1):100,this.dmgMin=3+1.4*t+gearAttack(this),this.dmgMax=5+2*t+gearAttack(this),e&&(this.hp=this.maxHp,this.mana=this.maxMana)}rollDamage(){return (this.dmgMin+Math.random()*(this.dmgMax-this.dmgMin))*(this.role==="ranger"?.82:1)*(this.ailments?.bolster>0?1.2:1)}get inCombat(){return this.game.mobs.some(e=>!e.dead&&e.target===this&&e.state==="combat")}combatPing(){this.combatT=0}gainXp(e){if(!(this.level>=sr||e<=0))for(this.xp+=e;this.level<sr&&this.xp>=pl(this.level);)this.xp-=pl(this.level),this.level++,this.recalc(!0),this.game.onLevelUp(this)}placeAt(e,t,i){this.pos.set(e,this.game.gen.ground(e,t),t),i!==void 0&&(this.yaw=i),this.vel.set(0,0,0),this.vy=0,this.grounded=!0,this.swimming=!1,this.resetTraversal()}resetTraversal(){this.releasePose=null;this.dismount();if(this.casting?.id==="mount")this.casting=null;this.climb=null,this.mantle=null,this.glide=null,this.whirlT=-1,this.spinYaw=0,this.pitch=0,this.eating&&(this.eating=null,this.dropApple(),this.anim.full&&this.anim.full.name==="eat"&&this.anim.clearFull()),this.looting=null}equipLoadout(e,t,i="draw"){if(this.dead||this.casting||this.busyT>0)return!1;if(i==="instant")return this.equip(e,t),!0;if(i==="pickup")return this.anim.stopAction(),this.busyT=1.2,this.anim.playFull("pickup",{},()=>this.equip(e,t)),!0;let n=e&&Mi[e].hands===2;return this.anim.play(n?"equipBack":"equipHip",{},()=>this.equip(e,t)),!0}ensureTarget(){let e=this.target;if(e&&!e.dead)return e;let t=this.game.nearestEnemy(this,40);return t&&this.game.setTarget(t),t}toggleAutoAttack(){if(this.dead)return;if(this.autoAttack){this.autoAttack=!1;return}if(!this.ensureTarget()){this.game.error("You have no target.");return}wakeAction(this,true);this.autoAttack=!0}canAct(e){if(!allowedAbility(this,e))return false;return this.dead?!1:this.eating?(this.standUp(),!1):this.climb||this.glide||this.mantle?(this.game.error("Can't do that now."),!1):this.busyT>0?!1:this.rollT>=0?(this.game.error("Can't do that while rolling."),!1):this.casting?(this.game.error("Another action is in progress."),!1):this.gcd>0||this.cd[e]>0?(this.game.error("Ability is not ready yet."),!1):!0}checkTarget(e,t){if(!e)return this.game.error("You have no target."),!1;if(Ti(this.pos,e.pos)>t)return this.game.error("Out of range."),!1;if(!fl(this,e,1.75)){if(this.moving||this.lastInp&&this.lastInp.rmb)return this.game.error("You are facing the wrong way!"),!1;this.yaw=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)}return!0}surfaceDust(e,t){let i=this.game.gen,n=i.zones[i.zoneAt(e,t)].id,a=i.height(e,t),r=i.waterAt(e,t,!0);return a-r<.2?null:/frostpeak|rimewatch/.test(n)||n==="pinehollow"&&a>95?[.95,.97,1,.75]:n==="cinder"?[.3,.28,.27,.6]:/ashen|scorch|redrock/.test(n)?[.84,.7,.5,.55]:i.roadFactor(e,t)>.3?[.6,.52,.42,.45]:a-r<1.6?[.82,.76,.6,.45]:null}kickDust(e,t){let i=this.pos,n=this.surfaceDust(i.x,i.z);if(n)for(let a=0;a<t;a++){let r=Math.random()*Oi,o=(.6+Math.random())*(.8+e*1.6);this.game.fx.dust.emit(i.x+Math.cos(r)*.3,i.y+.08,i.z+Math.sin(r)*.3,Math.cos(r)*o,.4+Math.random()*.6*e,Math.sin(r)*o,n[0],n[1],n[2],n[3]*(.6+.4*e),.35+Math.random()*.35*(1+e),.5+Math.random()*.4,-.4,3.5)}}footfalls(){let e=this.anim.phase,t=this._ph??e;if(this._ph=e,!this.grounded||this.swimming||this.speed<4.2)return;let i=e;i<t-.5&&(i+=1);let n=a=>i>t&&(t<a&&i>=a||t<a+1&&i>=a+1);for(let[a,r]of[[0,"footL"],[.5,"footR"]]){if(!n(a))continue;let o=this.rig.bones[this.rig.B[r]].getWorldPosition(ul),l=this.surfaceDust(o.x,o.z);if(l)for(let h=0;h<4;h++){let c=Math.random()*Oi,d=.5+Math.random()*.7;this.game.fx.dust.emit(o.x,o.y-.02,o.z,Math.cos(c)*d-this.vel.x*.08,.35+Math.random()*.4,Math.sin(c)*d-this.vel.z*.08,l[0],l[1],l[2],l[3]*.7,.28+Math.random()*.22,.45+Math.random()*.3,-.3,3.5)}}}faceToward(e,t,i){let n=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z),a=Si(n-this.yaw);this.yaw=Si(this.yaw+Tt(a,-i*t,i*t))}useStrike(){if(!this.canAct("strike"))return;let e=this.ensureTarget(),t=this.prof;this.checkTarget(e,this.attackRange(e))&&this.spendPower(20)&&(wakeAction(this,true),this.gcd=1,this.cd.strike=6,this.autoAttack=!0,this.swingTimer=Math.max(this.swingTimer,t.ranged?1:.9),t.ranged==="pistol"&&t.heavy?this.anim.play(t.heavy,{},i=>this.fire(e,i%2?"off":"main",t.speed*t.mult*1.1,!0)):t.ranged?this.shoot(e,!0):this.swing(e,!0),this.combatPing())}spendPower(cost){
+  recalc(e){let t=this.level;this.maxHp=110+24*(t-1)+Object.values(this.equipment??{}).reduce((sum,id)=>sum+Math.round((inventoryItems[id]?.stats?.Health??0)*(this.role==="soldier"?1.5:this.role==="wizard"?.75:1)),0),this.maxMana=this.role==="wizard"?100+12*(t-1):100,this.dmgMin=3+1.4*t+gearAttack(this),this.dmgMax=5+2*t+gearAttack(this),e&&(this.hp=this.maxHp,this.mana=this.maxMana)}rollDamage(){return (this.dmgMin+Math.random()*(this.dmgMax-this.dmgMin))*(this.role==="ranger"?.82:1)*(this.ailments?.bolster>0?1.2:1)}get inCombat(){return this.game.mobs.some(e=>!e.dead&&e.target===this&&e.state==="combat")}combatPing(){this.combatT=0}gainXp(e){if(!(this.level>=sr||e<=0))for(this.xp+=e;this.level<sr&&this.xp>=pl(this.level);)this.xp-=pl(this.level),this.level++,this.recalc(!0),this.game.onLevelUp(this)}placeAt(e,t,i){this.pos.set(e,this.game.gen.ground(e,t),t),i!==void 0&&(this.yaw=i),this.vel.set(0,0,0),this.vy=0,this.grounded=!0,this.swimming=!1,this.resetTraversal()}resetTraversal(){this.releasePose=null;this.dismount();if(this.casting?.id==="mount")this.cancelMountCall();
+    this.departingHorse?.dispose();
+    this.departingHorse = null;
+    this.climb=null,this.mantle=null,this.glide=null,this.whirlT=-1,this.spinYaw=0,this.pitch=0,this.eating&&(this.eating=null,this.dropApple(),this.anim.full&&this.anim.full.name==="eat"&&this.anim.clearFull()),this.looting=null}equipLoadout(e,t,i="draw"){if(this.dead||this.casting||this.busyT>0)return!1;if(i==="instant")return this.equip(e,t),!0;if(i==="pickup")return this.anim.stopAction(),this.busyT=1.2,this.anim.playFull("pickup",{},()=>this.equip(e,t)),!0;let n=e&&Mi[e].hands===2;return this.anim.play(n?"equipBack":"equipHip",{},()=>this.equip(e,t)),!0}ensureTarget(){let e=this.target;if(e&&!e.dead)return e;let t=this.game.nearestEnemy(this,40);return t&&this.game.setTarget(t),t}toggleAutoAttack(){if(this.dead)return;if(this.autoAttack){this.autoAttack=!1;return}if(!this.ensureTarget()){this.game.error("You have no target.");return}wakeAction(this,true);this.autoAttack=!0}canAct(e){if(!allowedAbility(this,e))return false;return this.dead?!1:this.eating?(this.standUp(),!1):this.climb||this.glide||this.mantle?(this.game.error("Can't do that now."),!1):this.busyT>0?!1:this.rollT>=0?(this.game.error("Can't do that while rolling."),!1):this.casting?(this.game.error("Another action is in progress."),!1):this.gcd>0||this.cd[e]>0?(this.game.error("Ability is not ready yet."),!1):!0}checkTarget(e,t){if(!e)return this.game.error("You have no target."),!1;if(Ti(this.pos,e.pos)>t)return this.game.error("Out of range."),!1;if(!fl(this,e,1.75)){if(this.moving||this.lastInp&&this.lastInp.rmb)return this.game.error("You are facing the wrong way!"),!1;this.yaw=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)}return!0}surfaceDust(e,t){let i=this.game.gen,n=i.zones[i.zoneAt(e,t)].id,a=i.height(e,t),r=i.waterAt(e,t,!0);return a-r<.2?null:/frostpeak|rimewatch/.test(n)||n==="pinehollow"&&a>95?[.95,.97,1,.75]:n==="cinder"?[.3,.28,.27,.6]:/ashen|scorch|redrock/.test(n)?[.84,.7,.5,.55]:i.roadFactor(e,t)>.3?[.6,.52,.42,.45]:a-r<1.6?[.82,.76,.6,.45]:null}kickDust(e,t){let i=this.pos,n=this.surfaceDust(i.x,i.z);if(n)for(let a=0;a<t;a++){let r=Math.random()*Oi,o=(.6+Math.random())*(.8+e*1.6);this.game.fx.dust.emit(i.x+Math.cos(r)*.3,i.y+.08,i.z+Math.sin(r)*.3,Math.cos(r)*o,.4+Math.random()*.6*e,Math.sin(r)*o,n[0],n[1],n[2],n[3]*(.6+.4*e),.35+Math.random()*.35*(1+e),.5+Math.random()*.4,-.4,3.5)}}footfalls(){let e=this.anim.phase,t=this._ph??e;if(this._ph=e,!this.grounded||this.swimming||this.speed<4.2)return;let i=e;i<t-.5&&(i+=1);let n=a=>i>t&&(t<a&&i>=a||t<a+1&&i>=a+1);for(let[a,r]of[[0,"footL"],[.5,"footR"]]){if(!n(a))continue;let o=this.rig.bones[this.rig.B[r]].getWorldPosition(ul),l=this.surfaceDust(o.x,o.z);if(l)for(let h=0;h<4;h++){let c=Math.random()*Oi,d=.5+Math.random()*.7;this.game.fx.dust.emit(o.x,o.y-.02,o.z,Math.cos(c)*d-this.vel.x*.08,.35+Math.random()*.4,Math.sin(c)*d-this.vel.z*.08,l[0],l[1],l[2],l[3]*.7,.28+Math.random()*.22,.45+Math.random()*.3,-.3,3.5)}}}faceToward(e,t,i){let n=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z),a=Si(n-this.yaw);this.yaw=Si(this.yaw+Tt(a,-i*t,i*t))}useStrike(){if(!this.canAct("strike"))return;let e=this.ensureTarget(),t=this.prof;this.checkTarget(e,this.attackRange(e))&&this.spendPower(20)&&(wakeAction(this,true),this.gcd=1,this.cd.strike=6,this.autoAttack=!0,this.swingTimer=Math.max(this.swingTimer,t.ranged?1:.9),t.ranged==="pistol"&&t.heavy?this.anim.play(t.heavy,{},i=>this.fire(e,i%2?"off":"main",t.speed*t.mult*1.1,!0)):t.ranged?this.shoot(e,!0):this.swing(e,!0),this.combatPing())}spendPower(cost){
     if(this.role==="wizard")return true;
     if(this.mana<cost){this.game.error("Requires "+cost+" "+resourceName(this)+".");return false;}
     this.mana-=cost;return true;
-  }castSpell(e){let t=ml[e];if(!this.canAct(e))return;if(this.mana<t.mana)return this.game.error("Not enough mana.");let i=null;if(t.target&&(i=this.ensureTarget(),!this.checkTarget(i,t.range)))return;if(t.cast>0&&(this.moving||!this.grounded))return this.game.error("Can't do that while moving.");wakeAction(this,e!=="ward");let n=gn[t.clip];this.gcd=1,this.anim.play(t.clip,{loop:Math.max(0,t.cast-n.phases[0])},()=>this.spellHit(e,i)),t.cast>0?this.casting={id:e,name:t.name,t:0,dur:t.cast,target:i,school:t.school}:(this.mana-=t.mana,this.cd[e]=t.cd),i&&this.combatPing()}spellHit(e,t){let i=this.game,n=this.level,a=this.handsPos();if(e==="bolt"&&t&&!t.dead&&i.fx.proj.fire(a,t,26,()=>i.combat.spell(this,t,{min:9+3*n,max:14+4*n,school:"fire",condition:"burn"}),"fire"),e==="shard"&&t&&!t.dead&&i.fx.proj.fire(a,t,42,()=>i.combat.spell(this,t,{min:5+2*n,max:8+2.5*n,school:"frost",condition:"slow"}),"frost"),e==="nova"){i.fx.nova(this.pos,10);for(let r of i.mobs)!r.dead&&Ti(r.pos,this.pos)<10&&(i.combat.spell(this,r,{min:4+1.5*n,max:7+2*n,school:"frost"}),r.freeze(4));this.combatPing()}e==="ward"&&(this.ward=40+12*n,this.wardT=20,i.fx.ward(this,!0),i.chat(`Arcane Ward absorbs the next ${this.ward} damage.`,"sys"))}handsPos(){let e=this.rig.bones[this.rig.B.handL].getWorldPosition(new A),t=this.rig.bones[this.rig.B.handR].getWorldPosition(new A);return e.add(t).multiplyScalar(.5)}useRoll(){if(this.eating){this.standUp();return}if(this.climb||this.glide||this.mantle||this.whirlT>=0)return;if(this.dead||this.busyT>0||this.cd.roll>0||!this.grounded||this.swimming||this.rollT>=0){this.cd.roll>0&&this.game.error("Ability is not ready yet.");return}this.casting&&this.interruptCast();let e=this.moveDir.lengthSq()>.01?this.moveDir:this.rollDir.set(Math.sin(this.yaw),0,Math.cos(this.yaw));this.rollDir.copy(e).normalize(),wakeAction(this),this.rollT=0,this.cd.roll=2.5,this.anim.stopAction(),this.anim.playFull("roll")}interruptCast(){this.casting&&(this.casting=null,this.anim.stopAction(),this.game.error("Interrupted"))}useWhirl(){let e=this.game,t=this.prof;if(!t||t.ranged||!this.gear.mh){e.error("Requires a melee weapon.");return}if(this.canAct("whirl")){if(!this.grounded||this.swimming){e.error("Can't do that now.");return}if(!this.spendPower(30))return;wakeAction(this,true);this.gcd=1,this.cd.whirl=8,this.whirlT=0,this.whirlHits=0,this.spinYaw=0,this.gear.setDrawn(!0),this.anim.stopAction(),this.anim.playFull("whirl_"+t.grip,{}),this.combatPing()}}updateWhirl(e){if(this.whirlT<0)return;let t=this.game,i=this.prof;this.whirlT+=e;let n=D1(this.whirlT);for(this.spinYaw=n*Oi;this.whirlHits<Math.min(3,Math.floor(n+.25));)this.whirlHits++,t.combat.cleave(this,2.4+(i.reach||0),{mult:i.speed*i.mult*.7}),t.fx.parts.burst({x:this.pos.x,y:this.pos.y+.15,z:this.pos.z},18,[.82,.74,.6],{speed:5,size:.3,life:.5,dir:[0,.2,0]});if(Math.random()<.7){let a=Math.random()*Oi,r=1.2+Math.random()*1.4;t.fx.dust&&t.fx.dust.emit(this.pos.x+Math.cos(a)*r,this.pos.y+.1,this.pos.z+Math.sin(a)*r,-Math.sin(a)*4,.6,Math.cos(a)*4,.75,.68,.55,.5,.45,.6,.2,.4)}this.whirlT>=Di&&(this.whirlT=-1,this.spinYaw=0)}lootCorpse(corpse) {
+  }castSpell(e){let t=ml[e];if(!this.canAct(e))return;if(this.mana<t.mana)return this.game.error("Not enough mana.");let i=null;if(t.target&&(i=this.ensureTarget(),!this.checkTarget(i,t.range)))return;if(t.cast>0&&(this.moving||!this.grounded))return this.game.error("Can't do that while moving.");wakeAction(this,e!=="ward");let n=gn[t.clip];this.gcd=1,this.anim.play(t.clip,{loop:Math.max(0,t.cast-n.phases[0])},()=>this.spellHit(e,i)),t.cast>0?this.casting={id:e,name:t.name,t:0,dur:t.cast,target:i,school:t.school}:(this.mana-=t.mana,this.cd[e]=t.cd),i&&this.combatPing()}spellHit(e,t){let i=this.game,n=this.level,a=this.handsPos();if(e==="bolt"&&t&&!t.dead&&i.fx.proj.fire(a,t,26,()=>i.combat.spell(this,t,{min:9+3*n,max:14+4*n,school:"fire",condition:"burn"}),"fire"),e==="shard"&&t&&!t.dead&&i.fx.proj.fire(a,t,42,()=>i.combat.spell(this,t,{min:5+2*n,max:8+2.5*n,school:"frost",condition:"slow"}),"frost"),e==="nova"){i.fx.nova(this.pos,10);for(let r of i.mobs)!r.dead&&Ti(r.pos,this.pos)<10&&(i.combat.spell(this,r,{min:4+1.5*n,max:7+2*n,school:"frost"}),r.freeze(4));this.combatPing()}e==="ward"&&(this.ward=40+12*n,this.wardT=20,i.fx.ward(this,!0),i.chat(`Arcane Ward absorbs the next ${this.ward} damage.`,"sys"))}handsPos(){let e=this.rig.bones[this.rig.B.handL].getWorldPosition(new A),t=this.rig.bones[this.rig.B.handR].getWorldPosition(new A);return e.add(t).multiplyScalar(.5)}useRoll(){if(this.eating){this.standUp();return}if(this.climb||this.glide||this.mantle||this.whirlT>=0)return;if(this.dead||this.busyT>0||this.cd.roll>0||!this.grounded||this.swimming||this.rollT>=0){this.cd.roll>0&&this.game.error("Ability is not ready yet.");return}this.casting&&this.interruptCast();let e=this.moveDir.lengthSq()>.01?this.moveDir:this.rollDir.set(Math.sin(this.yaw),0,Math.cos(this.yaw));this.rollDir.copy(e).normalize(),wakeAction(this),this.rollT=0,this.cd.roll=2.5,this.anim.stopAction(),this.anim.playFull("roll")}interruptCast(){
+    if (!this.casting) return;
+    if (this.casting.id === "mount") this.cancelMountCall();
+    else this.casting = null;
+    this.anim.stopAction();
+    this.game.error("Interrupted");
+  }useWhirl(){let e=this.game,t=this.prof;if(!t||t.ranged||!this.gear.mh){e.error("Requires a melee weapon.");return}if(this.canAct("whirl")){if(!this.grounded||this.swimming){e.error("Can't do that now.");return}if(!this.spendPower(30))return;wakeAction(this,true);this.gcd=1,this.cd.whirl=8,this.whirlT=0,this.whirlHits=0,this.spinYaw=0,this.gear.setDrawn(!0),this.anim.stopAction(),this.anim.playFull("whirl_"+t.grip,{}),this.combatPing()}}updateWhirl(e){if(this.whirlT<0)return;let t=this.game,i=this.prof;this.whirlT+=e;let n=D1(this.whirlT);for(this.spinYaw=n*Oi;this.whirlHits<Math.min(3,Math.floor(n+.25));)this.whirlHits++,t.combat.cleave(this,2.4+(i.reach||0),{mult:i.speed*i.mult*.7}),t.fx.parts.burst({x:this.pos.x,y:this.pos.y+.15,z:this.pos.z},18,[.82,.74,.6],{speed:5,size:.3,life:.5,dir:[0,.2,0]});if(Math.random()<.7){let a=Math.random()*Oi,r=1.2+Math.random()*1.4;t.fx.dust&&t.fx.dust.emit(this.pos.x+Math.cos(a)*r,this.pos.y+.1,this.pos.z+Math.sin(a)*r,-Math.sin(a)*4,.6,Math.cos(a)*4,.75,.68,.55,.5,.45,.6,.2,.4)}this.whirlT>=Di&&(this.whirlT=-1,this.spinYaw=0)}lootCorpse(corpse) {
     const game = this.game;
     if (this.dead || !corpse?.dead || !corpse.lootable || corpse.looted) return false;
     if (!game.canReachCorpse(corpse)) {
@@ -6960,6 +7101,16 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     if(this.role==="wizard")this.mana=Math.min(this.maxMana,this.mana+this.maxMana*(n?.001:.004)*recovery*e);
     else if(this.role==="ranger")this.mana=Math.min(100,this.mana+12*e);
     else if(!n)this.mana=Math.max(0,this.mana-3*e);
+    if (this.departingHorse && !this.departingHorse.depart(this,e)) {
+      this.departingHorse.dispose();
+      this.departingHorse = null;
+    }
+    if (this.casting?.id === "mount") {
+      const moved = t.fwd || t.back || t.left || t.right || t.strafeL || t.strafeR ||
+        t.jump || (t.lmb && t.rmb) || this.autorun;
+      if (moved || !this.grounded) this.interruptCast();
+      else { this.updateMountTransfer(e); return; }
+    }
     if (this.mount?.transfer) { this.updateMountTransfer(e); return; }
     this.lastInp=t;let a=this.labOverride,r=this.busyT>0||a&&a.pin;r&&(t={...t,fwd:!1,back:!1,left:!1,right:!1,strafeL:!1,strafeR:!1,jump:!1,lmb:!1}),this._dt=e;let o=i.gen;!this.mount&&!t.rmb&&this.rollT<0&&!this.climb&&!this.mantle&&(this.yaw=Si(this.yaw+((t.left?1:0)-(t.right?1:0))*(this.glide?2.2:3.3)*e));let l=(t.fwd?1:0)-(t.back?1:0);t.lmb&&t.rmb&&(l=1),this.autorun&&!r&&(t.back?this.autorun=!1:l=1);let h=(t.strafeL?1:0)-(t.strafeR?1:0)+(t.rmb?(t.left?1:0)-(t.right?1:0):0);h=Tt(h,-1,1);let c=Tt((t.left?1:0)-(t.right?1:0)+(t.strafeL?1:0)-(t.strafeR?1:0),-1,1);this.eating&&(l||h||t.left||t.right||t.jump||n||this.swimming?this.standUp():this.updateEat(e)),!this.mount&&t.shift?this.shiftT+=e:(this.shiftT>0&&this.shiftT<.22&&!this.sprintUsed&&!r&&this.useRoll(),this.shiftT=0,this.sprintUsed=!1),this.sprinting=!(this.ailments.fracture>0)&&!this.mount&&!!t.shift&&this.shiftT>.12&&l>0&&this.grounded&&!this.swimming&&!this.exhausted&&this.stam>0&&this.whirlT<0&&!this.climb&&!this.mantle&&this.busyT<=0&&this.rollT<0,this.sprinting&&(this.sprintUsed=!0,this.useStam(tr.sprint*e));let d=Math.sin(this.yaw),u=Math.cos(this.yaw),f=Math.cos(this.yaw),p=-Math.sin(this.yaw),m=0,g=0,v=0,y=!1,x=0;if(this.mantle)this.stepMantle(e);else if(this.climb)this.stepClimb(e,t,l,c);else{if(this.mount){
       const horse = this.mount;
@@ -7081,10 +7232,7 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     }
     if (!this.mount && l>0 && !this.swimming && !this.mantle && this.rollT<0 && !r) this.tryClimb(!this.grounded);
     else this.pushT = 0;
-    }if(this.updateWhirl(e),this.updateStam(e),this.moving=this.mount?this.mount.speed>.05:(l!==0||h!==0||this.climb&&c!==0)&&this.rollT<0,this.speed=this.rollT>=0||this.climb||this.mantle?0:Math.hypot(this.vel.x,this.vel.z),this.casting){let C=this.casting;if(this.moving||!this.grounded)this.interruptCast();else if(C.id==="gather"||C.id==="exchange")advanceFieldCast(i,this,C,e);else if(C.id==="mount"){
-      C.t += e;
-      if(C.t >= C.dur) this.saddleUp();
-    }else if(C.target&&C.target.dead)this.interruptCast();else{if(C.t+=e,Math.random()<.9){let I=O1[C.school]||[1,1,1];for(let U of["handL","handR"]){let k=this.rig.bones[this.rig.B[U]].getWorldPosition(ul);i.fx.parts.emit(k.x+(Math.random()-.5)*.15,k.y+(Math.random()-.5)*.15,k.z+(Math.random()-.5)*.15,(Math.random()-.5)*.6,.4+Math.random()*.6,(Math.random()-.5)*.6,I[0],I[1],I[2],.9,.14,.45,0,1)}}if(C.t>=C.dur){let I=ml[C.id];this.mana-=I.mana,this.cd[C.id]=I.cd,this.casting=null,this.combatPing()}}}this.swingTimer=Math.max(0,this.swingTimer-e);let _=this.target;this.pendingReload&&(!this.anim.action||this.anim.action.name!==this.prof.shot)&&(this.pendingReload=!1,this.anim.play("rifleReload"),this.swingTimer=Math.max(this.swingTimer,1.25)),_&&!_.dead&&(this.autoAttack||this.casting&&this.casting.id!=="mount"||this.anim.action&&this.anim.action.impact!=null&&!this.anim.action.fired)&&!this.moving&&!t.rmb&&this.rollT<0&&Ti(this.pos,_.pos)<45&&this.faceToward(_,e,7),this.autoAttack&&(!_||_.dead?this.autoAttack=!1:this.swingTimer<=0&&!this.casting&&this.rollT<0&&this.busyT<=0&&!this.swimming&&!this.climb&&!this.glide&&!this.mantle&&this.whirlT<0&&Ti(this.pos,_.pos)<=this.attackRange(_)&&(fl(this,_,1.75)?(this.swingTimer=this.prof.speed,this.prof.ranged?this.shoot(_):this.swing(_),this.combatPing()):(this.moving||t.rmb)&&i.error("You are facing the wrong way!",!0)));let M=this.st;M.speed=this.mount?0:this.speed,M.grounded=!!this.mount||this.grounded,M.swim=this.swimming,M.vy=this.vy,M.airT=this.airT,M.jump=this.jumped,M.jumpMove=this.jumpMove,M.jumpLead=this.jumpLead,M.jumpStyle=this.jumpStyle,M.jumpPhase=this.jumpPhase;let S=this.climb;M.climb=!!S,M.glide=!!this.glide,M.glideTurn=this.glide?.turnRate??0,M.glideFwd=this.glide?this.speed/this.glide.cruiseSpeed:0,M.tired=this.exhausted||this.stam<this.stamMax*.22,S&&(M.climbPhase=S.phase,M.climbMove=S.move,M.climbLat=S.lat,M.climbDown=S.down),M.combat=this.autoAttack&&_&&!_.dead||n&&this.combatT<5,M.back=y,M.lowerYaw=this.rollT>=0?0:x,M.guard=this.prof.guard,M.carry=this.prof.carry;let T=this.anim.action&&!/^equip/.test(this.anim.action.name);this.mount||this.climb||this.glide||this.mantle||this.eating||this.looting||this.updateSheath(e,M.combat||n||this.autoAttack||T||!!this.labOverride||this.casting&&this.prof.ranged==="wand"),M.lookYaw=0,_&&!_.dead&&Ti(this.pos,_.pos)<34&&(M.lookYaw=Si(Math.atan2(_.pos.x-this.pos.x,_.pos.z-this.pos.z)-this.yaw)),this.applyKnockback(e),this.trackTurn(e),a&&Object.assign(M,a.st),this.anim.update(e,M),this.syncRoot(),this.mount?this.mount.pose(this,e):(this.blendReleasePose(e),this.ground(e,!0),this.footfalls()),this.afterAnim(),this.updateFlash(e)}syncRoot(){let e=this.climb&&this.climb.kind==="terrain"?this.climb.pitch:0;this.pitch+=(e-this.pitch)*Math.min(1,this._dt*10),this.root.position.copy(this.pos),this.root.rotation.order="YXZ",this.root.rotation.set(this.pitch,(this.glide?.heading??this.yaw)+this.spinYaw,0)}onHit(e,t,i){this.flash=1,this.react(e,i),this.combatPing(),this.casting?.id==="mount"?this.interruptCast():this.casting&&Math.random()<.35&&(this.casting.dur+=.35)}stagger(e,t){if(this.dead||this.rollT>=0||this.climb||this.glide||this.mantle||this.whirlT>=0||!this.grounded||this.swimming)return;this.eating&&(this.eating=null,this.dropApple()),this.looting=null,this.casting&&this.interruptCast();let i=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)-this.yaw;this.anim.stopAction(),this.anim.playFull("stagger",{fb:Math.cos(i)>=0?1:-1,dir:Math.sign(Math.sin(i))||1,amt:t.heavy?1:.8}),this.busyT=Math.max(this.busyT,t.heavy?.5:.35),this.autorun=!1}afterAnim(){super.afterAnim();let e=this.game,t=this.gear;t&&!t.stowable&&(this.mount||this.climb||this.glide||this.mantle||this.eating)&&t.setHidden(!0);this.updateGlider();this.whirlT>.15&&this.whirlT<Di-.2&&(t.main&&t.main.userData.tip&&e.fx.trails.add(t.main),t.off&&t.off.userData.tip&&e.fx.trails.add(t.off)),this.updateCore(this._dt)}die(){(this.climb||this.glide||this.mantle)&&(this.climb=null,this.glide=null,this.mantle=null),this.resetTraversal(),this.dead=!0,this.hp=0,this.autoAttack=!1,this.casting=null,this.rollT=-1,this.ward=0,this.wardT=0,this.game.fx.ward(this,!1),this.anim.stopAction();let e=er[Math.floor(Math.random()*er.length)];this.anim.playFull(e,{dir:Math.random()<.5?1:-1,side:Math.random()<.5?1:-1}),setTimeout(()=>this.dead&&this.gear.drop(this.game.scene),350),this.game.onPlayerDeath(e)}revive(e,t){this.dead=!1,this.anim.clearFull(),this.recalc(!1),this.hp=Math.round(this.maxHp*.7),this.mana=this.maxMana*.7,this.gear.clearDropped(),this.equip(this.gear.mh,this.gear.oh),this.placeAt(e,t),this.combatT=99}},F1=70,B1=9,ar=class extends gl{constructor(e,t,i,n,a,r){super(e);let o=ju[t];this.isMob=!0,this.T=o,this.typeId=t,this.name=o.name,this.family=o.family,this.level=i,this.spawn=n,this.maxHp=Math.round((45+28*(i-1))*o.hp),this.hp=this.maxHp,this.dmg=(2.6+1.8*i)*o.dmg,this.atkSpeed=o.atkSpeed,this.crit=.05,this.material=y0();let l=o.rig==="quad";this.rig=l?rp(o.look,this.material):x0(o.look,this.material),this.anim=new ja(this.rig,l?_0:gn),this.root=this.rig.root;let h=o.scale||1;if(this.root.scale.setScalar(h),this.height=this.rig.meta.height*h,this.radius=(l?Math.max(this.rig.meta.girth*1.1,this.rig.meta.len*.42):.38*(o.look.bulk||1)*(o.look.height||1)+.05)*h,!l){this.gear=new Ka(this);let c=o.gear,d=c?c[Math.floor(Math.random()*c.length)]:[];this.equip(d[0]||null,d[1]||null),this.gear.setDrawn(!1)}this.home=new A(a,0,r),this.pos.set(a,e.gen.height(a,r),r),this.yaw=Math.random()*Oi,this.state="idle",this.wanderTo=null,this.wanderT=Math.random()*6,this.swingTimer=0,this.fleeT=0,this.fled=!1,this.deadT=0,this.curSpeed=0,this.attacks=0,this.castT=0,this.aggressive=o.aggro>0,this.st={speed:0,grounded:!0,combat:!1,lookYaw:0,pant:l&&(o.look.ears==="pointy"||o.look.ears==="big"),animScale:1/h},this.prof&&(this.st.guard=this.prof.guard,this.st.carry=this.prof.carry),this.syncRoot()}rollDamage(){return this.dmg*(.85+Math.random()*.3)}aggroRange(e){return Tt(this.T.aggro+(this.level-e.level)*1.2,5,this.prof&&this.prof.ranged?34:30)}engage(e,t=!0,reason="proximity"){
+    }if(this.updateWhirl(e),this.updateStam(e),this.moving=this.mount?this.mount.speed>.05:(l!==0||h!==0||this.climb&&c!==0)&&this.rollT<0,this.speed=this.rollT>=0||this.climb||this.mantle?0:Math.hypot(this.vel.x,this.vel.z),this.casting){let C=this.casting;if(this.moving||!this.grounded)this.interruptCast();else if(C.id==="gather"||C.id==="exchange")advanceFieldCast(i,this,C,e);else if(C.target&&C.target.dead)this.interruptCast();else{if(C.t+=e,Math.random()<.9){let I=O1[C.school]||[1,1,1];for(let U of["handL","handR"]){let k=this.rig.bones[this.rig.B[U]].getWorldPosition(ul);i.fx.parts.emit(k.x+(Math.random()-.5)*.15,k.y+(Math.random()-.5)*.15,k.z+(Math.random()-.5)*.15,(Math.random()-.5)*.6,.4+Math.random()*.6,(Math.random()-.5)*.6,I[0],I[1],I[2],.9,.14,.45,0,1)}}if(C.t>=C.dur){let I=ml[C.id];this.mana-=I.mana,this.cd[C.id]=I.cd,this.casting=null,this.combatPing()}}}this.swingTimer=Math.max(0,this.swingTimer-e);let _=this.target;this.pendingReload&&(!this.anim.action||this.anim.action.name!==this.prof.shot)&&(this.pendingReload=!1,this.anim.play("rifleReload"),this.swingTimer=Math.max(this.swingTimer,1.25)),_&&!_.dead&&(this.autoAttack||this.casting&&this.casting.id!=="mount"||this.anim.action&&this.anim.action.impact!=null&&!this.anim.action.fired)&&!this.moving&&!t.rmb&&this.rollT<0&&Ti(this.pos,_.pos)<45&&this.faceToward(_,e,7),this.autoAttack&&(!_||_.dead?this.autoAttack=!1:this.swingTimer<=0&&!this.casting&&this.rollT<0&&this.busyT<=0&&!this.swimming&&!this.climb&&!this.glide&&!this.mantle&&this.whirlT<0&&Ti(this.pos,_.pos)<=this.attackRange(_)&&(fl(this,_,1.75)?(this.swingTimer=this.prof.speed,this.prof.ranged?this.shoot(_):this.swing(_),this.combatPing()):(this.moving||t.rmb)&&i.error("You are facing the wrong way!",!0)));let M=this.st;M.speed=this.mount?0:this.speed,M.grounded=!!this.mount||this.grounded,M.swim=this.swimming,M.vy=this.vy,M.airT=this.airT,M.jump=this.jumped,M.jumpMove=this.jumpMove,M.jumpLead=this.jumpLead,M.jumpStyle=this.jumpStyle,M.jumpPhase=this.jumpPhase;let S=this.climb;M.climb=!!S,M.glide=!!this.glide,M.glideTurn=this.glide?.turnRate??0,M.glideFwd=this.glide?this.speed/this.glide.cruiseSpeed:0,M.tired=this.exhausted||this.stam<this.stamMax*.22,S&&(M.climbPhase=S.phase,M.climbMove=S.move,M.climbLat=S.lat,M.climbDown=S.down),M.combat=this.autoAttack&&_&&!_.dead||n&&this.combatT<5,M.back=y,M.lowerYaw=this.rollT>=0?0:x,M.guard=this.prof.guard,M.carry=this.prof.carry;let T=this.anim.action&&!/^equip/.test(this.anim.action.name);this.mount||this.climb||this.glide||this.mantle||this.eating||this.looting||this.updateSheath(e,M.combat||n||this.autoAttack||T||!!this.labOverride||this.casting&&this.prof.ranged==="wand"),M.lookYaw=0,_&&!_.dead&&Ti(this.pos,_.pos)<34&&(M.lookYaw=Si(Math.atan2(_.pos.x-this.pos.x,_.pos.z-this.pos.z)-this.yaw)),this.applyKnockback(e),this.trackTurn(e),a&&Object.assign(M,a.st),this.anim.update(e,M),this.syncRoot(),this.mount?this.mount.pose(this,e):(this.blendReleasePose(e),this.ground(e,!0),this.footfalls()),this.afterAnim(),this.updateFlash(e)}syncRoot(){let e=this.climb&&this.climb.kind==="terrain"?this.climb.pitch:0;this.pitch+=(e-this.pitch)*Math.min(1,this._dt*10),this.root.position.copy(this.pos),this.root.rotation.order="YXZ",this.root.rotation.set(this.pitch,(this.glide?.heading??this.yaw)+this.spinYaw,0)}onHit(e,t,i){this.flash=1,this.react(e,i),this.combatPing(),this.casting?.id==="mount"?this.interruptCast():this.casting&&Math.random()<.35&&(this.casting.dur+=.35)}stagger(e,t){if(this.dead||this.rollT>=0||this.climb||this.glide||this.mantle||this.whirlT>=0||!this.grounded||this.swimming)return;this.eating&&(this.eating=null,this.dropApple()),this.looting=null,this.casting&&this.interruptCast();let i=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)-this.yaw;this.anim.stopAction(),this.anim.playFull("stagger",{fb:Math.cos(i)>=0?1:-1,dir:Math.sign(Math.sin(i))||1,amt:t.heavy?1:.8}),this.busyT=Math.max(this.busyT,t.heavy?.5:.35),this.autorun=!1}afterAnim(){super.afterAnim();let e=this.game,t=this.gear;t&&!t.stowable&&(this.mount||this.casting?.horse||this.climb||this.glide||this.mantle||this.eating)&&t.setHidden(!0);this.updateGlider();this.whirlT>.15&&this.whirlT<Di-.2&&(t.main&&t.main.userData.tip&&e.fx.trails.add(t.main),t.off&&t.off.userData.tip&&e.fx.trails.add(t.off)),this.updateCore(this._dt)}die(){(this.climb||this.glide||this.mantle)&&(this.climb=null,this.glide=null,this.mantle=null),this.resetTraversal(),this.dead=!0,this.hp=0,this.autoAttack=!1,this.casting=null,this.rollT=-1,this.ward=0,this.wardT=0,this.game.fx.ward(this,!1),this.anim.stopAction();let e=er[Math.floor(Math.random()*er.length)];this.anim.playFull(e,{dir:Math.random()<.5?1:-1,side:Math.random()<.5?1:-1}),setTimeout(()=>this.dead&&this.gear.drop(this.game.scene),350),this.game.onPlayerDeath(e)}revive(e,t){this.dead=!1,this.anim.clearFull(),this.recalc(!1),this.hp=Math.round(this.maxHp*.7),this.mana=this.maxMana*.7,this.gear.clearDropped(),this.equip(this.gear.mh,this.gear.oh),this.placeAt(e,t),this.combatT=99}},F1=70,B1=9,ar=class extends gl{constructor(e,t,i,n,a,r){super(e);let o=ju[t];this.isMob=!0,this.T=o,this.typeId=t,this.name=o.name,this.family=o.family,this.level=i,this.spawn=n,this.maxHp=Math.round((45+28*(i-1))*o.hp),this.hp=this.maxHp,this.dmg=(2.6+1.8*i)*o.dmg,this.atkSpeed=o.atkSpeed,this.crit=.05,this.material=y0();let l=o.rig==="quad";this.rig=l?rp(o.look,this.material):x0(o.look,this.material),this.anim=new ja(this.rig,l?_0:gn),this.root=this.rig.root;let h=o.scale||1;if(this.root.scale.setScalar(h),this.height=this.rig.meta.height*h,this.radius=(l?Math.max(this.rig.meta.girth*1.1,this.rig.meta.len*.42):.38*(o.look.bulk||1)*(o.look.height||1)+.05)*h,!l){this.gear=new Ka(this);let c=o.gear,d=c?c[Math.floor(Math.random()*c.length)]:[];this.equip(d[0]||null,d[1]||null),this.gear.setDrawn(!1)}this.home=new A(a,0,r),this.pos.set(a,e.gen.height(a,r),r),this.yaw=Math.random()*Oi,this.state="idle",this.wanderTo=null,this.wanderT=Math.random()*6,this.swingTimer=0,this.fleeT=0,this.fled=!1,this.deadT=0,this.curSpeed=0,this.attacks=0,this.castT=0,this.aggressive=o.aggro>0,this.st={speed:0,grounded:!0,combat:!1,lookYaw:0,pant:l&&(o.look.ears==="pointy"||o.look.ears==="big"),animScale:1/h},this.prof&&(this.st.guard=this.prof.guard,this.st.carry=this.prof.carry),this.syncRoot()}rollDamage(){return this.dmg*(.85+Math.random()*.3)}aggroRange(e){return Tt(this.T.aggro+(this.level-e.level)*1.2,5,this.prof&&this.prof.ranged?34:30)}engage(e,t=!0,reason="proximity"){
     if(e.isPlayer&&(e.wake>0||this.game.atHome))return;
     if(this.dead||this.state==="evade"||this.state==="combat"&&this.target===e)return;
     this.game.activity?.add("Aggro",this,e,{reason});
@@ -7146,7 +7294,7 @@ function bp(){let s=new _t,e=new we(Gt([le(w.sph(9,7),"#b42a24",[0,0,0],0,[.042,
     gait.hidden = !i.mount;
     if (i.mount) {
       const {speed,braking,burstTime,transfer,windup,jumping,landing} = i.mount;
-      const pace = transfer ? (transfer.kind==="mount" ? "Mounting" : "Dismounting") :
+      const pace = transfer ? "Dismounting" :
         jumping ? "Jumping" : windup ? "Gathering" : landing ? "Landing" :
         speed < .1 ? "Halt" : braking ? "Braking" : speed < 4 ? "Walk" :
         speed < 8 ? "Trot" : speed < 15 ? "Canter" : "Gallop";
@@ -8278,10 +8426,13 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
         float hgt = max(position.y - 1.2, 0.0);
         float sway = (sin(uTime * 1.3 + wp.x * 0.07 + wp.z * 0.05) * 0.6 + sin(uTime * 2.7 + wp.x * 0.21) * 0.25) * hgt * hgt * 0.006;
         transformed.x += sway; transformed.z += sway * 0.6;
-      #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&(!this.locked&&!document.pointerLockElement&&this.lock(),e.camRig.rotate(n,a),t.classList.remove("hov"))}else e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{e.camRig.zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #rideBurst, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),shift:e.has("ShiftLeft")||e.has("ShiftRight"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t){let i=this.g,n=i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount||n.glide)&&!n.dead){let v=Cl((n.glide?.heading??n.yaw)-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);let a=this.pivot,r=n.mount?dl(1.55,2.45,n.mount.cameraRide):n.swimming?.9:n.dead?.7:1.55,o=n.pos.y+r;this.pivY=this.pivY==null||Math.abs(o-this.pivY)>6?o:this.pivY+(o-this.pivY)*Math.min(1,e*12),a.set(n.pos.x,this.pivY,n.pos.z);let l=Math.cos(this.pitch),h=-Math.sin(this.yaw)*l,c=Math.sin(this.pitch),d=-Math.cos(this.yaw)*l,u=this.dist;for(let v=1;v<=16;v++){let y=v/16*this.dist,x=a.x+h*y,_=a.y+c*y,b=a.z+d*y;if(_<i.gen.height(x,b)+.45){u=Math.max(.8,y-.5);break}}this.colD=this.colD==null?u:u<this.colD?this.colD+(u-this.colD)*Math.min(1,e*22):this.colD+(u-this.colD)*Math.min(1,e*2.5);let f=Math.min(this.colD,this.dist),p=i.camera;p.position.set(a.x+h*f,a.y+c*f,a.z+d*f);let m=i.gen.height(p.position.x,p.position.z);p.position.y=Math.max(p.position.y,m+.4),a.y>.3&&(p.position.y=Math.max(p.position.y,.3));let g=this._look||(this._look=new A);if(g.copy(a),this.shakeT>0){this.shakeT=Math.max(0,this.shakeT-e);let v=this.shakeT*this.shakeT*1.4,y=i.time*47;p.position.x+=Math.sin(y*1.31)*v,p.position.y+=Math.sin(y*1.73+1.2)*v*.8,p.position.z+=Math.sin(y*.97+2.1)*v,g.y+=Math.sin(y*1.13+.4)*v*.4}p.lookAt(g)}},W0=class{constructor(record){this.profile=record.profile;let e=this.canvas=document.getElementById("c"),t=this.renderer=new lo({canvas:e,antialias:!0,powerPreference:"high-performance"});t.setPixelRatio(Math.min(devicePixelRatio||1,1.5)),t.setSize(innerWidth,innerHeight,!1),t.shadowMap.enabled=!0,t.shadowMap.type=wu,t.toneMapping=Su,t.toneMappingExposure=1.05,this.scene=new co,this.scene.fog=new ho(12375784,280,1900),this.camera=new Nt(60,innerWidth/innerHeight,.1,6e3),this.time=0,this.timeU={value:0},this.scaleU={value:1},this.hemi=new Eo(14084351,5918784,1.25),this.sun=new Oa(16773596,2.7),this.sun.castShadow=!0;let i=this.sun.shadow;i.mapSize.set(2048,2048),i.bias=-4e-4,i.normalBias=.04,Object.assign(i.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:500}),i.camera.updateProjectionMatrix(),this.fill=new Oa(13162751,.55),this.fill.position.set(-.6,.35,-.5),this.scene.add(this.hemi,this.sun,this.sun.target,this.fill),this.gen=new Oo,this.pool=new Vo(this.gen,$s((navigator.hardwareConcurrency||4)-1,1,4)),this.mats={terrain:Zu(this.timeU),prop:Z1(this.timeU,workshopPaint()),woodland:groveMaterials(),fire:new Rt({color:16747050,transparent:!0,opacity:.85,blending:Pi,depthWrite:!1}),glowWarm:new Rt({color:16767370}),glowCold:new Rt({color:8052991})},this.terrain=new Go(this.scene,this.gen,this.pool,this.mats,cp()),this.grass=new Wo(this.scene,this.gen,this.timeU),this.water=new jo(this.scene),this.water.addBodies(this.gen),this.sky=new Xo(this.scene),this.mats.puddle=puddleMaterial(this.sky),this.sky.u.sunDir.value.copy(Qp),this.fx={},this.fx.parts=new or(this.scene,this.scaleU),this.fx.dust=new or(this.scene,this.scaleU,600,Po),this.fx.amb=new _l(this.scene,this.scaleU),this.fx.ring=new bl(this.scene,this.gen),this.fx.proj=new Ml(this.scene,this.fx.parts),this.fx.trails=new wl(this.scene),this.fx.spell=new Sl(this.scene,this.fx.parts,this.fx.proj),this.fx.muzzle=(a,r)=>this.fx.spell.muzzle(a,r),this.fx.nova=(a,r)=>this.fx.spell.nova(a,r),this.fx.ward=(a,r,o)=>this.fx.spell.ward(a,r,o),this.timeScale=1,this.lab={open:!1,combat:!1,hold:!1,orbit:!1,st:{},pin:!1},this.solids=new Rl,this.buildLandmarks(),this.player=new vl(this),this.scene.add(this.player.root);restoreHero(this.player,record),this.mobs=[],this.combat=new xl(this),this.spawns=new yl(this),this.camRig=new G0(this),this.camRig.yaw=this.player.yaw,this.buildPickups(),this.ui=new Al(this),this.input=new V0(this,e),this.skyMixTarget=new A,this.atmo={top:new me,horizon:new me,fog:new me,water:new me,near:280,far:1900,sun:1,init:!1},this.atmoT=0,this.zoneIdx=-1,this.started=!1,this.entered=!1,this.dbg=!1,this.ray=new Lo,this.hoverT=0,this.hovered=null,this.fps=60,this.loadT=0,this.frameNo=0,this.frustum=new un,this._pv=new Re,this.pool.request({kind:"map",S:1024,cx:0,cz:0,extent:Qe.size},3e3,a=>this.ui.setWorldMap(a)),this.requestTile(),addEventListener("resize",()=>this.resize()),this.resize(),this.clock=new Co,this.renderer.setAnimationLoop(()=>this.frame())}buildLandmarks(){this.landmarkPins=[],this.landmarkFx=[],this.landmarks=[];let e=this.gen.poi.map(n=>({...n}));for(let n of Qe.zones)e.push({type:"waystone",name:"",x:n.graveyard[0],z:n.graveyard[1],zone:n.name});let t=(n,a)=>{let r=1e9,o=0,l=0;for(let h of this.gen.roadSegs){let c=((n-h.ax)*h.dx+(a-h.az)*h.dz)/h.len2;c=$s(c,0,1);let d=h.ax+h.dx*c,u=h.az+h.dz*c,f=Math.hypot(d-n,u-a);f<r&&(r=f,o=d,l=u)}return{d:r,x:o,z:l}},i=new Set(["house","farm","graveyard","keep","temple","windmill","watchtower","hut","ruins","shrine","magetower","ruinedtower","monolith","tower"]);e.forEach((n,a)=>{let r=this.gen.zones[this.gen.zoneAt(n.x,n.z)],o=n.yaw;if(o===void 0)if(["town","village","camp","waystone"].includes(n.type))o=0;else{let d=t(n.x,n.z);o=i.has(n.type)&&d.d<160?Math.atan2(d.x-n.x,d.z-n.z):a*1.37%lr}let l=n.type==="town"?52:n.type==="camp"?30:0,h=[];if(l)for(let d of this.gen.roadSegs){let u=d.ax-n.x,f=d.az-n.z,p=d.len2,m=2*(u*d.dx+f*d.dz),g=u*u+f*f-l*l,v=m*m-4*p*g;if(!(v<0))for(let y of[-1,1]){let x=(-m+y*Math.sqrt(v))/(2*p);x>=0&&x<=1&&h.push(Math.atan2(f+d.dz*x,u+d.dx*x)-o)}}let c={type:n.type,name:n.name,x:n.x,z:n.z,zone:r.name,r:n.type==="town"?95:n.type==="village"?60:Math.max(45,(n.flatten||10)*1.8)};this.landmarkPins.push(c),this.landmarks.push({l:n,i:a,yaw:o,gates:h,zone:r,built:!1,group:null})}),this.buildBridges(),this.lmT=0,this.updateLandmarks(!1,700)}buildBridges(){for(let e of this.gen.bridges)e.deck||this.scene.add(up(e,this.mats,this.gen))}buildLandmark(e){let{l:t,i,yaw:n}=e,a=this.gen,r=Math.cos(n),o=Math.sin(n),l=a.height(t.x,t.z),h=(g,v)=>[t.x+g*r+v*o,t.z-g*o+v*r],c=(g,v,y)=>{for(let[x,_]of[[0,0],[y,0],[-y,0],[0,y],[0,-y]]){let[b,M]=h(g+x,v+_);if(a.roadFactor(b,M)>0||a.height(b,M)-a.waterAt(b,M,!0)<.5)return!0}return!1},d=/ashen|scorch|redrock/.test(e.zone.id),u={gates:e.gates,blocked:c,floor:(x,z)=>a.height(...h(x,z))-l,snow:/^(frostpeak|rimewatch)$/.test(e.zone.id),wet:/^(mirefen|blackwater)$/.test(e.zone.id),woodland:/^(greenhollow|millbrook|goldenreach)$/.test(e.zone.id),name:t.name,inland:t.inland,rock:e.zone.palette.rock,stone:d?"#c8b08a":e.zone.id==="cinder"?"#3e3836":"#a8a49a"};if(t.type==="dock"){let g=t.water??a.waterAt(t.x,t.z);u.water=g,u.ground=l,u.deck=g+1-l}let{group:f,colliders:p,extras:m}=dp(t.type,this.mats,i+1,u);f.position.set(t.x,l,t.z),f.rotation.y=n,f.updateMatrixWorld(!0),this.scene.add(f);if(t.type==="ruins"&&u.wet){const pier=marshLanding(a,t,this.mats);if(pier){f.updateMatrixWorld(true);f.attach(pier)}}this.solids.add(f,m);
+      #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&(!this.locked&&!document.pointerLockElement&&this.lock(),e.camRig.rotate(n,a),t.classList.remove("hov"))}else e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{e.camRig.zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #rideBurst, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),shift:e.has("ShiftLeft")||e.has("ShiftRight"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t){let i=this.g,n=i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount||n.glide)&&!n.dead){let v=Cl((n.glide?.heading??n.yaw)-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);const horse = n.mount ?? n.casting?.horse;
+    const focus = n.casting?.horse ? n.root.position : n.pos;
+    let a=this.pivot,r=horse?dl(1.55,2.45,horse.cameraRide):n.swimming?.9:n.dead?.7:1.55,o=focus.y+r;this.pivY=this.pivY==null||Math.abs(o-this.pivY)>6?o:this.pivY+(o-this.pivY)*Math.min(1,e*12),a.set(focus.x,this.pivY,focus.z);let l=Math.cos(this.pitch),h=-Math.sin(this.yaw)*l,c=Math.sin(this.pitch),d=-Math.cos(this.yaw)*l,u=this.dist;for(let v=1;v<=16;v++){let y=v/16*this.dist,x=a.x+h*y,_=a.y+c*y,b=a.z+d*y;if(_<i.gen.height(x,b)+.45){u=Math.max(.8,y-.5);break}}this.colD=this.colD==null?u:u<this.colD?this.colD+(u-this.colD)*Math.min(1,e*22):this.colD+(u-this.colD)*Math.min(1,e*2.5);let f=Math.min(this.colD,this.dist),p=i.camera;p.position.set(a.x+h*f,a.y+c*f,a.z+d*f);let m=i.gen.height(p.position.x,p.position.z);p.position.y=Math.max(p.position.y,m+.4),a.y>.3&&(p.position.y=Math.max(p.position.y,.3));let g=this._look||(this._look=new A);if(g.copy(a),this.shakeT>0){this.shakeT=Math.max(0,this.shakeT-e);let v=this.shakeT*this.shakeT*1.4,y=i.time*47;p.position.x+=Math.sin(y*1.31)*v,p.position.y+=Math.sin(y*1.73+1.2)*v*.8,p.position.z+=Math.sin(y*.97+2.1)*v,g.y+=Math.sin(y*1.13+.4)*v*.4}p.lookAt(g)}},W0=class{constructor(record){this.profile=record.profile;let e=this.canvas=document.getElementById("c"),t=this.renderer=new lo({canvas:e,antialias:!0,powerPreference:"high-performance"});t.setPixelRatio(Math.min(devicePixelRatio||1,1.5)),t.setSize(innerWidth,innerHeight,!1),t.shadowMap.enabled=!0,t.shadowMap.type=wu,t.toneMapping=Su,t.toneMappingExposure=1.05,this.scene=new co,this.scene.fog=new ho(12375784,280,1900),this.camera=new Nt(60,innerWidth/innerHeight,.1,6e3),this.time=0,this.timeU={value:0},this.scaleU={value:1},this.hemi=new Eo(14084351,5918784,1.25),this.sun=new Oa(16773596,2.7),this.sun.castShadow=!0;let i=this.sun.shadow;i.mapSize.set(2048,2048),i.bias=-4e-4,i.normalBias=.04,Object.assign(i.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:500}),i.camera.updateProjectionMatrix(),this.fill=new Oa(13162751,.55),this.fill.position.set(-.6,.35,-.5),this.scene.add(this.hemi,this.sun,this.sun.target,this.fill),this.gen=new Oo,this.pool=new Vo(this.gen,$s((navigator.hardwareConcurrency||4)-1,1,4)),this.mats={terrain:Zu(this.timeU),prop:Z1(this.timeU,workshopPaint()),woodland:groveMaterials(),fire:new Rt({color:16747050,transparent:!0,opacity:.85,blending:Pi,depthWrite:!1}),glowWarm:new Rt({color:16767370}),glowCold:new Rt({color:8052991})},this.terrain=new Go(this.scene,this.gen,this.pool,this.mats,cp()),this.grass=new Wo(this.scene,this.gen,this.timeU),this.water=new jo(this.scene),this.water.addBodies(this.gen),this.sky=new Xo(this.scene),this.mats.puddle=puddleMaterial(this.sky),this.sky.u.sunDir.value.copy(Qp),this.fx={},this.fx.parts=new or(this.scene,this.scaleU),this.fx.dust=new or(this.scene,this.scaleU,600,Po),this.fx.amb=new _l(this.scene,this.scaleU),this.fx.ring=new bl(this.scene,this.gen),this.fx.proj=new Ml(this.scene,this.fx.parts),this.fx.trails=new wl(this.scene),this.fx.spell=new Sl(this.scene,this.fx.parts,this.fx.proj),this.fx.muzzle=(a,r)=>this.fx.spell.muzzle(a,r),this.fx.nova=(a,r)=>this.fx.spell.nova(a,r),this.fx.ward=(a,r,o)=>this.fx.spell.ward(a,r,o),this.timeScale=1,this.lab={open:!1,combat:!1,hold:!1,orbit:!1,st:{},pin:!1},this.solids=new Rl,this.buildLandmarks(),this.player=new vl(this),this.scene.add(this.player.root);restoreHero(this.player,record),this.mobs=[],this.combat=new xl(this),this.spawns=new yl(this),this.camRig=new G0(this),this.camRig.yaw=this.player.yaw,this.buildPickups(),this.ui=new Al(this),this.input=new V0(this,e),this.skyMixTarget=new A,this.atmo={top:new me,horizon:new me,fog:new me,water:new me,near:280,far:1900,sun:1,init:!1},this.atmoT=0,this.zoneIdx=-1,this.started=!1,this.entered=!1,this.dbg=!1,this.ray=new Lo,this.hoverT=0,this.hovered=null,this.fps=60,this.loadT=0,this.frameNo=0,this.frustum=new un,this._pv=new Re,this.pool.request({kind:"map",S:1024,cx:0,cz:0,extent:Qe.size},3e3,a=>this.ui.setWorldMap(a)),this.requestTile(),addEventListener("resize",()=>this.resize()),this.resize(),this.clock=new Co,this.renderer.setAnimationLoop(()=>this.frame())}buildLandmarks(){this.landmarkPins=[],this.landmarkFx=[],this.landmarks=[];let e=this.gen.poi.map(n=>({...n}));for(let n of Qe.zones)e.push({type:"waystone",name:"",x:n.graveyard[0],z:n.graveyard[1],zone:n.name});let t=(n,a)=>{let r=1e9,o=0,l=0;for(let h of this.gen.roadSegs){let c=((n-h.ax)*h.dx+(a-h.az)*h.dz)/h.len2;c=$s(c,0,1);let d=h.ax+h.dx*c,u=h.az+h.dz*c,f=Math.hypot(d-n,u-a);f<r&&(r=f,o=d,l=u)}return{d:r,x:o,z:l}},i=new Set(["house","farm","graveyard","keep","temple","windmill","watchtower","hut","ruins","shrine","magetower","ruinedtower","monolith","tower"]);e.forEach((n,a)=>{let r=this.gen.zones[this.gen.zoneAt(n.x,n.z)],o=n.yaw;if(o===void 0)if(["town","village","camp","waystone"].includes(n.type))o=0;else{let d=t(n.x,n.z);o=i.has(n.type)&&d.d<160?Math.atan2(d.x-n.x,d.z-n.z):a*1.37%lr}let l=n.type==="town"?52:n.type==="camp"?30:0,h=[];if(l)for(let d of this.gen.roadSegs){let u=d.ax-n.x,f=d.az-n.z,p=d.len2,m=2*(u*d.dx+f*d.dz),g=u*u+f*f-l*l,v=m*m-4*p*g;if(!(v<0))for(let y of[-1,1]){let x=(-m+y*Math.sqrt(v))/(2*p);x>=0&&x<=1&&h.push(Math.atan2(f+d.dz*x,u+d.dx*x)-o)}}let c={type:n.type,name:n.name,x:n.x,z:n.z,zone:r.name,r:n.type==="town"?95:n.type==="village"?60:Math.max(45,(n.flatten||10)*1.8)};this.landmarkPins.push(c),this.landmarks.push({l:n,i:a,yaw:o,gates:h,zone:r,built:!1,group:null})}),this.buildBridges(),this.lmT=0,this.updateLandmarks(!1,700)}buildBridges(){for(let e of this.gen.bridges)e.deck||this.scene.add(up(e,this.mats,this.gen))}buildLandmark(e){let{l:t,i,yaw:n}=e,a=this.gen,r=Math.cos(n),o=Math.sin(n),l=a.height(t.x,t.z),h=(g,v)=>[t.x+g*r+v*o,t.z-g*o+v*r],c=(g,v,y)=>{for(let[x,_]of[[0,0],[y,0],[-y,0],[0,y],[0,-y]]){let[b,M]=h(g+x,v+_);if(a.roadFactor(b,M)>0||a.height(b,M)-a.waterAt(b,M,!0)<.5)return!0}return!1},d=/ashen|scorch|redrock/.test(e.zone.id),u={gates:e.gates,blocked:c,floor:(x,z)=>a.height(...h(x,z))-l,snow:/^(frostpeak|rimewatch)$/.test(e.zone.id),wet:/^(mirefen|blackwater)$/.test(e.zone.id),woodland:/^(greenhollow|millbrook|goldenreach)$/.test(e.zone.id),name:t.name,inland:t.inland,rock:e.zone.palette.rock,stone:d?"#c8b08a":e.zone.id==="cinder"?"#3e3836":"#a8a49a"};if(t.type==="dock"){let g=t.water??a.waterAt(t.x,t.z);u.water=g,u.ground=l,u.deck=g+1-l}let{group:f,colliders:p,extras:m}=dp(t.type,this.mats,i+1,u);f.position.set(t.x,l,t.z),f.rotation.y=n,f.updateMatrixWorld(!0),this.scene.add(f);if(t.type==="ruins"&&u.wet){const pier=marshLanding(a,t,this.mats);if(pier){f.updateMatrixWorld(true);f.attach(pier)}}this.solids.add(f,m);
     const visit=fieldVisits.find(v=>v.region===t.name);
     if(visit)f.attach(buildFieldVisit(this,visit));
     for(let[g,v,y]of p)this.terrain.addStatic(t.x+g*r+v*o,t.z-g*o+v*r,y);if(t.type==="dock"){let g=l+u.deck+.11,[v,y]=h(0,24);a.addDeck({ax:t.x,az:t.z,bx:v,bz:y,h0:g,h1:g,half:1.6})}if(m.length&&this.landmarkFx.push({x:t.x,z:t.z,extras:m}),t.name==="Hollowbrook Camp"){let g=new zs(16751168,40,26,1.6);g.position.set(t.x,l+1.6,t.z),this.scene.add(g),this.campLight=g}e.group=f,e.built=!0}updateLandmarks(e=!1,t=0){let i=this.player?this.player.pos:Qe.start,n=[];for(let a of this.landmarks){let r=Math.hypot(a.l.x-i.x,a.l.z-i.z);!a.built&&r<1500&&(e||r<t?this.buildLandmark(a):n.push([r,a])),a.group&&(a.group.visible=r<1700)}n.sort((a,r)=>a[0]-r[0]);for(let a=0;a<Math.min(2,n.length);a++)this.buildLandmark(n[a][1]),n[a][1].group.visible=!0}resize(){this.renderer.setSize(innerWidth,innerHeight,!1),this.camera.aspect=innerWidth/innerHeight,this.camera.updateProjectionMatrix(),this.scaleU.value=innerHeight*this.renderer.getPixelRatio()/(2*Math.tan(this.camera.fov*Math.PI/360)),this.ui&&this.ui.mapOpen&&this.ui.sizeMap()}requestTile(){if(this.tilePending)return;let e=this.player?this.player.pos:{x:Qe.start.x,z:Qe.start.z},t=Math.round(e.x/100)*100,i=Math.round(e.z/100)*100;this.tilePending=!0,this.pool.request({kind:"map",S:384,cx:t,cz:i,extent:768},50,n=>{this.tilePending=!1,this.ui.setTile(n)})}error(e,t){this.ui.error(e,t),e==="Interrupted"&&this.ui.castFail()}chat(e,t){this.ui.chat(e,t)}fct(e,t,i,n){this.ui.fct(e,t,i,n)}shake(e){this.camRig.shakeT=Math.max(this.camRig.shakeT,e)}addMob(e){this.mobs.push(e),this.scene.add(e.root)}removeMob(e,t){let i=this.mobs.indexOf(e);i>=0&&this.mobs.splice(i,1),this.scene.remove(e.root),e.dispose(),this.spawns.released(e,t),this.player.target===e&&this.setTarget(null),this.hovered===e&&(this.hovered=null)}setTarget(e){let t=this.player;t.target!==e&&(t.target&&(t.target.hover=!1),t.target=e,e||(t.autoAttack=!1))}nearestEnemy(e,t){let i=null,n=1e9;for(let a of this.mobs){if(a.dead)continue;let r=a.pos.x-e.pos.x,o=a.pos.z-e.pos.z,l=Math.hypot(r,o);if(l>t)continue;let h=(Math.sin(e.yaw)*r+Math.cos(e.yaw)*o)/(l||1),c=l*(h>.3?1:2.2)*(a.state==="combat"&&a.target===e?.6:1);c<n&&(n=c,i=a)}return i}tabTarget(){let e=this.player,t=this.mobs.filter(n=>!n.dead&&Math.hypot(n.pos.x-e.pos.x,n.pos.z-e.pos.z)<40).map(n=>{let a=n.pos.x-e.pos.x,r=n.pos.z-e.pos.z,o=Math.hypot(a,r),l=(Math.sin(this.camRig.yaw)*a+Math.cos(this.camRig.yaw)*r)/(o||1);return{m:n,s:o*(l>.2?1:3)}}).sort((n,a)=>n.s-a.s).map(n=>n.m);if(!t.length)return this.error("No enemies nearby.");let i=t.indexOf(e.target);this.setTarget(t[(i+1)%t.length])}pickMob(e,t){let i=new re(e/innerWidth*2-1,-(t/innerHeight)*2+1);this.ray.setFromCamera(i,this.camera);let n=this.ray.ray,a=new A,r=null,o=1e9;for(let l of this.mobs){a.set(l.pos.x,l.root.position.y+l.height*.5,l.pos.z);let h=a.clone().sub(n.origin).dot(n.direction);if(h<0||h>160)continue;let c=Math.max(l.radius*1.3,l.height*.45)+.15;n.distanceSqToPoint(a)<c*c&&h<o&&(o=h,r=l)}return r}clickSelect(e,t,i){if(!this.entered)return;if(this.atHome){const target=this.room.pick(e,t);if(target?.handId)this.switcher.choose(target.handId);else if(target)this.hearth.show(target.station);return;}let n=this.ui.plateAt(e,t)||this.pickMob(e,t);if(n&&n.dead){i&&n.lootable&&!n.looted&&this.player.lootCorpse(n);return}n?this.setTarget(n):i||this.setTarget(null)}hover(e,t){if(this.atHome){const target=this.room.pick(e,t);this.canvas.title=target?.label??target?.station??"";return;}let i=performance.now();if(i-this.hoverT<50)return;this.hoverT=i;let n=this.ui.plateAt(e,t)||this.pickMob(e,t);this.hovered&&this.hovered!==n&&(this.hovered.hover=!1),this.hovered=n,n&&(n.hover=!0),this.canvas.classList.toggle("hov",!!n)}useAbility(e){if(this.atHome||!this.entered||!allowedAbility(this.player,e))return;let t=this.player;
+    if (t.casting?.id === "mount") t.interruptCast();
     t.dismount(true);
     const previous={auto:t.autoAttack,cast:t.casting,cooldown:t.cd[e],gcd:t.gcd};
     e==="attack"?t.toggleAutoAttack():e==="strike"?t.useStrike():e==="roll"?t.useRoll():e==="whirl"?t.useWhirl():e==="eat"?t.useEat():["bolt","shard","nova","ward"].includes(e)&&t.castSpell(e);
@@ -8291,6 +8442,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
       this.activity?.add("Used ability",t,e==="ward"?t:["roll","whirl","nova"].includes(e)?null:t.target,{ability});
     }
     let i=this.ui.slots[e];i&&(i.el.classList.add("press"),setTimeout(()=>i.el.classList.remove("press"),110))}onKey(e,t){let i=this.ui;if(!heroElement("characterGate").hidden||!heroElement("familyBlock").hidden)return;if(this.atHome&&!["KeyJ","Escape"].includes(e))return;if(e==="KeyT")return this.handContext?.mode==="Skills"?closeHandPanel(this):showHandPanel(this,"Skills");if(e==="Escape"&&this.handContext)return closeHandPanel(this);if(e==="KeyJ")return i.toggleMap();
+    if(e==="Escape" && this.player.casting?.id==="mount") return this.player.interruptCast();
     if(e==="KeyV"){
       if(this.entered&&!i.mapOpen&&i.e.help.hidden)this.player.toggleMount();
       return;
@@ -8358,6 +8510,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     if (!action) return false;
     const { kind, target } = action;
     if (kind === "loot") return this.player.lootCorpse(target);
+    if (this.player.casting?.id === "mount") this.player.interruptCast();
     this.player.dismount(kind === "attack");
     if (kind === "object") return target.interact(this.player);
     this.setTarget(target);
@@ -8733,6 +8886,7 @@ class CharacterSwitcher {
     f.to.y += 1.55;
     g.setTarget(null);
     previous.resetTraversal();
+    previous.horseModel?.dispose();
     previous.glider?.removeFromParent();
     previous.core?.o.removeFromParent();
     for (const mob of g.mobs) if (mob.target === previous) mob.evade();

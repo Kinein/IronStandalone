@@ -230,3 +230,128 @@ test("opening the Ctrl wheel keeps a held sail and respects Space release",()=>{
   key("keyup","Control","ControlLeft");
   assert.equal(wheel.open,false);
 });
+
+function ridingFixture(){
+  const {game,recruit,possess}=fixture();
+  const hand=possess(recruit("Rider","soldier"));
+  game.entered=true;
+  game.ui.e={help:{hidden:true}};
+  game.solids={live:[],down:()=>-Infinity,ray:()=>null};
+  game.terrain.collide=()=>false;
+  game.gen.ground=game.gen.height=()=>0;
+  game.gen.waterAt=()=>-10;
+  hand.placeAt(0,0,0);
+  hand.kickDust=()=>{};
+  const advance=(frames,input={})=>{
+    for(let i=0;i<frames;i++)hand.update(.02,input);
+  };
+  return {game,hand,advance};
+}
+
+test("the call includes the approach, hop and seat, with immediate control at cast end",()=>{
+  const {game,hand,advance}=ridingFixture();
+  const origin=hand.pos.clone();
+  hand.toggleMount();
+  const horse=hand.casting.horse;
+  const pelvis=hand.rig.bones[hand.rig.B.pelvis];
+  assert.equal(horse.root.parent,game.scene);
+  assert.equal(hand.casting.dur,1);
+  const approach=horse.root.position.clone();
+  advance(14);
+  assert.ok(approach.distanceTo(horse.root.position)>1);
+  const crouch=pelvis.position.y;
+  advance(16);
+  assert.equal(hand.casting.id,"mount");
+  assert.ok(!hand.mount);
+  assert.ok(hand.pos.equals(origin));
+  assert.ok(hand.root.position.distanceTo(origin)>.4);
+  assert.ok(pelvis.position.y>crouch+.8);
+  const boot=hand.rig.bones[hand.rig.B.footL].getWorldPosition(origin.clone());
+  const localBoot=horse.root.worldToLocal(boot);
+  assert.ok(localBoot.y>1.85 && localBoot.z<-.5,"outside boot must clear the rump");
+  assert.ok([...horse.reinPoints.array].every(Number.isFinite));
+  advance(19);
+  assert.ok(!hand.mount);
+  advance(1);
+  assert.equal(hand.casting,null);
+  assert.equal(hand.mount,horse);
+  assert.equal(horse.transfer,null);
+  assert.ok(hand.pos.equals(horse.root.position));
+  advance(1,{fwd:true});
+  assert.ok(hand.vel.z>0);
+});
+
+test("canceling a horse call restores the rider and the loose horse runs away",()=>{
+  const {game,hand,advance}=ridingFixture();
+  for(const frames of [1,26,49]){
+    const origin=hand.pos.clone();
+    hand.toggleMount();
+    advance(frames);
+    const horse=hand.casting.horse;
+    const departure=horse.root.position.clone();
+    hand.toggleMount();
+    assert.equal(hand.casting,null);
+    assert.ok(!hand.mount);
+    assert.equal(hand.radius,.42);
+    assert.ok(hand.root.position.equals(origin));
+    assert.ok(hand.rig.bones[hand.rig.B.pelvis].position.y<1.2);
+    advance(30);
+    assert.ok(horse.root.position.distanceTo(departure)>2);
+    assert.ok(hand.pos.equals(origin));
+    assert.equal(hand.vel.length(),0);
+    advance(40);
+    assert.equal(horse.root.parent,null);
+  }
+  hand.toggleMount();
+  advance(30);
+  advance(1,{fwd:true});
+  assert.ok(!hand.mount && !hand.casting && hand.departingHorse);
+  hand.toggleMount();
+  advance(50);
+  assert.ok(hand.mount);
+  advance(25);
+  assert.equal(hand.departingHorse,null);
+  assert.equal(hand.mount.root.parent,game.scene);
+  hand.toggleMount();
+  advance(35);
+  assert.ok(!hand.mount);
+  hand.toggleMount();
+  advance(45);
+  hand.onHit({pos:hand.pos.clone()},1,{});
+  assert.ok(!hand.casting && !hand.mount && hand.departingHorse);
+  game.terrain.collide=()=>true;
+  advance(30);
+  assert.equal(hand.departingHorse,null);
+  hand.toggleMount();
+  assert.ok(!hand.casting && !hand.mount);
+});
+
+test("mounted pace follows actual travel, including coasting, braking and a moving dismount",()=>{
+  const {hand,advance}=ridingFixture();
+  hand.toggleMount();
+  advance(50);
+  const horse=hand.mount;
+  advance(25,{fwd:true});
+  assert.ok(horse.speed>4);
+  advance(150,{fwd:true});
+  assert.equal(horse.speed,16);
+  advance(20);
+  assert.equal(horse.speed,16);
+  advance(60,{fwd:true,shift:true});
+  assert.equal(horse.speed,22);
+  const cycleRate=speed=>{
+    hand.vel.set(0,0,speed);
+    const phase=horse.phase;
+    horse.pose(hand,.02);
+    return ((horse.phase-phase+1)%1)/.02;
+  };
+  assert.equal(cycleRate(0),0);
+  const rates=[2,6,12,22].map(cycleRate);
+  assert.ok(rates.every((rate,i)=>!i||rate>rates[i-1]));
+  advance(20,{back:true});
+  assert.ok(horse.speed<13);
+  const carry=hand.vel.clone();
+  hand.toggleMount();
+  assert.ok(!hand.mount && !hand.grounded);
+  assert.ok(hand.vel.equals(carry));
+});
