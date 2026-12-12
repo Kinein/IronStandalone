@@ -355,3 +355,62 @@ test("mounted pace follows actual travel, including coasting, braking and a movi
   assert.ok(!hand.mount && !hand.grounded);
   assert.ok(hand.vel.equals(carry));
 });
+
+test("standing exits clear the saddle on either side and settle on the ground",()=>{
+  const {game,hand,advance}=ridingFixture();
+  for(const side of [-1,1]){
+    hand.placeAt(0,0,0);
+    game.terrain.collide=()=>false;
+    hand.toggleMount();
+    advance(50);
+    const horse=hand.mount;
+    const start=hand.pos.clone();
+    game.terrain.collide=point=>(point.x-start.x)*side<0;
+    hand.toggleMount();
+    assert.equal(horse.transfer.side,side);
+    advance(12);
+    const boot=hand.rig.bones[hand.rig.B[side===-1?"footL":"footR"]];
+    const local=horse.root.worldToLocal(boot.getWorldPosition(start.clone()));
+    assert.ok(local.y>1.85 && local.z<-.5);
+    advance(16);
+    const pelvis=hand.rig.bones[hand.rig.B.pelvis];
+    const landing=pelvis.position.y;
+    advance(7);
+    assert.ok(!hand.mount && hand.grounded);
+    assert.ok(pelvis.position.y>landing+.08);
+    assert.ok((hand.pos.x-start.x)*side>1);
+    assert.equal(hand.vel.length(),0);
+    assert.equal(horse.root.parent,game.scene);
+    advance(70);
+    assert.equal(horse.root.parent,null);
+  }
+});
+
+test("vaulting off a jumping horse preserves momentum and blends into gliding",()=>{
+  const {game,hand,advance}=ridingFixture();
+  hand.toggleMount();
+  advance(50);
+  advance(150,{fwd:true,shift:true});
+  const horse=hand.mount;
+  advance(1,{jump:true,fwd:true});
+  advance(12,{fwd:true});
+  assert.ok(horse.jumping && !hand.grounded);
+  const velocity=hand.vel.clone(),vertical=hand.vy;
+  const start=horse.root.position.clone();
+  hand.toggleMount();
+  assert.ok(!hand.mount && hand.releasePose);
+  assert.ok(hand.vel.equals(velocity));
+  assert.equal(hand.vy,vertical);
+  advance(4);
+  const pelvis=hand.rig.bones[hand.rig.B.pelvis];
+  assert.ok(pelvis.position.y>hand.rig.meta.hip+.15);
+  assert.ok(horse.root.position.z>start.z && horse.root.position.y>start.y);
+  assert.equal(horse.root.parent,game.scene);
+  advance(2);
+  advance(1,{jump:true,space:true});
+  assert.ok(hand.glide);
+  advance(8,{space:true});
+  assert.equal(hand.releasePose,null);
+  assert.equal(horse.root.parent,null);
+  assert.ok(hand.glider.visible);
+});
