@@ -11,6 +11,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function b
   setupFamilyData();
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Combat:xl, Game:W0, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
+    trailsNear, footRunSpeed, Terrain:Go, trailModel, chunkSize:at,
     mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
     atlasZone, atlasRegions, activeLocation, heroLook, quests, worldLimit, createTerrain, terrainWorker, props:a0, enemies:ju, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
     recipes, craftAtStation, changeHeldItem, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
@@ -1184,6 +1185,91 @@ test("an exhausted rider stays in the saddle if the glider cannot open",()=>{
   advance(1,{jump:true,space:true});
   assert.ok(hand.mount&&!hand.glide&&!hand.departingHorse);
 });
+
+test("trail sites cover the island and all roads at base running speed",()=>{
+  // Rebuild against the live height field, including the land between stops.
+  require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"../tools/trail-sites.cjs"),"--check"]);
+  const {api,game}=fixture(),gen=game.gen;
+  const stops=api.discoverySites.filter(s=>s.minor);
+  assert.equal(new Set(stops.map(s=>s.zone)).size,api.terrain.zones.length);
+  assert.equal(new Set(stops.map(s=>s.name)).size,stops.length);
+  assert.equal(new Set(stops.map(s=>s.key)).size,stops.length);
+  for(const type of new Set(stops.map(s=>s.type))){
+    const model=api.trailModel(type);
+    assert.ok(model.colliders.length,type);
+    assert.ok(model.hi.boundingSphere.radius>1,type);
+  }
+  for(const s of stops){
+    assert.equal(gen.zones[api.atlasZone(gen,s.x,s.z)]?.id,s.zone,s.name);
+    assert.ok(gen.height(s.x,s.z)>gen.waterAt(s.x,s.z,true),s.name);
+    assert.equal(gen.roadFactor(s.x,s.z),0,s.name);
+  }
+  // Sample the backcountry independently of the generator's candidates.
+  for(let z=-6000;z<=6100;z+=87)for(let x=-6000;x<=6000;x+=87){
+    if(gen.coastDistance(x,z)<25||gen.ground(x,z)<gen.waterAt(x,z)||gen.slope>1)continue;
+    const points=[...api.trailsNear(x,z),...api.terrain.landmarks,...gen.lakes];
+    assert.ok(points.some(p=>Math.hypot(p.x-x,p.z-z)-(p.r??0)<30*api.footRunSpeed),x+","+z);
+  }
+});
+
+for(const [backstory,route] of [["farm","Hollowbrook Lane"],["snow","Couriers’ Road"],["beach","The Castaway Road"]]){
+  test("an unmounted recruit can follow "+route+" through consecutive discoveries",()=>{
+    const {api,game,recruit,possess,storage}=fixture();
+    const record=recruit("Walker","soldier");
+    record.profile.backstory=backstory;
+    const hand=possess(record);
+    game.entered=true;game.landmarkPins=game.gen.poi;game.ui.e={help:{hidden:true}};
+    game.solids=new api.Solids();
+    const terrain=game.terrain=new api.Terrain(game.scene,game.gen,null,{},null);
+    const road=api.terrain.roads.find(r=>r.name===route);
+    const survey=api.surveyFor(game),times=[];
+    game.activity={add(event){if(event==="Discovered landmark")times.push(game.time);}};
+    hand.footfalls=()=>{};
+    hand.placeAt(...road.points[0],Math.PI);
+    const stream=()=>{
+      const {x,z}=hand.pos,half=api.terrain.size/2;
+      const col=Math.floor((x+half)/api.chunkSize),row=Math.floor((z+half)/api.chunkSize);
+      for(let cx=col-1;cx<=col+1;cx++)for(let cz=row-1;cz<=row+1;cz++){
+        const k=terrain.key(cx,cz);
+        if(terrain.chunks.has(k)||terrain.distToChunk(cx,cz,x,z)>35)continue;
+        const chunk={cx,cz,d:Infinity};
+        terrain.chunks.set(k,chunk);
+        terrain.onProps(chunk,game.gen.run({kind:"props",cx,cz}));
+      }
+    };
+    const start=game.time;
+    let unknown,frame=0;
+    for(const [x,z] of road.points.slice(1,3)){
+      while(Math.hypot(x-hand.pos.x,z-hand.pos.z)>.5){
+        assert.ok(game.time-start<160,"road blocked");
+        stream();
+        hand.yaw=Math.atan2(x-hand.pos.x,z-hand.pos.z);
+        hand.update(.05,{fwd:true});game.time+=.05;
+        if(++frame%5!==0)continue;
+        api.exploreLocation(game);
+        if(backstory==="farm"&&!unknown)unknown=survey.landmarks(game).find(pin=>pin.unknown&&pin.type==="wagon");
+      }
+    }
+    assert.ok(!hand.mount&&!game.godMode);
+    assert.ok(times.length>=3);
+    for(const [i,t] of times.entries())assert.ok(t-(times[i-1]??start)<=30);
+    assert.ok(game.time-times.at(-1)<=30);
+    const found=survey.landmarks(game).filter(p=>p.minor);
+    if(backstory==="farm"){
+      assert.ok(unknown&&!unknown.name);
+      assert.ok(found.some(site=>site.x===unknown.x&&site.z===unknown.z&&site.name));
+      assert.equal(hand.xp,9);
+    }
+    const saved=JSON.parse(storage.get("aldmere.family.v1")).hands[0];
+    for(const site of found){
+      assert.ok(saved.state.discoveries[site.key]);
+      const tile=terrain.chunks.get(terrain.key(Math.floor((site.x+api.terrain.size/2)/api.chunkSize),
+        Math.floor((site.z+api.terrain.size/2)/api.chunkSize)));
+      const instances=tile.propData.types[site.type];
+      assert.ok(instances?.some((x,i)=>i%6===0&&x===site.x&&instances[i+2]===site.z),site.name);
+    }
+  });
+}
 
 test("every biome has a bounded location chart and map coordinates round trip",()=>{
   const {api,game}=fixture();
