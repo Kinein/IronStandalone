@@ -10739,14 +10739,13 @@ function createWindowRoom(g,capture){
 }
 
 // Both maps and the physical mailboxes use the same positions and save keys.
-// Keep the full set available even when a settlement is outside draw distance.
 const mailboxSites=Qe.landmarks.flatMap((site,index)=>
   ["camp","town","farm","village","hut","house"].includes(site.type)
     ? [{key:"mail/"+index,name:site.name||"Old post",x:site.x+5,z:site.z+2}] : []);
 
-function nearestMailbox(pos){
+function nearestMailbox(pos,sites=mailboxSites){
   let nearest,best=Infinity;
-  for(const site of mailboxSites){
+  for(const site of sites){
     const distance=(site.x-pos.x)**2+(site.z-pos.z)**2;
     if(distance<best){nearest=site;best=distance;}
   }
@@ -11203,9 +11202,6 @@ class RegionAtlas{
   clearHover(){
     this.highlight=null;this.ui.e.mapTip.style.display="none";
   }
-  found(site){
-    return this.g.atHome?family.hands.some(h=>h.state.discoveries?.[site.key]):this.g.heroSave.record.state.discoveries?.[site.key];
-  }
   markWidth(type){
     const n=this.canvas.width,pixel=n/this.ui.mapCss;
     const size=this.editing?n/54:$s(n/22,23*pixel,42*pixel);
@@ -11216,12 +11212,12 @@ class RegionAtlas{
   }
   nearestPin(p){
     let best=null,reach=Infinity;
-    for(const pin of [...this.region.sites,...this.g.landmarkPins]){
+    for(const pin of surveyFor(this.g).landmarks(this.g)){
       if(!pin.name&&pin.type!=="waystone")continue;
       const width=this.markWidth(pin.type)*this.frame.span/this.canvas.width;
       const d=Math.hypot(pin.x-p.x,pin.z-width*.16-p.z);
       if(d>=reach||d>Math.max(11*p.unit,width*.55)||!this.contains(pin))continue;
-      if(pin.key?this.found(pin):surveyFor(this.g).visible(pin.x,pin.z)){best=pin;reach=d;}
+      best=pin;reach=d;
     }
     return best;
   }
@@ -11237,7 +11233,7 @@ class RegionAtlas{
       tip.textContent=zone.name+"\n"+zoneInfo(zone);
     }else{
       const pin=this.nearestPin(p),g=this.g;
-      if(!pin&&(!this.contains(p)||!surveyFor(g).visible(p.x,p.z)))return;
+      if(!pin&&(!this.contains(p)||!surveyFor(g).uncovered(p.x,p.z)))return;
       const name=pin?.type==="waystone"?"Waystone":pin?.name??(g.gen.height(p.x,p.z)<g.gen.waterAt(p.x,p.z)?"Water":this.region.zone.name);
       const point=pin??p;
       tip.textContent=name+"\n"+Math.round(point.x)+", "+Math.round(point.z);
@@ -11323,7 +11319,7 @@ class RegionAtlas{
     if(region||this.editing)this.paintMarks(c,r,region);
     if(this.editing)return;
     const count=region?.sites??discoverySites;
-    heroElement("atlasCount").textContent=count.filter(site=>this.found(site)).length+" / "+count.length+" landmarks";
+    heroElement("atlasCount").textContent=count.filter(site=>this.sheet.survey.found(site)).length+" / "+count.length+" landmarks";
     this.compass(c);
   }
   paintWorld(c,r){
@@ -11397,6 +11393,7 @@ class RegionAtlas{
       c.lineWidth=Math.max(1,river.hw[0]*2*scale);c.strokeStyle="#478bc3";c.stroke();
     }
     for(const spawn of Qe.spawnGroups){
+      if(!this.contains(spawn)||!this.sheet.survey.uncovered(spawn.x,spawn.z))continue;
       const [x,y]=r(spawn.x,spawn.z);
       const size=n/220;
       c.beginPath();c.moveTo(x-size,y-size);c.lineTo(x+size,y+size*.7);
@@ -11411,17 +11408,12 @@ class RegionAtlas{
   // regional boundary keep their full silhouettes and names.
   paintMarks(c,r,region){
     const g=this.g,survey=surveyFor(g),n=c.canvas.width,pixel=n/this.ui.mapCss;
-    const discovered=(region?.sites??discoverySites).filter(site=>this.found(site));
     const marks=[];
     c.save();c.textAlign="center";
-    for(const pin of [...g.landmarkPins,...discovered]){
+    for(const pin of survey.landmarks(g)){
       if(!this.contains(pin))continue;
-      if(!pin.key&&(!survey.visible(pin.x,pin.z)||discovered.some(site=>site.type===pin.type&&site.x===pin.x&&site.z===pin.z)))continue;
       const [x,y]=r(pin.x,pin.z),width=this.markWidth(pin.type),cy=y-width*.16;
-      const familyOnly=!pin.key&&survey.hand&&!survey.visible(pin.x,pin.z,survey.personal);
-      if(familyOnly){c.filter="grayscale(1)";c.globalAlpha=.78;}
       drawChartMark(c,pin.type,x,cy,width);
-      if(familyOnly){c.filter="none";c.globalAlpha=1;}
       marks.push({pin,x,y:cy,width});
     }
     const adjacent=(x,y,width)=>{
@@ -11433,14 +11425,14 @@ class RegionAtlas{
       return best;
     };
     for(const q of quests){
-      if(family.turned.includes(q.id)||!this.contains(q)||!survey.visible(q.x+2,q.z+2))continue;
+      if(family.turned.includes(q.id)||!this.contains(q)||!survey.uncovered(q.x+2,q.z+2))continue;
       const [x,y]=r(q.x+2,q.z+2),width=this.markWidth("quest");
       const near=adjacent(x,y,width);
       drawChartMark(c,credit(q)>=q.goal?"readyQuest":"quest",near?near.x+(near.width+width)*.46:x,near?.y??y,width);
     }
     if(region){
       this.sheet.mailOffsets=new Map();
-      for(const site of mailboxSites){
+      for(const site of survey.mailboxes()){
         if(!this.contains(site))continue;
         const [x,y]=r(site.x,site.z),near=adjacent(x,y-9*pixel,20*pixel);
         if(near)this.sheet.mailOffsets.set(site,[(near.x-x-near.width*.49)/pixel-9,(near.y-y)/pixel]);
@@ -11491,7 +11483,7 @@ function setupMailboxGuide(ui){
   const arrow=heroElement("mailGuide"),tip=heroElement("mailTip"),layer=heroElement("mailLayer");
   const head=arrow.querySelector("path"),name=tip.querySelector("small");
   drawChartMark(arrow.querySelector("canvas").getContext("2d"),"mailbox",48,48,96);
-  let all=false,nearest,lastX,lastZ;
+  let all=false,nearest,lastX,lastZ,lastPosts;
   function showAll(value){
     all=value;layer.setAttribute("aria-pressed",String(value));
     ui.atlas.sheet=null;
@@ -11503,14 +11495,19 @@ function setupMailboxGuide(ui){
     if(nearest&&!ui.atlas.contains(nearest))ui.atlas.select(ui.atlas.regionAt(nearest));
   };
   const known=site=>family.hands.some(hand=>hand.state?.boxes?.[site.key]);
+  const visible=site=>(all||known(site))&&surveyFor(ui.g).mailboxes().has(site);
   const offset=site=>ui.atlas.sheet?.mailOffsets?.get(site)??[0,-9];
   return {
-    visible:site=>all||known(site),
+    visible,
     update(pos,scale,radius){
-      if(lastX===pos.x&&lastZ===pos.z)return;
-      lastX=pos.x;lastZ=pos.z;
-      const site=nearestMailbox(pos);
-      if(!site)return;
+      const posts=surveyFor(ui.g).mailboxes();
+      if(lastX===pos.x&&lastZ===pos.z&&lastPosts===posts)return;
+      lastX=pos.x;lastZ=pos.z;lastPosts=posts;
+      const site=nearestMailbox(pos,posts);
+      if(!site){
+        nearest=null;arrow.hidden=true;name.textContent="";arrow.removeAttribute("aria-label");
+        return;
+      }
       if(site!==nearest){
         nearest=site;name.textContent=site.name;
         arrow.setAttribute("aria-label","Mailbox · "+site.name+" · Show on map");
@@ -11523,7 +11520,7 @@ function setupMailboxGuide(ui){
       tip.style.setProperty("--mail-y",y+"px");
     },
     draw(ctx,project,scale){
-      for(const site of mailboxSites){
+      for(const site of surveyFor(ui.g).mailboxes()){
         const visited=known(site);
         if(!all&&!visited||!ui.atlas.contains(site))continue;
         const [x,y]=project(site.x,site.z);
@@ -11534,7 +11531,7 @@ function setupMailboxGuide(ui){
     hover(point,tooltip){
       const size=point.r.width,unit=point.unit;
       const site=mailboxSites.find(box=>{
-        if((!all&&!known(box))||!ui.atlas.contains(box))return false;
+        if(!visible(box)||!ui.atlas.contains(box))return false;
         const [dx,dy]=offset(box);
         return Math.abs(box.x+dx*unit-point.x)<=10*unit&&Math.abs(box.z+dy*unit-point.z)<=10*unit;
       });
@@ -12856,7 +12853,9 @@ function promoteChampion(mob){
 }
 // Save compact trail samples. A soft brush reveals overlapping circles in world
 // metres so the same exploration fits the minimap and every atlas projection.
-const trailStep=25, trailWidth=Qe.size/trailStep, sightRadius=160;
+const trailStep=25, trailWidth=Qe.size/trailStep;
+const baseSightRadius=160, regularSight=baseSightRadius*1.33, rangerSight=baseSightRadius*1.66;
+function sightRadius(hand){return hand?.profile.role==="ranger"?rangerSight:regularSight;}
 function trailCoord(x){return $s(Math.floor((x+Js)/trailStep),0,trailWidth-1);}
 function trailKey(x,z){return trailCoord(x)+trailWidth*trailCoord(z);}
 function trailPoint(key){
@@ -12878,41 +12877,77 @@ function chartCanvas(size){
 class Survey {
   constructor(g){
     this.hand=g.atHome?null:g.heroSave.record;
-    this.personal=readTrail(this.hand?.state,this.hand?.state.explored);
-    this.shared=readTrail(null,family.known);
+    this.radius=sightRadius(this.hand);
+    this.personal=new Map();
+    this.shared=new Map();
+    // Keep the radius of the Hand who charted each stretch. Switching to
+    // a Ranger must not widen a route previously walked by a Warrior.
+    for(const key of readTrail(null,family.known))this.shared.set(key,regularSight);
     for(const hand of family.hands){
-      for(const key of readTrail(hand.state,hand.state.explored))this.shared.add(key);
+      const radius=sightRadius(hand);
+      for(const key of readTrail(hand.state,hand.state.explored)){
+        if(hand===this.hand)this.personal.set(key,radius);
+        this.shared.set(key,Math.max(radius,this.shared.get(key)??0));
+      }
     }
     this.version=0;
+  }
+  invalidateMarks(){
+    this.version++;
+    this.pins=null;
+    this.posts=null;
   }
   visit(x,z){
     const key=trailKey(x,z);
     if(!this.hand||this.personal.has(key))return;
     (this.hand.state.trail??=[]).push(key);
-    this.personal.add(key);this.shared.add(key);this.version++;
-    if(this.fog){
-      this.erase(this.fog,key);
-      this.erase(this.grey,key);
+    this.personal.set(key,this.radius);
+    this.invalidateMarks();
+    if(this.radius>(this.shared.get(key)??0)){
+      this.shared.set(key,this.radius);
+      if(this.fog)this.erase(this.fog,key,this.radius);
     }
+    if(this.grey)this.erase(this.grey,key,this.radius);
   }
   visible(x,z,samples=this.shared){
-    const radius=sightRadius*.8;
-    for(let row=trailCoord(z-radius);row<=trailCoord(z+radius);row++){
-      for(let col=trailCoord(x-radius);col<=trailCoord(x+radius);col++){
+    if(!samples.size)return false;
+    // Keep pins out of the fading outer edge of the brush.
+    const edge=.8,range=(samples===this.personal?this.radius:rangerSight)*edge;
+    const right=trailCoord(x+range),bottom=trailCoord(z+range);
+    for(let row=trailCoord(z-range);row<=bottom;row++){
+      for(let col=trailCoord(x-range);col<=right;col++){
         const key=row*trailWidth+col;
-        if(!samples.has(key))continue;
+        const radius=samples.get(key);
+        if(!radius)continue;
         const [cx,cz]=trailPoint(key);
-        if((cx-x)**2+(cz-z)**2<radius**2)return true;
+        if((cx-x)**2+(cz-z)**2<(radius*edge)**2)return true;
       }
     }
     return false;
   }
-  erase(ctx,key){
-    const scale=ctx.canvas.width/Qe.size,[x,z]=trailPoint(key),r=this.brush.width/2;
-    ctx.drawImage(this.brush,(x+Js)*scale-r,(z+Js)*scale-r);
+  uncovered(x,z){
+    return this.visible(x,z,this.hand?this.personal:this.shared);
+  }
+  found(site){
+    return this.hand?this.hand.state.discoveries?.[site.key]:family.hands.some(h=>h.state.discoveries?.[site.key]);
+  }
+  landmarks(g){
+    // Named structures also have ordinary terrain pins. Only the discovery
+    // record may supply their mark, including for hover and the minimap.
+    return this.pins??=[
+      ...g.landmarkPins.filter(p=>!discoveryTypes.has(p.type)&&this.uncovered(p.x,p.z)),
+      ...discoverySites.filter(p=>this.found(p)&&this.uncovered(p.x,p.z))
+    ];
+  }
+  mailboxes(){
+    return this.posts??=new Set(mailboxSites.filter(p=>this.uncovered(p.x,p.z)));
+  }
+  erase(ctx,key,radius){
+    const scale=ctx.canvas.width/Qe.size,[x,z]=trailPoint(key),r=radius*scale;
+    ctx.drawImage(this.brush,(x+Js)*scale-r,(z+Js)*scale-r,2*r,2*r);
   }
   build(gen){
-    const n=1024, r=Math.ceil(sightRadius*n/Qe.size);
+    const n=1024,r=Math.ceil(rangerSight*n/Qe.size);
     this.brush=chartCanvas(2*r);
     const brush=this.brush.getContext("2d"),fade=brush.createRadialGradient(r,r,r*.65,r,r,r);
     fade.addColorStop(0,"#000");fade.addColorStop(1,"transparent");
@@ -12927,12 +12962,12 @@ class Survey {
     this.fog=chartCanvas(n).getContext("2d");
     this.fog.drawImage(texture,0,0,n,n);
     this.fog.globalCompositeOperation="destination-out";
-    for(const key of this.shared)this.erase(this.fog,key);
+    for(const [key,radius] of this.shared)this.erase(this.fog,key,radius);
     if(!this.hand)return;
     this.grey=chartCanvas(n).getContext("2d");
     this.grey.fillStyle="rgba(89,96,98,.78)";this.grey.fillRect(0,0,n,n);
     this.grey.globalCompositeOperation="destination-out";
-    for(const key of this.personal)this.erase(this.grey,key);
+    for(const [key,radius] of this.personal)this.erase(this.grey,key,radius);
   }
 }
 function surveyFor(g){
@@ -12959,30 +12994,30 @@ const discoverySites=[
   reach:site.type==="lake"?site.r+35:site.r?site.r*.45:55}));
 function exploreLocation(g){
   const p=g.player,{x,z}=p.pos,state=g.heroSave.record.state;
-  surveyFor(g).visit(x,z);
+  const survey=surveyFor(g);
+  survey.visit(x,z);
   for(const site of discoverySites){
     if(state.discoveries?.[site.key]||(x-site.x)**2+(z-site.z)**2>site.reach**2)continue;
     (state.discoveries??={})[site.key]=true;
+    survey.invalidateMarks();
     const xp=(12+3*p.level)*(p.role==="ranger"?3:1);
     p.gainXp(xp);g.chat("Discovered "+site.name+" · +"+xp+" XP","xp");
     g.activity?.add("Discovered landmark",p,site.name,{experience:xp});
     g.heroSave.write(p);
   }
 }
-const naturalLandmarks=discoverySites.filter(site=>["lake","peak","volcano"].includes(site.type));
+const discoveryTypes=new Set(discoverySites.map(site=>site.type));
 function drawMinimapLandmarks(ctx,g,project,center){
-  function draw(pin){
+  for(const pin of surveyFor(g).landmarks(g)){
     const [x,y]=project(pin.x,pin.z),distance=(x-center)**2+(y-center)**2;
-    if(distance<12**2||distance>(center-6)**2)return;
+    if(distance<12**2||distance>(center-6)**2)continue;
     drawChartMark(ctx,pin.type,x,y-2,pin.type==="waystone"?16:21);
   }
-  for(const pin of g.landmarkPins)draw(pin);
-  const known=g.heroSave?.record.state.discoveries;
-  if(known)for(const pin of naturalLandmarks)if(known[pin.key])draw(pin);
 }
 function drawGatherMarkers(ctx,game,project){
   for(const node of game.interactables){
     if(!node.gather||(node.kind!==2&&node.kind!==3)||!node.available())continue;
+    if(!surveyFor(game).uncovered(node.position.x,node.position.z))continue;
     const [x,y]=project(node.position.x,node.position.z);
     drawChartMark(ctx,node.kind===2?"wayleaf":"alder",x,y,16);
   }

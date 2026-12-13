@@ -818,7 +818,7 @@ test("charting a route grants no XP, but landmarks reward each Hand once",()=>{
   assert.equal(hand.xp,0);
   const fog=api.surveyFor(game);
   assert.ok(fog.visible(3,704)&&fog.visible(110,704));
-  assert.ok(!fog.visible(119,820)); // Outside the circular edge, inside its bounding box.
+  assert.ok(!fog.visible(190,890)); // Outside the circular edge, inside its bounding box.
   const lake=api.discoverySites.find(s=>s.name==="Mirrormere");
   visit(lake,lake.r+60);
   assert.equal(hand.xp,0);
@@ -852,6 +852,78 @@ test("old family and personal charts survive as rounded visits",()=>{
   assert.ok(survey.visible(-4922,-4922));
   assert.ok(survey.visible(-4766,-4766));
   assert.equal(survey.personal.size,1);
+});
+
+test("the family chart preserves each hero's reveal radius, including overlapping trails",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const warrior=recruit("Oak","soldier"),mage=recruit("Elm","wizard"),ranger=recruit("Ash","ranger");
+  const visit=(record,x)=>{
+    possess(record);
+    const survey=api.surveyFor(game);
+    survey.visit(x,12.5);
+    return survey;
+  };
+  const ordinary=visit(warrior,12.5);
+  assert.equal(ordinary.radius,160*1.33);
+  assert.ok(ordinary.uncovered(172.5,12.5));
+  assert.ok(!ordinary.uncovered(202.5,12.5));
+  assert.equal(visit(mage,1012.5).radius,ordinary.radius);
+  const scout=visit(ranger,2012.5);
+  assert.equal(scout.radius,160*1.66);
+  assert.ok(scout.uncovered(2202.5,12.5));
+  assert.ok(!scout.visible(202.5,12.5));
+  scout.visit(12.5,12.5);
+  const returned=visit(warrior,12.5);
+  assert.ok(returned.visible(202.5,12.5));
+  assert.ok(!returned.uncovered(202.5,12.5));
+  game.atHome=true;
+  const combined=api.surveyFor(game);
+  assert.ok(combined.uncovered(202.5,12.5));
+  assert.ok(!combined.uncovered(1202.5,12.5));
+  assert.ok(combined.uncovered(2202.5,12.5));
+});
+
+test("a structure needs discovery as well as clear ground, even with a duplicate terrain pin",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const hand=possess(recruit("Oak","soldier"));
+  const tower=api.discoverySites.find(site=>site.type==="tower");
+  const lake=api.discoverySites.find(site=>site.type==="lake"&&site.r>240);
+  game.landmarkPins=game.gen.poi;
+  const survey=api.surveyFor(game);
+  const approach=(site,distance)=>{
+    hand.pos.set(site.x+distance,0,site.z);
+    api.exploreLocation(game);
+    return survey.landmarks(game).filter(p=>p.name===site.name);
+  };
+  assert.equal(approach(tower,100).length,0);
+  assert.ok(survey.uncovered(tower.x,tower.z));
+  assert.equal(approach(tower,40).length,1);
+  assert.equal(approach(lake,lake.r+10).length,0);
+  assert.ok(survey.found(lake));
+  assert.equal(approach(lake,50).length,1);
+});
+
+test("family terrain does not give a new Hand another Hand's landmarks or mailbox directions",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const camp=api.terrain.start,post=api.nearestMailbox(camp);
+  game.landmarkPins=game.gen.poi;
+  const scout=possess(recruit("Ash","ranger"));
+  scout.pos.set(camp.x,0,camp.z);
+  api.exploreLocation(game);
+  const hasCamp=survey=>survey.landmarks(game).some(p=>p.name===post.name);
+  assert.ok(hasCamp(api.surveyFor(game)));
+  const next=possess(recruit("Oak","soldier"));
+  const survey=api.surveyFor(game);
+  assert.ok(survey.visible(camp.x,camp.z));
+  assert.ok(!hasCamp(survey));
+  assert.equal(api.nearestMailbox(camp,survey.mailboxes()),undefined);
+  next.pos.set(180,0,1250);
+  api.exploreLocation(game);
+  assert.equal(api.nearestMailbox(camp,survey.mailboxes()).name,"Brackenford");
+  assert.ok(!hasCamp(survey));
+  game.atHome=true;
+  assert.ok(hasCamp(api.surveyFor(game)));
+  assert.ok(api.surveyFor(game).mailboxes().has(post));
 });
 
 test("camp herbs and timber award XP only after a successful gather",()=>{

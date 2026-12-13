@@ -56,13 +56,15 @@ For testing, new and existing families receive a one-time grant of 100,000 coppe
 
 Press **M** to open or close the map. A Hand starts on the map of their current location. The Operator starts on the world map. Scroll out or select **World map** to see Aldmere's 21 locations. Hover for a biome and level range, then click or scroll in to inspect that location. **My location** returns to the active Hand's chart. Browsing leaves the Hand in place.
 
-The location map and minimap reveal a soft trail as the Hand travels. Dark mist hides unexplored ground, grey shows routes explored by another Hand, and colour shows this Hand's own travels. The Operator sees the combined family chart. The world overview shows the geography for choosing a location.
+The location map and minimap reveal a soft trail as the Hand travels. The reveal radius is 212.8 metres for most Hands and 265.6 metres for Rangers, up 33% and 66% from the original 160 metres. Saved trails use the radius of the Hand who walked them. Where trails overlap, the wider view remains on the family chart.
+
+Dark mist hides unexplored ground, grey shows routes explored by another Hand, and colour shows this Hand's own travels. Icons, names and hover details appear only on ground this Hand has uncovered. Named landmarks also require a discovery. The Operator sees the combined family chart. The world overview shows the geography for choosing a location.
 
 **Landmarks.** Clearing fog alone grants no XP. A Hand earns 12 XP plus 3 per level on the first approach to each named tower, keep, temple, shrine, monolith, stone circle, lake, peak or volcano. Rangers earn triple. Discovery counts within 55 metres of a structure, within 35 metres of a lake's shore or anywhere on the lake, and on the upper slopes of a mountain. Each Hand can discover the same landmark once.
 
 **Gathering.** Look for the leaf and tree symbols on the minimap. Wayleaf has pale flowers and harvestable alders have two bands of light bark. Both grow beside the north road out of Hollowbrook Camp, near settlements and along roads in greener biomes. Stop, face the plant within 3.5 metres and press **F**. A successful harvest gives 10 XP plus 2 per level and the material. Interrupted attempts and full bags give no XP.
 
-The gray minimap arrow points toward the nearest mailbox. Hover for its name or click to open its location map. Toggle **Mailboxes** on the world map to see [all mailbox locations](mailboxes.md). The overlay leaves exploration and escape destinations unchanged.
+The gray minimap arrow points toward the nearest mailbox on this Hand's chart. Hover for its name or click to open its location map. Toggle **Mailboxes** on the world map to see [mailboxes](mailboxes.md) on uncovered ground, including those nobody has opened. The overlay leaves exploration and escape destinations unchanged.
 
 ## What survives a death
 
