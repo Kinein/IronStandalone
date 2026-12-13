@@ -11,7 +11,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigat
   setupFamilyData();
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
-    recipes, craftAtStation, handGraphs, talentMaps, skillRoute, availablePoints,
+    recipes, craftAtStation, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
     spentPoints, purchaseSkill, levelXp:pl,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
     isSpecialEnemyType, tickHand, handSummary, footSprintSpeed, CharacterSwitcher,
@@ -133,7 +133,7 @@ test("the Operator's physical windows show their current living Hands",()=>{
   assert.deepEqual(Array.from(portraits,m=>m.userData.handId),["Second"]);
 });
 
-test("the base camera moves between station groups and picks the object under each label",()=>{
+test("the base camera moves between rooms and picks stations directly on their models",()=>{
   const {api,game,recruit,possess}=fixture();
   possess(recruit("Wren","ranger"));
   game.camera=new api.Camera(60,1280/800,.1,6000);
@@ -160,14 +160,47 @@ test("the base camera moves between station groups and picks the object under ea
       return hit;
     };
     if(index===0){
-      assert.equal(check(-3.23,1.8,-2.61,"Hands").handId,"Wren");
-      assert.ok(check(0,1.8,-2.61,"Hands").open);
-      assert.equal(check(3.23,1.8,-2.61,"Hands").open,false);
+      const first=check(-3.23,1.8,-2.61,"Hands");
+      assert.equal(first.handId,"Wren");
+      assert.equal(first.label,"Enter as Wren");
+      assert.equal(first.detail,"Level 5 Ranger");
+      assert.equal(check(0,1.8,-2.61,"Hands").label,"Create a Hand");
+      assert.match(check(3.23,1.8,-2.61,"Hands").label,/Locked/);
     }
     if(index===1)check(4,1.91,-1.87,"Cauldron");
     if(index===2)check(-3.96,2.13,1,"Anvil");
     if(index===3)check(-4.21,1.27,.64,"Scribing");
   }
+});
+
+test("a chosen window lights up as the camera moves directly toward its portrait",()=>{
+  const {api,game,recruit,possess}=fixture();
+  possess(recruit("Wren","ranger"));
+  recruit("Ash","wizard");
+  game.camera=new api.Camera(60,1280/800,.1,6000);
+  game.camRig={pivot:new api.Vector()};
+  const room=api.createWindowRoom(game,{draw(){}});
+  room.refresh();room.move(0,true);room.camera();
+  const portal=room.portalFor("Wren"),position=game.camera.position;
+  const flight={portal,start:position.clone(),from:game.camRig.pivot.clone()};
+  room.enterPortal({...flight,reduced:true},.5);
+  assert.ok(position.equals(flight.start));
+  assert.ok(portal.glow.visible);
+  assert.ok(!room.portalFor("Ash").glow.visible);
+  let distance=position.distanceTo(portal.portrait.position),height=position.y,opacity=0;
+  for(const t of [.25,.5,.75,1]){
+    room.enterPortal(flight,t);
+    assert.ok(position.distanceTo(portal.portrait.position)<distance);
+    assert.ok(position.y<height);
+    assert.ok(portal.glow.material.opacity>opacity);
+    distance=position.distanceTo(portal.portrait.position);
+    height=position.y;opacity=portal.glow.material.opacity;
+  }
+  game.camera.updateMatrixWorld();
+  const projected=portal.portrait.position.clone().project(game.camera);
+  assert.ok(Math.abs(projected.x)<.01&&Math.abs(projected.y)<.2);
+  room.refresh();assert.ok(!portal.glow.visible);
+  room.move(1,true);assert.equal(room.portalFor("Wren"),undefined);
 });
 
 test("crafting consumes only available materials and sends output straight home",()=>{
@@ -202,6 +235,31 @@ test("each talent has a map position and each specialization only previews a con
       for(const [i,n] of path.entries())assert.equal(n[4],path[i-1]?.[0]);
     }
   }
+});
+
+test("talent zoom keeps the map point under the pointer even at the zoom limits",()=>{
+  const {api}=fixture(),view={x:100,y:-40,scale:1};
+  for(const [request,scale] of [[1.75,1.75],[10,3],[.1,.55],[1,1]]){
+    api.zoomTalents(view,400,210,request);
+    assert.equal(view.scale,scale);
+    assert.ok(Math.abs((400-view.x)/scale-300)<1e-8);
+    assert.ok(Math.abs((210-view.y)/scale-250)<1e-8);
+  }
+});
+
+test("talent details explain prerequisites and shortages without buying a skill",()=>{
+  const {api,game,recruit,possess}=fixture(),record=recruit("Elm","wizard");
+  record.state.level=1;
+  const hand=possess(record);
+  const info=id=>api.talentInfo(hand,api.handGraphs.wizard.find(node=>node[0]===id));
+  assert.equal(info("longHex").missing,"Learn Polymorph first.");
+  assert.equal(info("polymorph").missing,"");
+  assert.equal(info("polymorph").priceText,"3 points · 18 copper");
+  assert.equal(api.availablePoints(hand),3);
+  assert.equal(api.family.purse,18);
+  assert.ok(api.purchaseSkill(game,"polymorph"));
+  assert.ok(info("polymorph").learned);
+  assert.equal(info("longHex").missing,"Need 1 more point. Need 12 more copper.");
 });
 
 test("new Hands can open a branch, earn two points per level and resume the same build",()=>{

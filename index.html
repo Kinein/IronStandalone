@@ -33,65 +33,59 @@ button{font:inherit;color:inherit}
 #hearth header small,#stationPanel small{color:#d9c394}
 #hearth header small,.station-kind,.tree-kicker{font:700 11px/1.3 'Alegreya Sans',system-ui,sans-serif;letter-spacing:.18em;text-transform:uppercase}
 #hearth h1{font:clamp(23px,2.7vw,43px)/1 Marcellus,Georgia,serif;margin:.15em 0}
-#hearthTools,#hearthNav,#roomPins button{pointer-events:auto}
-#hearthTools,#hearthNav{display:flex;align-items:center}
-#hearthTools{gap:6px}
-#hearthTools button,#hearthNav button,#roomPins button{display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:linear-gradient(#252a2bf5,#10171bf7);border:1px solid var(--line);border-radius:3px;color:#eddfc7;text-shadow:0 1px 3px #000;box-shadow:0 3px 7px #0007,inset 0 0 0 2px #121414;transition:background .16s,border-color .16s}
-#hearthTools button{padding:8px 11px;font-size:14px}
-#hearthTools .purse{display:flex;align-items:center;gap:6px;margin-right:10px;color:#f4d296}
+#hearthTools{pointer-events:auto;display:flex;align-items:center;gap:6px;color:#f4d296}
+#hearthTools button,#hearthTools .purse{display:flex;align-items:center;gap:6px;padding:8px}
+#hearthTools button{border:0;background:none;color:var(--gold);cursor:pointer}
+#hearthTools button:hover,#hearthTools button:focus-visible{color:#fff3ce;filter:drop-shadow(0 0 7px #ffd78a)}
+#hearthTools svg{width:24px;height:24px}
 #hearth svg,.talentView svg{display:block;flex-shrink:0}
-#hearth svg{color:var(--gold);width:19px;height:19px}
-#hearthNav{position:absolute;bottom:3vh;left:50%;transform:translateX(-50%);gap:3px;padding:5px;border-block:1px solid var(--line);background:#080d10eb;box-shadow:0 3px 18px #000}
-#hearthNav button{position:relative;font:clamp(14px,1.3vw,19px)/1.2 Marcellus,Georgia,serif;white-space:nowrap;min-width:clamp(125px,12vw,200px);padding:13px;border-color:#96784845}
-#hearthNav .room-step{min-width:0;padding:13px 10px}
-#hearthNav button[aria-current=true],#hearth button:is(:hover:enabled,:focus-visible),#roomPins button:is(.aimed,[aria-pressed=true]){border-color:#fad697;background:linear-gradient(#604632,#311f19);color:#fff3cf}
-#hearthNav button[aria-current=true]:after{content:"";position:absolute;bottom:-4px;left:50%;width:7px;height:7px;transform:rotate(45deg);background:#fee2a6;box-shadow:0 0 8px #f4b145}
-#roomPins{position:absolute;inset:0}
-#roomPins[hidden]{display:none}
-#roomPins button{position:absolute;transform:translate(-50%,0);padding:6px 12px;font-weight:600;white-space:nowrap;font-size:clamp(13px,1.12vw,18px)}
-#roomPins button:before{content:"";position:absolute;width:6px;height:6px;top:-5px;left:calc(50% - 4px);border:1px solid #977144;background:#ffdea3;transform:rotate(45deg)}
-#roomPins button.sealed{color:#b6b3a5;background:#141a1ecc;border-color:#7c7568}
-#roomPins button.sealed svg{color:#a79980}
-#roomPins button.invite{border-color:#96ebdf;background:linear-gradient(#285854,#112625);box-shadow:0 2px 7px #0008,0 0 18px #5fe0d94a}
-#roomPins button.invite svg{color:#adfff4}
-#roomPins span{overflow:hidden;text-overflow:ellipsis}
-#roomPins button:is(.invite,.occupied,.sealed){max-width:min(15vw,22vh)}
-#hearthHint{position:absolute;bottom:calc(3vh + 70px);left:0;right:0;text-align:center;color:#e3d3b3;text-shadow:0 1px 4px black,0 1px 6px black;font-size:14px}
+#hearthNav button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;width:clamp(44px,min(9vw,13vh),144px);aspect-ratio:1.45;display:grid;place-items:center;padding:0;border:0;background:none;color:#ffdd91;filter:drop-shadow(0 2px 3px #20150c) drop-shadow(0 0 7px #ffae42a3)}
+#hearthNav button[hidden]{display:none}
+#hearthNav svg{width:78%;overflow:visible;transition:scale .16s}
+#hearthNav button:first-child svg{transform:scaleX(-1)}
+#hearthNav button:is(:hover,:focus-visible){color:#fff8cc;filter:drop-shadow(0 2px 4px #120e0a) drop-shadow(0 0 12px #ffc660)}
+#hearthNav button:is(:hover,:focus-visible) svg{scale:1.12}
+#stationKeys{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.game-tip{position:fixed;z-index:16;pointer-events:none;width:max-content;max-width:min(330px,94vw);padding:10px 15px;border:1px solid #bc975e;border-radius:3px;background:linear-gradient(120deg,#262522fa,#0e1216fc);box-shadow:0 6px 23px #000a,inset 0 0 0 2px #0f1114;color:#e3ddcf;font:15px/1.35 'Alegreya Sans',system-ui,sans-serif;overflow-wrap:anywhere}
+.game-tip strong{display:block;font:18px/1.25 Marcellus,Georgia,serif;color:#ffdf9f}
+.game-tip small{display:block;color:#cebf9e;font-size:14px;margin-top:3px}
+.game-tip p{margin:8px 0}
+.game-tip .missing{color:#ffb19a}
 .hearth-action,#notesPanel button,#notesPanel select,#stationPanel select{cursor:pointer;background:#29322e;color:#f5e9d0;border:1px solid #80775e;border-radius:4px;padding:6px 12px;font:inherit}
 .hearth-action:hover:enabled,#notesPanel button:hover:enabled,.hearth-action[aria-pressed=true]{background:#494636;border-color:#e2c47f}
 .hearth-action:disabled,#notesPanel button:disabled{opacity:.5;cursor:default}
-#stationPanel{pointer-events:auto;position:absolute;right:3vw;top:max(86px,14vh);width:min(360px,94vw);max-height:calc(100% - max(86px,14vh) - 100px);overflow:auto;padding:21px;background:linear-gradient(135deg,#242a29fa,#0e1418fc 75%);border:1px solid var(--line);border-radius:3px;box-shadow:inset 0 0 0 3px #0f1416,inset 0 0 0 4px #ab8a582b,0 10px 45px #000b;color:#f2e7d0}
+#stationShade{position:absolute;pointer-events:auto;inset:0;background:#03070a9c}
+#stationPanel{pointer-events:auto;position:absolute;width:min(330px,94vw);max-height:92vh;overflow:auto;padding:21px;background:linear-gradient(135deg,#242a29fa,#0e1418fc 75%);border:1px solid var(--line);border-radius:3px;box-shadow:inset 0 0 0 3px #0f1416,inset 0 0 0 4px #ab8a582b,0 10px 45px #000b;color:#f2e7d0}
 #stationPanel h2,#notesPanel h3{margin:0 25px 10px 0;font:24px Marcellus,Georgia,serif}
 #stationPanel h2{margin:3px 0 14px;padding-bottom:10px;border-bottom:1px solid #ae915254}
 .station-kind{color:#cdb07b}
-#stationContent{display:grid;gap:10px}#stationContent p,#stationContent h3{margin:.12em 0}#stationContent h3{font:18px Marcellus,Georgia,serif}#stationContent p{color:#d2cbb7}
-#stationContent .hearth-action{text-align:left}#stationClose{position:absolute;right:12px;top:15px}
+#stationContent,#stationContent section{display:grid;align-content:start;gap:10px}
+#stationContent p,#stationContent h3{margin:.12em 0}
+#stationContent h3{font:18px Marcellus,Georgia,serif}
+#stationContent p{color:#d2cbb7}
+#stationContent .hearth-action{text-align:left}
+#stationClose{position:absolute;right:14px;top:15px;font-size:19px}
 #stationContent .ingredients{display:flex;justify-content:space-between;align-items:center;gap:4px;padding-block:4px;color:#b8d7ba}
 #stationContent .short{color:#efa78c}
 #stationContent .craft{background:linear-gradient(#68432e,#3b211c);text-align:center;border-color:#c9955b;padding:9px}
-#stationContent select{width:100%;padding:10px}
-@media(max-width:780px),(max-height:560px){
-  #hearthTools button{padding:7px}#hearthTools button span,#hearthHint{display:none}
-  #hearthNav{bottom:1.5vh;width:max-content;max-width:99vw}
-  #hearthNav button{padding:8px 5px;font-size:13px;min-width:17vw;flex-direction:column;gap:4px}
-  #hearthNav .room-step{padding-inline:3px}
-  #roomPins button{gap:4px;padding:5px 7px;font-size:12px}
-  #roomPins button:is(.invite,.occupied,.sealed) svg{display:none}
-  #stationPanel{top:12px;max-height:calc(100% - 92px)}
-}
-@media(max-width:510px){
-  #hearthTools{gap:3px}#hearthTools .purse{margin-right:3px}
-  #hearth h1{font-size:20px}#hearthTools svg{width:15px}#hearthNav button{font-size:12px}
-  #roomPins button{padding:6px 4px;font-size:11px}#roomPins button svg{width:13px;height:13px}
-}
-@media(max-aspect-ratio:4/5) and (min-height:580px){
-  #hearth header{top:5vh}
-  #hearthHint{display:block;bottom:calc(50% + 33vw);padding-inline:6vw}
-  #roomPins:not([hidden]){display:grid;grid-template-columns:repeat(6,1fr);gap:6px;inset:calc(50% + 32vw) 4vw auto}
-  #roomPins button{grid-column:span 3;position:static;transform:none;min-height:40px;font-size:13px}
-  #roomPins button:is(.invite,.occupied,.sealed){grid-column:span 2;max-width:none;white-space:normal}
-  #roomPins button:before{display:none}
-  #roomPins button.sealed svg{display:block}
+#stationPanel.expanded{width:min(84vw,1280px);min-height:70vh;max-height:86vh;left:50%;top:50%;transform:translate(-50%,-50%);padding:clamp(24px,4vw,70px);font-size:clamp(16px,1.3vw,21px);background:radial-gradient(ellipse at 50% 0,#34302b,#161a1c 70%);text-align:center}
+#stationPanel.expanded h2{font-size:clamp(30px,3vw,50px);padding-bottom:2vh;margin-bottom:4vh}
+#stationPanel.expanded h3{font-size:clamp(21px,1.85vw,32px);color:#f3d9a1}
+#stationPanel.expanded #stationContent{grid-template-columns:repeat(2,minmax(0,1fr));gap:5vw;text-align:left;line-height:1.55}
+#stationPanel.expanded #stationContent section{gap:1.7vh}
+#stationPanel.expanded #stationContent small{font-size:.87em}
+#stationPanel.expanded #stationContent button{padding:10px 15px}
+#stationPanel.expanded .station-kind svg{width:42px;height:42px;margin:0 auto 12px}
+#stationContent .ingredients{border-bottom:1px solid #aa926039}
+@media(max-width:720px),(max-height:540px){
+  #stationPanel.expanded{width:94vw;max-height:94vh;padding:20px}
+  #stationPanel.expanded #stationContent{grid-template-columns:1fr;gap:22px}
+  #stationPanel.expanded h2{margin-bottom:14px}
+  #stationPanel.expanded .station-kind svg{width:26px;height:26px}
+  #hearthTools{gap:0}#hearthTools button,#hearthTools .purse{padding:5px}
+  #hearthTools svg{width:18px;height:18px}
+  #hearthNav button{margin-top:-5px}
+  #hearth h1{font-size:20px}
 }
 .hearth-action.hand-choice{display:grid;gap:4px;text-align:left;overflow-wrap:anywhere;padding:8px 10px}
 .hand-choice .hand-health{display:flex;align-items:center;gap:8px;color:#e0e6d6;font-size:13px;font-variant-numeric:tabular-nums}
@@ -142,8 +136,23 @@ button{font:inherit;color:inherit}
 .tree-balance span:first-child b,.tree-balance span:first-child svg{color:#a7e7ec}
 .tree-field{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;position:relative;
   background:radial-gradient(ellipse at 50% 100%,#5b222836,transparent 58%),radial-gradient(ellipse at 50% 45%,#202629,#0b0e11 82%)}
-.tree-scroll{position:relative;overflow:auto;scrollbar-color:#897049 #17181a;scrollbar-width:thin}
-.skillGraph{position:relative;isolation:isolate;overflow:clip;width:100%;height:100%;min-height:470px;min-width:350px;container-type:size}
+.tree-scroll{position:relative;overflow:clip;cursor:grab;touch-action:none}
+.tree-scroll.panning,.tree-scroll.panning button{cursor:grabbing}
+.tree-scroll.panning .skillGraph{pointer-events:none}
+.tree-zoom{display:flex;align-items:center;gap:4px}
+.tree-zoom button{font:16px/1.2 Georgia,serif;padding:3px 8px;background:#1a1b1d;border-color:#816846;color:#efdcbb}
+.tree-zoom button:nth-child(2){min-width:55px;font:13px/1.5 system-ui,sans-serif}
+.learn-dialog{width:min(420px,92vw);margin:auto;padding:28px 30px;color:#eadfc9;background:linear-gradient(145deg,#2c2a27,#111619);border:1px solid #c09b68;box-shadow:inset 0 0 0 3px #111, inset 0 0 0 4px #a8844e52,0 10px 70px #000b;text-align:center;border-radius:4px}
+.learn-dialog::backdrop{background:#030609b0}
+.learn-dialog h3{margin:9px 0 14px;color:#ffdfa3;font:27px/1.15 Marcellus,Georgia,serif}
+.learn-dialog p{line-height:1.55}
+.learn-dialog .learn-price{display:block;color:#ffdc95;border-top:1px solid #ac925955;margin:18px 0 7px;padding-top:16px;font-size:18px}
+.learn-dialog small{font-size:14px;color:#c8bfaa}
+.learn-dialog footer{display:flex;gap:10px;margin-top:22px}
+.learn-dialog button{padding:9px 12px}
+.learn-dialog .learn{flex:1;background:linear-gradient(#753325,#421519);border-color:#d19b61;color:#ffe3af}
+.learn-dialog .learn:hover:enabled{background:#873724;border-color:#ffdc93}
+.skillGraph{position:relative;transform-origin:0 0;isolation:isolate;overflow:clip;width:100%;height:100%;min-height:470px;min-width:350px;container-type:size}
 .skillGraph:before,.skillGraph:after{content:"";position:absolute;pointer-events:none;inset:0;z-index:-1}
 .skillGraph:before{opacity:.23;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 185 185' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath d='M0 0H185V185H0Z' filter='url(%23t)' opacity='.32'/%3E%3C/svg%3E");background-size:185px}
 .skillGraph:after{background:radial-gradient(ellipse at center,transparent 49%,#06090b96);box-shadow:inset 0 0 24px #0007}
@@ -192,7 +201,7 @@ button{font:inherit;color:inherit}
 .tree-key span{display:flex;gap:8px;align-items:center}
 .tree-key span:before{content:"";width:13px;height:13px;box-shadow:inset 0 0 0 1px #0e1012;border-radius:50%;border:1px solid #efc07c;background:#84432e}
 .tree-key span:first-child:before{width:8px;height:8px;background:#457978;border-color:#a1dbdf}
-.tree-key span:last-child:before{width:20px;height:3px;background:#cb4033;border:none;border-radius:0;box-shadow:none}
+.tree-key span:last-of-type:before{width:20px;height:3px;background:#cb4033;border:none;border-radius:0;box-shadow:none}
 .tree-details{overflow:auto;min-height:0;padding:clamp(18px,2vw,40px);background:linear-gradient(120deg,#302b26aa,transparent 50%),#16191b;border-left:1px solid #957653;box-shadow:inset 3px 0 #111, inset 4px 0 #634c35;scrollbar-width:thin}
 .tree-details .tree-kicker{text-align:center}
 .tree-emblem{display:grid;place-items:center;position:relative;width:clamp(52px,8vh,105px);aspect-ratio:1;margin:clamp(20px,4vh,65px) auto;color:#ffdfa0;isolation:isolate}
@@ -231,7 +240,7 @@ button{font:inherit;color:inherit}
 @media(max-width:710px){
   #handPanel.talentView h2{flex-direction:column;align-items:flex-start;gap:9px;padding:12px 8px 10px 12px}
   .tree-balance{font-size:12px;margin:0}.tree-balance b{font-size:16px}.tree-balance svg{width:14px}
-  .tree-key{gap:10px;font-size:11px}.tree-key span{gap:4px}
+  .tree-key{gap:10px;font-size:11px}.tree-zoom{gap:2px}.tree-zoom button{padding:3px 5px}.tree-zoom button:nth-child(2){min-width:42px;font-size:11px}.tree-key span{gap:4px}
 }
 @container (max-width:640px){
   .skillNode{--size:clamp(36px,9cqw,49px)}
@@ -565,6 +574,8 @@ button{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce) {
   #heroSwitcher.flying::before, #heroSwitcher.flying::after { animation:none; scale:1 }
 }
+#heroSwitcher.flying.through-window{background:radial-gradient(ellipse,#effffc,#8cd3d2)}
+#heroSwitcher.through-window::before,#heroSwitcher.through-window::after{display:none}
 .switching-hero #hud { visibility:hidden }
 #heroWheel { --size:min(360px,92vw,88vh); width:var(--size); height:var(--size); position:absolute;
   transform:translate(-50%,-50%); border-radius:50%; border:1px solid var(--edge);
@@ -817,14 +828,15 @@ button{font:inherit;color:inherit}
     <div><small>The Operator</small><h1 id="roomTitle" aria-live="polite"></h1></div>
     <nav id="hearthTools" aria-label="Family"></nav>
   </header>
-  <div id="roomPins"></div>
-  <div id="hearthHint"></div>
-  <section id="stationPanel" class="panel" aria-labelledby="stationTitle" hidden>
+  <nav id="stationKeys" aria-label="Room interactions"></nav>
+  <nav id="hearthNav" aria-label="Passages"></nav>
+  <div id="roomTip" class="game-tip" role="tooltip" hidden></div>
+  <div id="stationShade" hidden></div>
+  <section id="stationPanel" class="panel" role="dialog" aria-labelledby="stationTitle" hidden>
     <button class="sbtn" id="stationClose" aria-label="Close station">×</button>
     <div id="stationRoom" class="station-kind"></div>
     <h2 id="stationTitle"></h2><div id="stationContent"></div>
   </section>
-  <nav id="hearthNav" aria-label="Base rooms"></nav>
 </section>
 <div id="conditions"></div><div id="familyTracker"></div>
 <div id="familyBlock" hidden><p id="familyError"></p><button class="go" onclick="location.reload()">Reload game</button></div>
@@ -9088,12 +9100,12 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
         float hgt = max(position.y - 1.2, 0.0);
         float sway = (sin(uTime * 1.3 + wp.x * 0.07 + wp.z * 0.05) * 0.6 + sin(uTime * 2.7 + wp.x * 0.21) * 0.25) * hgt * hgt * 0.006;
         transformed.x += sway; transformed.z += sway * 0.6;
-      #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&!e.atHome&&(!this.locked&&!document.pointerLockElement&&this.lock(),e.camRig.rotate(n,a),t.classList.remove("hov"))}else e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,e.atHome&&Math.abs(i.clientX-this.downX)>65?e.hearth.step(i.clientX<this.downX?1:-1):this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{!e.atHome&&e.camRig.zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #rideBurst, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),shift:e.has("ShiftLeft")||e.has("ShiftRight"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t){let i=this.g,n=i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount&&!n.climb&&!n.mantle)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount||n.glide)&&!n.dead){let v=Cl((n.glide?.heading??n.yaw)-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);const horse = n.mount ?? n.casting?.horse;
+      #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&!e.atHome&&(!this.locked&&!document.pointerLockElement&&this.lock(),e.camRig.rotate(n,a),t.classList.remove("hov"))}else if(!e.atHome||i.target===t)e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,e.atHome&&Math.abs(i.clientX-this.downX)>65?e.hearth.step(i.clientX<this.downX?1:-1):this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{!e.atHome&&e.camRig.zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(n==="Tab"&&(e.atHome||e.handContext))return;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #rideBurst, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),shift:e.has("ShiftLeft")||e.has("ShiftRight"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t){let i=this.g,n=i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount&&!n.climb&&!n.mantle)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount||n.glide)&&!n.dead){let v=Cl((n.glide?.heading??n.yaw)-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);const horse = n.mount ?? n.casting?.horse;
     const focus = n.casting?.horse ? n.root.position : n.pos;
     let a=this.pivot,r=horse?dl(1.55,2.45,horse.cameraRide):n.swimming?.9:n.dead?.7:1.55,o=focus.y+r;this.pivY=this.pivY==null||Math.abs(o-this.pivY)>6?o:this.pivY+(o-this.pivY)*Math.min(1,e*12),a.set(focus.x,this.pivY,focus.z);let l=Math.cos(this.pitch),h=-Math.sin(this.yaw)*l,c=Math.sin(this.pitch),d=-Math.cos(this.yaw)*l,u=this.dist;for(let v=1;v<=16;v++){let y=v/16*this.dist,x=a.x+h*y,_=a.y+c*y,b=a.z+d*y;if(_<i.gen.height(x,b)+.45){u=Math.max(.8,y-.5);break}}this.colD=this.colD==null?u:u<this.colD?this.colD+(u-this.colD)*Math.min(1,e*22):this.colD+(u-this.colD)*Math.min(1,e*2.5);let f=Math.min(this.colD,this.dist),p=i.camera;p.position.set(a.x+h*f,a.y+c*f,a.z+d*f);let m=i.gen.height(p.position.x,p.position.z);p.position.y=Math.max(p.position.y,m+.4),a.y>.3&&(p.position.y=Math.max(p.position.y,.3));let g=this._look||(this._look=new A);if(g.copy(a),this.shakeT>0){this.shakeT=Math.max(0,this.shakeT-e);let v=this.shakeT*this.shakeT*1.4,y=i.time*47;p.position.x+=Math.sin(y*1.31)*v,p.position.y+=Math.sin(y*1.73+1.2)*v*.8,p.position.z+=Math.sin(y*.97+2.1)*v,g.y+=Math.sin(y*1.13+.4)*v*.4}p.lookAt(g)}},W0=class{constructor(record){this.profile=record.profile;let e=this.canvas=document.getElementById("c"),t=this.renderer=new lo({canvas:e,antialias:!0,powerPreference:"high-performance"});t.setPixelRatio(Math.min(devicePixelRatio||1,1.5)),t.setSize(innerWidth,innerHeight,!1),t.shadowMap.enabled=!0,t.shadowMap.type=wu,t.toneMapping=Su,t.toneMappingExposure=1.05,this.scene=new co,this.scene.fog=new ho(12375784,280,1900),this.camera=new Nt(60,innerWidth/innerHeight,.1,6e3),this.time=0,this.timeU={value:0},this.scaleU={value:1},this.hemi=new Eo(14084351,5918784,1.25),this.sun=new Oa(16773596,2.7),this.sun.castShadow=!0;let i=this.sun.shadow;i.mapSize.set(2048,2048),i.bias=-4e-4,i.normalBias=.04,Object.assign(i.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:500}),i.camera.updateProjectionMatrix(),this.fill=new Oa(13162751,.55),this.fill.position.set(-.6,.35,-.5),this.scene.add(this.hemi,this.sun,this.sun.target,this.fill),this.gen=new Oo,this.pool=new Vo(this.gen,$s((navigator.hardwareConcurrency||4)-1,1,4)),this.mats={terrain:Zu(this.timeU),prop:Z1(this.timeU,workshopPaint()),woodland:groveMaterials(),fire:new Rt({color:16747050,transparent:!0,opacity:.85,blending:Pi,depthWrite:!1}),glowWarm:new Rt({color:16767370}),glowCold:new Rt({color:8052991})},this.terrain=new Go(this.scene,this.gen,this.pool,this.mats,cp()),this.grass=new Wo(this.scene,this.gen,this.timeU),this.water=new jo(this.scene),this.water.addBodies(this.gen),this.sky=new Xo(this.scene),this.mats.puddle=puddleMaterial(this.sky),this.sky.u.sunDir.value.copy(Qp),this.fx={},this.fx.parts=new or(this.scene,this.scaleU),this.fx.dust=new or(this.scene,this.scaleU,600,Po),this.fx.amb=new _l(this.scene,this.scaleU),this.fx.ring=new bl(this.scene,this.gen),this.fx.proj=new Ml(this.scene,this.fx.parts),this.fx.trails=new wl(this.scene),this.fx.spell=new Sl(this.scene,this.fx.parts,this.fx.proj),this.fx.muzzle=(a,r)=>this.fx.spell.muzzle(a,r),this.fx.nova=(a,r)=>this.fx.spell.nova(a,r),this.fx.ward=(a,r,o)=>this.fx.spell.ward(a,r,o),this.timeScale=1,this.lab={open:!1,combat:!1,hold:!1,orbit:!1,st:{},pin:!1},this.solids=new Rl,this.buildLandmarks(),this.player=new vl(this),this.scene.add(this.player.root);restoreHero(this.player,record),this.mobs=[],this.combat=new xl(this),this.spawns=new yl(this),this.camRig=new G0(this),this.camRig.yaw=this.player.yaw,this.buildPickups(),this.ui=new Al(this),this.input=new V0(this,e),this.skyMixTarget=new A,this.atmo={top:new me,horizon:new me,fog:new me,water:new me,near:280,far:1900,sun:1,init:!1},this.atmoT=0,this.zoneIdx=-1,this.started=!1,this.entered=!1,this.dbg=!1,this.ray=new Lo,this.hoverT=0,this.hovered=null,this.fps=60,this.loadT=0,this.frameNo=0,this.frustum=new un,this._pv=new Re,this.pool.request({kind:"map",S:1024,cx:0,cz:0,extent:Qe.size},3e3,a=>this.ui.setWorldMap(a)),this.requestTile(),addEventListener("resize",()=>this.resize()),this.resize(),this.clock=new Co,this.renderer.setAnimationLoop(()=>this.frame())}buildLandmarks(){this.landmarkPins=[],this.landmarkFx=[],this.landmarks=[];let e=this.gen.poi.map(n=>({...n}));for(let n of Qe.zones)e.push({type:"waystone",name:"",x:n.graveyard[0],z:n.graveyard[1],zone:n.name});let t=(n,a)=>{let r=1e9,o=0,l=0;for(let h of this.gen.roadSegs){let c=((n-h.ax)*h.dx+(a-h.az)*h.dz)/h.len2;c=$s(c,0,1);let d=h.ax+h.dx*c,u=h.az+h.dz*c,f=Math.hypot(d-n,u-a);f<r&&(r=f,o=d,l=u)}return{d:r,x:o,z:l}},i=new Set(["house","farm","graveyard","keep","temple","windmill","watchtower","hut","ruins","shrine","magetower","ruinedtower","monolith","tower"]);e.forEach((n,a)=>{let r=this.gen.zones[this.gen.zoneAt(n.x,n.z)],o=n.yaw;if(o===void 0)if(["town","village","camp","waystone"].includes(n.type))o=0;else{let d=t(n.x,n.z);o=i.has(n.type)&&d.d<160?Math.atan2(d.x-n.x,d.z-n.z):a*1.37%lr}let l=n.type==="town"?52:n.type==="camp"?30:0,h=[];if(l)for(let d of this.gen.roadSegs){let u=d.ax-n.x,f=d.az-n.z,p=d.len2,m=2*(u*d.dx+f*d.dz),g=u*u+f*f-l*l,v=m*m-4*p*g;if(!(v<0))for(let y of[-1,1]){let x=(-m+y*Math.sqrt(v))/(2*p);x>=0&&x<=1&&h.push(Math.atan2(f+d.dz*x,u+d.dx*x)-o)}}let c={type:n.type,name:n.name,x:n.x,z:n.z,zone:r.name,r:n.type==="town"?95:n.type==="village"?60:Math.max(45,(n.flatten||10)*1.8)};this.landmarkPins.push(c),this.landmarks.push({l:n,i:a,yaw:o,gates:h,zone:r,built:!1,group:null})}),this.buildBridges(),this.lmT=0,this.updateLandmarks(!1,700)}buildBridges(){for(let e of this.gen.bridges)e.deck||this.scene.add(up(e,this.mats,this.gen))}buildLandmark(e){let{l:t,i,yaw:n}=e,a=this.gen,r=Math.cos(n),o=Math.sin(n),l=a.height(t.x,t.z),h=(g,v)=>[t.x+g*r+v*o,t.z-g*o+v*r],c=(g,v,y)=>{for(let[x,_]of[[0,0],[y,0],[-y,0],[0,y],[0,-y]]){let[b,M]=h(g+x,v+_);if(a.roadFactor(b,M)>0||a.height(b,M)-a.waterAt(b,M,!0)<.5)return!0}return!1},d=/ashen|scorch|redrock/.test(e.zone.id),u={gates:e.gates,blocked:c,floor:(x,z)=>a.height(...h(x,z))-l,snow:/^(frostpeak|rimewatch)$/.test(e.zone.id),wet:/^(mirefen|blackwater)$/.test(e.zone.id),woodland:/^(greenhollow|millbrook|goldenreach)$/.test(e.zone.id),name:t.name,inland:t.inland,rock:e.zone.palette.rock,stone:d?"#c8b08a":e.zone.id==="cinder"?"#3e3836":"#a8a49a"};if(t.type==="dock"){let g=t.water??a.waterAt(t.x,t.z);u.water=g,u.ground=l,u.deck=g+1-l}let{group:f,colliders:p,extras:m}=dp(t.type,this.mats,i+1,u);f.position.set(t.x,l,t.z),f.rotation.y=n,f.updateMatrixWorld(!0),this.scene.add(f);if(t.type==="ruins"&&u.wet){const pier=marshLanding(a,t,this.mats);if(pier){f.updateMatrixWorld(true);f.attach(pier)}}this.solids.add(f,m);
     const visit=fieldVisits.find(v=>v.region===t.name);
     if(visit)f.attach(buildFieldVisit(this,visit));
-    for(let[g,v,y]of p)this.terrain.addStatic(t.x+g*r+v*o,t.z-g*o+v*r,y);if(t.type==="dock"){let g=l+u.deck+.11,[v,y]=h(0,24);a.addDeck({ax:t.x,az:t.z,bx:v,bz:y,h0:g,h1:g,half:1.6})}if(m.length&&this.landmarkFx.push({x:t.x,z:t.z,extras:m}),t.name==="Hollowbrook Camp"){let g=new zs(16751168,40,26,1.6);g.position.set(t.x,l+1.6,t.z),this.scene.add(g),this.campLight=g}e.group=f,e.built=!0}updateLandmarks(e=!1,t=0){let i=this.player?this.player.pos:Qe.start,n=[];for(let a of this.landmarks){let r=Math.hypot(a.l.x-i.x,a.l.z-i.z);!a.built&&r<1500&&(e||r<t?this.buildLandmark(a):n.push([r,a])),a.group&&(a.group.visible=r<1700)}n.sort((a,r)=>a[0]-r[0]);for(let a=0;a<Math.min(2,n.length);a++)this.buildLandmark(n[a][1]),n[a][1].group.visible=!0}resize(){this.renderer.setSize(innerWidth,innerHeight,!1),this.camera.aspect=innerWidth/innerHeight,this.camera.updateProjectionMatrix(),this.scaleU.value=innerHeight*this.renderer.getPixelRatio()/(2*Math.tan(this.camera.fov*Math.PI/360)),this.ui&&this.ui.mapOpen&&this.ui.sizeMap()}requestTile(){if(this.tilePending)return;let e=this.player?this.player.pos:{x:Qe.start.x,z:Qe.start.z},t=Math.round(e.x/100)*100,i=Math.round(e.z/100)*100;this.tilePending=!0,this.pool.request({kind:"map",S:384,cx:t,cz:i,extent:768},50,n=>{this.tilePending=!1,this.ui.setTile(n)})}error(e,t){this.ui.error(e,t),e==="Interrupted"&&this.ui.castFail()}chat(e,t){this.ui.chat(e,t)}fct(e,t,i,n){this.ui.fct(e,t,i,n)}shake(e){this.camRig.shakeT=Math.max(this.camRig.shakeT,e)}addMob(e){this.mobs.push(e),this.scene.add(e.root)}removeMob(e,t){let i=this.mobs.indexOf(e);i>=0&&this.mobs.splice(i,1),this.scene.remove(e.root),e.dispose(),this.spawns.released(e,t),this.player.target===e&&this.setTarget(null),this.hovered===e&&(this.hovered=null)}setTarget(e){let t=this.player;t.target!==e&&(t.target&&(t.target.hover=!1),t.target=e,e||(t.autoAttack=!1))}nearestEnemy(e,t){let i=null,n=1e9;for(let a of this.mobs){if(a.dead)continue;let r=a.pos.x-e.pos.x,o=a.pos.z-e.pos.z,l=Math.hypot(r,o);if(l>t)continue;let h=(Math.sin(e.yaw)*r+Math.cos(e.yaw)*o)/(l||1),c=l*(h>.3?1:2.2)*(a.state==="combat"&&a.target===e?.6:1);c<n&&(n=c,i=a)}return i}tabTarget(){let e=this.player,t=this.mobs.filter(n=>!n.dead&&Math.hypot(n.pos.x-e.pos.x,n.pos.z-e.pos.z)<40).map(n=>{let a=n.pos.x-e.pos.x,r=n.pos.z-e.pos.z,o=Math.hypot(a,r),l=(Math.sin(this.camRig.yaw)*a+Math.cos(this.camRig.yaw)*r)/(o||1);return{m:n,s:o*(l>.2?1:3)}}).sort((n,a)=>n.s-a.s).map(n=>n.m);if(!t.length)return this.error("No enemies nearby.");let i=t.indexOf(e.target);this.setTarget(t[(i+1)%t.length])}pickMob(e,t){let i=new re(e/innerWidth*2-1,-(t/innerHeight)*2+1);this.ray.setFromCamera(i,this.camera);let n=this.ray.ray,a=new A,r=null,o=1e9;for(let l of this.mobs){a.set(l.pos.x,l.root.position.y+l.height*.5,l.pos.z);let h=a.clone().sub(n.origin).dot(n.direction);if(h<0||h>160)continue;let c=Math.max(l.radius*1.3,l.height*.45)+.15;n.distanceSqToPoint(a)<c*c&&h<o&&(o=h,r=l)}return r}clickSelect(e,t,i){if(!this.entered)return;if(this.atHome){const target=this.room.pick(e,t);this.hearth.activate(target);return;}let n=this.ui.plateAt(e,t)||this.pickMob(e,t);if(n&&n.dead){i&&n.lootable&&!n.looted&&this.player.lootCorpse(n);return}n?this.setTarget(n):i||this.setTarget(null)}hover(e,t){if(this.atHome){const target=this.room.pick(e,t);this.hearth.hover(target);return;}let i=performance.now();if(i-this.hoverT<50)return;this.hoverT=i;let n=this.ui.plateAt(e,t)||this.pickMob(e,t);this.hovered&&this.hovered!==n&&(this.hovered.hover=!1),this.hovered=n,n&&(n.hover=!0),this.canvas.classList.toggle("hov",!!n)}useAbility(e){if(this.atHome||!this.entered||!allowedAbility(this.player,e))return;let t=this.player;
+    for(let[g,v,y]of p)this.terrain.addStatic(t.x+g*r+v*o,t.z-g*o+v*r,y);if(t.type==="dock"){let g=l+u.deck+.11,[v,y]=h(0,24);a.addDeck({ax:t.x,az:t.z,bx:v,bz:y,h0:g,h1:g,half:1.6})}if(m.length&&this.landmarkFx.push({x:t.x,z:t.z,extras:m}),t.name==="Hollowbrook Camp"){let g=new zs(16751168,40,26,1.6);g.position.set(t.x,l+1.6,t.z),this.scene.add(g),this.campLight=g}e.group=f,e.built=!0}updateLandmarks(e=!1,t=0){let i=this.player?this.player.pos:Qe.start,n=[];for(let a of this.landmarks){let r=Math.hypot(a.l.x-i.x,a.l.z-i.z);!a.built&&r<1500&&(e||r<t?this.buildLandmark(a):n.push([r,a])),a.group&&(a.group.visible=r<1700)}n.sort((a,r)=>a[0]-r[0]);for(let a=0;a<Math.min(2,n.length);a++)this.buildLandmark(n[a][1]),n[a][1].group.visible=!0}resize(){this.renderer.setSize(innerWidth,innerHeight,!1),this.camera.aspect=innerWidth/innerHeight,this.camera.updateProjectionMatrix(),this.scaleU.value=innerHeight*this.renderer.getPixelRatio()/(2*Math.tan(this.camera.fov*Math.PI/360)),this.ui&&this.ui.mapOpen&&this.ui.sizeMap()}requestTile(){if(this.tilePending)return;let e=this.player?this.player.pos:{x:Qe.start.x,z:Qe.start.z},t=Math.round(e.x/100)*100,i=Math.round(e.z/100)*100;this.tilePending=!0,this.pool.request({kind:"map",S:384,cx:t,cz:i,extent:768},50,n=>{this.tilePending=!1,this.ui.setTile(n)})}error(e,t){this.ui.error(e,t),e==="Interrupted"&&this.ui.castFail()}chat(e,t){this.ui.chat(e,t)}fct(e,t,i,n){this.ui.fct(e,t,i,n)}shake(e){this.camRig.shakeT=Math.max(this.camRig.shakeT,e)}addMob(e){this.mobs.push(e),this.scene.add(e.root)}removeMob(e,t){let i=this.mobs.indexOf(e);i>=0&&this.mobs.splice(i,1),this.scene.remove(e.root),e.dispose(),this.spawns.released(e,t),this.player.target===e&&this.setTarget(null),this.hovered===e&&(this.hovered=null)}setTarget(e){let t=this.player;t.target!==e&&(t.target&&(t.target.hover=!1),t.target=e,e||(t.autoAttack=!1))}nearestEnemy(e,t){let i=null,n=1e9;for(let a of this.mobs){if(a.dead)continue;let r=a.pos.x-e.pos.x,o=a.pos.z-e.pos.z,l=Math.hypot(r,o);if(l>t)continue;let h=(Math.sin(e.yaw)*r+Math.cos(e.yaw)*o)/(l||1),c=l*(h>.3?1:2.2)*(a.state==="combat"&&a.target===e?.6:1);c<n&&(n=c,i=a)}return i}tabTarget(){let e=this.player,t=this.mobs.filter(n=>!n.dead&&Math.hypot(n.pos.x-e.pos.x,n.pos.z-e.pos.z)<40).map(n=>{let a=n.pos.x-e.pos.x,r=n.pos.z-e.pos.z,o=Math.hypot(a,r),l=(Math.sin(this.camRig.yaw)*a+Math.cos(this.camRig.yaw)*r)/(o||1);return{m:n,s:o*(l>.2?1:3)}}).sort((n,a)=>n.s-a.s).map(n=>n.m);if(!t.length)return this.error("No enemies nearby.");let i=t.indexOf(e.target);this.setTarget(t[(i+1)%t.length])}pickMob(e,t){let i=new re(e/innerWidth*2-1,-(t/innerHeight)*2+1);this.ray.setFromCamera(i,this.camera);let n=this.ray.ray,a=new A,r=null,o=1e9;for(let l of this.mobs){a.set(l.pos.x,l.root.position.y+l.height*.5,l.pos.z);let h=a.clone().sub(n.origin).dot(n.direction);if(h<0||h>160)continue;let c=Math.max(l.radius*1.3,l.height*.45)+.15;n.distanceSqToPoint(a)<c*c&&h<o&&(o=h,r=l)}return r}clickSelect(e,t,i){if(!this.entered)return;if(this.atHome){const target=this.room.pick(e,t);this.hearth.activate(target,e,t);return;}let n=this.ui.plateAt(e,t)||this.pickMob(e,t);if(n&&n.dead){i&&n.lootable&&!n.looted&&this.player.lootCorpse(n);return}n?this.setTarget(n):i||this.setTarget(null)}hover(e,t){if(this.atHome){const target=this.room.pick(e,t);this.hearth.hover(target,e,t);return;}let i=performance.now();if(i-this.hoverT<50)return;this.hoverT=i;let n=this.ui.plateAt(e,t)||this.pickMob(e,t);this.hovered&&this.hovered!==n&&(this.hovered.hover=!1),this.hovered=n,n&&(n.hover=!0),this.canvas.classList.toggle("hov",!!n)}useAbility(e){if(this.atHome||!this.entered||!allowedAbility(this.player,e))return;let t=this.player;
     if (t.casting?.id === "mount") t.interruptCast();
     t.dismount(true);
     const previous={auto:t.autoAttack,cast:t.casting,cooldown:t.cd[e],gcd:t.gcd};
@@ -9107,7 +9119,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
       if(!i.mapOpen&&e==="Escape")return this.hearth.close();
       if(!i.mapOpen&&(e==="ArrowLeft"||e==="ArrowRight"))return this.hearth.step(e==="ArrowLeft"?-1:1);
       if(!["KeyJ","Escape"].includes(e))return;
-    }if(e==="KeyT")return this.handContext?.mode==="Skills"?closeHandPanel(this):showHandPanel(this,"Skills");if(e==="Escape"&&this.handContext)return closeHandPanel(this);if(e==="KeyJ")return i.toggleMap();
+    }if(e==="KeyT")return this.handContext?.mode==="Skills"?closeHandPanel(this):showHandPanel(this,"Skills");if(e==="Escape"&&this.handContext)return closeHandPanel(this);if(e==="KeyJ"){if(this.atHome)this.hearth.hover();return i.toggleMap();}
     if(e==="Escape" && this.player.casting?.id==="mount") return this.player.interruptCast();
     if(e==="KeyV"){
       if(this.entered&&!i.mapOpen&&i.e.help.hidden)this.player.toggleMount();
@@ -9319,7 +9331,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
       p.anim.update(dt,p.st);
       this.camera.updateMatrixWorld();
       this.messages?.update();
-      this.renderer.render(this.room.scene,this.camera);
+      this.room.render();
       if(this.ui.mapOpen)this.ui.drawWorldMap();
       return;
     }
@@ -9361,7 +9373,7 @@ class CharacterSwitcher {
     this.open = false;
     this.flight = null;
     const onKey = event => {
-      if(event.target?.closest?.("input,textarea,select,#messagesWindow") || !heroElement("characterGate").hidden || !heroElement("familyBlock").hidden)return;
+      if(event.target?.closest?.("input,textarea,select,#messagesWindow,.learn-dialog") || !heroElement("characterGate").hidden || !heroElement("familyBlock").hidden)return;
       const ctrl = event.key === "Control";
       if (!this.open && !this.flight) {
         if (!ctrl || event.type !== "keydown" || event.repeat || !this.show()) return;
@@ -9406,7 +9418,7 @@ class CharacterSwitcher {
     const g = this.game;
     if(!g.started||!g.entered||!g.ui.e.help.hidden||g.ui.mapOpen||g.player.dead||this.flight)return false;
     if(!g.atHome&&g.player.inCombat){g.error("Leave combat before switching Hands.");return false;}
-    closeHandPanel(g);
+    closeHandPanel(g);g.hearth?.hover();
     this.others=livingHands().filter(r=>r.profile.id!==g.profile.id);
     if(!g.atHome)this.others.unshift(operatorRecord);
     const holdGlider = g.player.glide && g.input.keys.has("Space");
@@ -9533,11 +9545,14 @@ class CharacterSwitcher {
     g.ui.loot.close(false);g.ui.inventory.toggle(false);g.ui.togglePanel("arsenal",false);
     if(g.lab.open)g.ui.togglePanel("lab",false);
     g.ui.showDeath(false);g.input.unlock();g.input.keys.clear();
-    this.flight = { record, from: g.camRig.pivot.clone(), elapsed: 0, arrived: false,
+    const portal=g.atHome?g.room.portalFor(id):null;
+    if(g.atHome)g.hearth.close();
+    this.flight = { record, portal, from: g.camRig.pivot.clone(), elapsed: 0, arrived: false,
       start: g.camera.position.clone(), startRotation: g.camera.quaternion.clone(),
       reduced: matchMedia("(prefers-reduced-motion: reduce)").matches };
     this.overlay.hidden = false;
     this.overlay.classList.add("flying");
+    this.overlay.classList.toggle("through-window",!!portal);
     this.overlay.style.opacity = "0";
     document.body.classList.add("switching-hero");
   }
@@ -9616,11 +9631,12 @@ class CharacterSwitcher {
     const g = this.game, f = this.flight;
     if (!f) return;
     const ease = x => { x = $s(x, 0, 1); return x * x * (3 - 2 * x); };
-    const rise = f.reduced ? .18 : .74, descend = f.reduced ? .18 : .78;
+    const rise=f.reduced ? .18 : f.portal ? .95 : .74;
+    const descend=f.reduced ? .18 : f.portal ? .42 : .78;
     const cam = g.camera;
     g.pool.pump(16);
 
-    // A fully opaque cloud frame is painted before the destination is built.
+    // The overlay covers the change of scene while terrain loads.
     if (!f.arrived && f.elapsed >= rise) {
       this.activate(f);
       f.elapsed = 0;
@@ -9628,24 +9644,35 @@ class CharacterSwitcher {
     const waiting = f.arrived && f.elapsed === 0 && !g.atHome && !g.terrain.readyAround(f.to.x, f.to.z, 80);
     if (!waiting) f.elapsed += Math.min(dt, .1);
 
-    const focus = f.arrived ? f.to : f.from;
-    const followPosition = f.arrived ? f.end : f.start;
-    const followRotation = f.arrived ? f.endRotation : f.startRotation;
-    const altitude = f.arrived ? 1 - $s(f.elapsed / descend, 0, 1) : $s(f.elapsed / rise, 0, 1);
-    const overheadMix = f.reduced ? 0 : ease(altitude);
-    // Wisps appear first. Deeper in the bank, mist fills the gaps between them.
-    const cloudCover = ease((altitude - .26) / .64);
-    const mist = ease((altitude - .59) / .36);
-    // Both endpoints of this vertical move belong to the same character.
-    // A tiny horizontal offset preserves the follow camera's compass heading overhead.
-    cam.position.set(focus.x + (followPosition.x - focus.x) * .001,
-      focus.y + 32, focus.z + (followPosition.z - focus.z) * .001);
-    cam.lookAt(focus);
-    cam.quaternion.slerp(followRotation, 1 - overheadMix);
-    cam.position.lerp(followPosition, 1 - overheadMix);
-    this.overlay.style.setProperty("--depth", String(altitude));
-    this.overlay.style.setProperty("--mist", String(mist));
-    this.overlay.style.opacity = String(cloudCover);
+    if(f.portal){
+      if(!f.arrived){
+        const t=$s(f.elapsed/rise,0,1);
+        g.room.enterPortal(f,ease(t));
+        this.overlay.style.opacity=String(ease((t-.58)/.42));
+      }else{
+        // Reveal the normal chase camera directly behind the incoming Hand.
+        this.overlay.style.opacity=String(1-ease(f.elapsed/descend));
+      }
+    }else{
+      const focus = f.arrived ? f.to : f.from;
+      const followPosition = f.arrived ? f.end : f.start;
+      const followRotation = f.arrived ? f.endRotation : f.startRotation;
+      const altitude = f.arrived ? 1 - $s(f.elapsed / descend, 0, 1) : $s(f.elapsed / rise, 0, 1);
+      const overheadMix = f.reduced ? 0 : ease(altitude);
+      // Wisps appear first. Deeper in the bank, mist fills the gaps between them.
+      const cloudCover = ease((altitude - .26) / .64);
+      const mist = ease((altitude - .59) / .36);
+      // Both endpoints of this vertical move belong to the same character.
+      // A tiny horizontal offset preserves the follow camera's compass heading overhead.
+      cam.position.set(focus.x + (followPosition.x - focus.x) * .001,
+        focus.y + 32, focus.z + (followPosition.z - focus.z) * .001);
+      cam.lookAt(focus);
+      cam.quaternion.slerp(followRotation, 1 - overheadMix);
+      cam.position.lerp(followPosition, 1 - overheadMix);
+      this.overlay.style.setProperty("--depth", String(altitude));
+      this.overlay.style.setProperty("--mist", String(mist));
+      this.overlay.style.opacity = String(cloudCover);
+    }
     g.sky.mesh.position.copy(cam.position);
     g.renderer.render(g.atHome?g.room.scene:g.scene, cam);
     if (f.arrived && f.elapsed >= descend) {
@@ -9653,7 +9680,7 @@ class CharacterSwitcher {
       this.overlay.style.removeProperty("--depth");
       this.overlay.style.removeProperty("--mist");
       this.flight = null;
-      this.overlay.classList.remove("flying");
+      this.overlay.classList.remove("flying","through-window");
       document.body.classList.remove("switching-hero");
       this.close();
     }
@@ -9794,11 +9821,8 @@ function hearthButton(label,action,disabled=false){
   const b=document.createElement("button");b.type="button";b.className="hearth-action";b.textContent=label;b.disabled=disabled;b.onclick=action;return b;
 }
 function hearthText(text,tag="p"){const el=document.createElement(tag);el.textContent=text;return el;}
-// The same symbols mark physical objects and their keyboard-accessible labels.
 const hearthSymbols={
-  hall:"M3 21V10c0-4 3-7 9-9 6 2 9 5 9 9v11H3ZM7 21V10q0-3 5-6 5 3 5 6v11M12 5v16M7 12h10",
-  grove:"M4 20 17 7M7 17C0 3 15 6 21 2c-1 6 1 19-14 15ZM11 13V9m0 4h5",
-  forge:"M2 7h6V5h14l-2 5-5 2-1 4 5 2v2H5v-2l5-2-1-4Q3 11 2 7ZM8 7v3h12",
+  lock:"M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3m-4 5v2",
   magic:"m12 1 3 8 7 3-7 3-3 8-3-8-7-3 7-3ZM5 4l1 2m12 12 1 2m0-16-1 2M6 18l-1 2",
   Relic:emptyGearIcons.Trinket,Hands:emptyGearIcons.Gloves,Jewelry:emptyGearIcons.Ring,Anvil:emptyGearIcons.Weapon,
   Garden:"M12 21V10Q12 4 3 4q0 8 9 8m0 4q0-9 9-9 0 9-9 9Zm-6 5h12",
@@ -9807,12 +9831,10 @@ const hearthSymbols={
   Sewing:"M3 21 15 5q6-5 6-2 0 3-3 5L3 21Zm14-14 2-2M7 7C1 0 0 17 14 9c10-7 9 14-1 11",
   Scribing:"M3 21 17 7M8 16v-6l7-7 7-1-2 8-3 2-3-1 1 2-3 3Zm5 5h9",
   Runic:"M12 2 3 19h18L12 2Zm0 6 3 5-3 3-3-3Zm0 8v6",
-  plus:"M12 4v16M4 12h16",lock:"M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3m-4 5v2",
   Journal:"M12 6Q6 2 2 4v15q5-2 10 1 5-3 10-1V4q-4-2-10 2v14",
   Atlas:"M2 6 8 3l8 3 6-3v15l-6 3-8-3-6 3ZM8 3v15m8-12v15",
   Messages:"M2 5h20v14H2Zm0 1 10 8L22 6",
   coin:"M12 2a10 10 0 1 0 .01 0M12 6l4 6-4 6-4-6Z",
-  left:"M15 5 8 12l7 7",right:"M9 5l7 7-7 7"
 };
 function gameSymbol(path){
   const ns="http://www.w3.org/2000/svg",svg=document.createElementNS(ns,"svg"),line=document.createElementNS(ns,"path");
@@ -9821,12 +9843,7 @@ function gameSymbol(path){
   line.setAttribute("stroke-width","1.5");line.setAttribute("stroke-linecap","round");line.setAttribute("stroke-linejoin","round");
   svg.append(line);return svg;
 }
-const baseRooms=[
-  {name:"Window Hall",icon:"hall",hint:"Select a window to enter the world."},
-  {name:"Garden",icon:"grove",hint:"Grow food, brew tonics and work with wood or cloth."},
-  {name:"Forge",icon:"forge",hint:"Smith and repair gear or shape a piece of jewelry."},
-  {name:"Arcanum",icon:"magic",hint:"Write scrolls, identify finds and enchant gear."}
-];
+const baseRooms=["Window Hall","Garden","Forge","Arcanum"].map(name=>({name}));
 const stationNames={Relic:"Relics",Scribing:"Scribe’s table",Runic:"Runic table",Jewelry:"Jeweler’s bench",Anvil:"Anvil",Woodworking:"Woodworking"};
 function craftAtStation(g,station,index){
   const recipe=recipes[station]?.[index];
@@ -9840,43 +9857,56 @@ function craftAtStation(g,station,index){
   g.activity.add("Crafted",g.player,null,{item,quantity:1});
   return true;
 }
+// Flip the popup at the viewport edges while leaving the pointer unobstructed.
+function placeNear(element,x,y,width=0,height=0){
+  const gap=17,w=element.offsetWidth,h=element.offsetHeight;
+  const left=x+width+gap+w>innerWidth-10?x-gap-w:x+width+gap;
+  const top=y+height+gap+h>innerHeight-10?y-gap-h:y+height+gap;
+  element.style.left=Math.max(10,Math.min(innerWidth-w-10,left))+"px";
+  element.style.top=Math.max(10,Math.min(innerHeight-h-10,top))+"px";
+}
 function setupStations(g,creator){
   const panel=heroElement("stationPanel"),view=heroElement("stationContent"),nav=heroElement("hearthNav");
-  const tools=heroElement("hearthTools"),pins=heroElement("roomPins"),room=g.room;
-  let current=null,recipeIndex=0;
-  function iconButton(icon,label,fn,title=label){
-    const button=hearthButton("",fn);
-    button.append(gameSymbol(hearthSymbols[icon]));
-    if(label)button.append(hearthText(label,"span"));
-    button.setAttribute("aria-label",title);button.title=title;return button;
-  }
-  function show(name){
+  const tools=heroElement("hearthTools"),keys=heroElement("stationKeys"),room=g.room;
+  const tip=heroElement("roomTip"),shade=heroElement("stationShade");
+  let current=null,recipeIndex=0,anchor,aimed;
+  function show(name,x,y){
     if(!g.atHome||g.switcher.flight)return;
-    current=name;recipeIndex=0;panel.hidden=false;panel.scrollTop=0;render();
+    hover();current=name;recipeIndex=0;
+    const expanded=["Journal","Hands","Anvil","Runic"].includes(name)||recipes[name]?.length>1;
+    panel.classList.toggle("expanded",expanded);
+    panel.style.left=panel.style.top="";
+    shade.hidden=!expanded;
+    anchor=expanded?null:{x,y};
+    panel.hidden=false;panel.scrollTop=0;render();
+    heroElement("stationClose").focus({preventScroll:true});
+  }
+  function position(){
+    if(anchor)placeNear(panel,anchor.x,anchor.y);
   }
   function close(){
-    current=null;panel.hidden=true;hover();sync();g.canvas.focus();
-  }
-  function sync(){
-    purseCount.textContent=family.purse;
-    for(const target of room.stations){
-      target.button.setAttribute("aria-pressed",String(target.station===current));
-    }
+    current=null;anchor=null;shade.hidden=panel.hidden=true;hover();g.canvas.focus();
   }
   function change(action){
     if(!g.atHome||g.switcher.flight||panel.hidden)return;
     action();if(persistFamily())render();
   }
   function render(){
-    sync();
-    heroElement("stationRoom").textContent=baseRooms[room.index].name;
+    purseCount.textContent=family.purse;
+    const heading=heroElement("stationRoom");
+    heading.textContent=current==="Garden"?"Bramble plot":baseRooms[room.index].name;
+    if(!anchor)heading.prepend(gameSymbol(hearthSymbols[current]));
     heroElement("stationTitle").textContent=stationNames[current]??current;view.replaceChildren();
-    const text=t=>view.append(hearthText(t)),btn=(t,fn,disabled)=>view.append(hearthButton(t,fn,disabled));
+    let column=view;
+    function nextColumn(){column=document.createElement("section");view.append(column);}
+    const text=t=>column.append(hearthText(t)),btn=(t,fn,disabled)=>column.append(hearthButton(t,fn,disabled));
     const f=family,alive=livingHands(),v=f.vault;
     if(current==="Hands"){
+      nextColumn();
       text(alive.length+" / "+handCapacity()+" living · Recruits start at level "+(f.relic==="won"?5:1));
-      for(const r of alive)view.append(handChoice(r,()=>g.switcher.choose(r.profile.id)));
+      for(const r of alive)column.append(handChoice(r,()=>g.switcher.choose(r.profile.id)));
       btn("Create a Hand",creator,alive.length>=handCapacity());
+      nextColumn();column.append(hearthText("Windows","h3"));
       if(handCapacity()===1)text("A Hand reaching level 5 opens the second window.");
       if(handCapacity()<3)text("Defeat the Ash Warden to open the third window.");
       if(alive.length)text("Hold Ctrl to switch Hands outside combat.");
@@ -9884,18 +9914,19 @@ function setupStations(g,creator){
     }else if(recipes[current]){
       const list=recipes[current],[output,cost]=list[recipeIndex];
       if(list.length>1){
-        const select=document.createElement("select");select.setAttribute("aria-label","Recipe");
+        nextColumn();
         for(const [i,[id,parts]] of list.entries()){
           const source=id==="hearth_roast"?" · "+inventoryItems[Object.keys(parts)[0]].name:"";
-          select.add(new Option(inventoryItems[id].name+source,i));
+          const entry=hearthButton(inventoryItems[id].name+source,()=>{recipeIndex=i;render();view.querySelector('[aria-pressed="true"]').focus({preventScroll:true});});
+          entry.setAttribute("aria-pressed",String(i===recipeIndex));column.append(entry);
         }
-        select.value=recipeIndex;select.onchange=()=>{recipeIndex=Number(select.value);render();};view.append(select);
       }
-      view.append(hearthText(inventoryItems[output].name,"h3"));
+      if(!anchor)nextColumn();
+      column.append(hearthText(inventoryItems[output].name,"h3"));
       const item=inventoryItems[output];
       if(item.stats)text(Object.entries(item.stats).map(([key,n])=>"+"+n+" "+key).join(" · "));
       if(output==="escape_scroll")text(item.flavor);
-      view.append(hearthText("Materials at home","small"));
+      column.append(hearthText("Materials at home","small"));
       const needs=document.createElement("div");let ready=true;
       for(const [id,n] of Object.entries(cost)){
         const have=v[id]??0,line=document.createElement("div");line.className="ingredients";
@@ -9904,12 +9935,12 @@ function setupStations(g,creator){
       }
       const verb={Scribing:"Write scroll",Runic:"Enchant band",Woodworking:"Cut plank",Anvil:"Forge boots",Jewelry:"Shape band"}[current]??"Craft";
       const make=hearthButton(verb,()=>change(()=>craftAtStation(g,current,recipeIndex)),!ready);
-      make.classList.add("craft");view.append(needs,make);
+      make.classList.add("craft");column.append(needs,make);
       text((v[output]??0)+" at home · Collect at any mailbox.");
       if(!ready)text("Send materials to the Operator from a mailbox.");
       if(current==="Runic"||current==="Anvil"){
-        view.append(hearthText(current==="Anvil"?"Repairs":"Identify & disenchant","h3"));
-        const before=view.childElementCount;
+        nextColumn();column.append(hearthText(current==="Anvil"?"Repairs":"Identify & disenchant","h3"));
+        const before=column.childElementCount;
         for(const [id,n] of Object.entries(v)){
           const item=inventoryItems[id];if(!item||n<1)continue;
           if(current==="Anvil"&&item.wear){
@@ -9924,7 +9955,7 @@ function setupStations(g,creator){
             if(essence)btn("Disenchant "+item.name+" · +1 "+inventoryItems[essence].name,()=>change(()=>{v[id]--;storeAmount(v,essence,1);}));
           }
         }
-        if(view.childElementCount===before)text(current==="Anvil"?"Send worn gear here for repair.":"Send unknown items or enchanted gear here.");
+        if(column.childElementCount===before)text(current==="Anvil"?"Send worn gear here for repair.":"Send unknown items or enchanted gear here.");
       }
     }else if(current==="Garden"){
       text("Bramble seeds at home · "+(v.berry_seed??0));
@@ -9937,54 +9968,133 @@ function setupStations(g,creator){
       text("The Ash Warden · "+Math.min(2,count)+"/2 Hands have reached level 10.");
       text(f.relic==="won"?"New Hands start at level 5. The third window is open.":f.relic==="summoned"?"The Warden waits at the Old Bell Cairn (−480, 120).":"Defeat the Warden at the Old Bell Cairn to open a third window and start future Hands at level 5.");
       if(f.relic==="dormant")btn("Summon the Ash Warden",()=>change(()=>f.relic="summoned"),count<2);
-    }else if(current==="Journal")for(const q of quests){view.append(hearthText(q.name,"h3"));text(q.story);text(f.turned.includes(q.id)?"Delivered":Math.min(q.goal,credit(q))+"/"+q.goal+" · "+q.who+" ("+q.x+", "+q.z+")");}
+    }else if(current==="Journal")for(const q of quests){
+      nextColumn();column.append(hearthText(q.name,"h3"));text(q.story);
+      text(f.turned.includes(q.id)?"Delivered":Math.min(q.goal,credit(q))+"/"+q.goal+" · "+q.who+" ("+q.x+", "+q.z+")");
+    }
+    position();
   }
-  function activate(target){
+  function activate(target,x,y){
     if(!g.atHome||g.switcher.flight||!heroElement("characterGate").hidden||g.ui.mapOpen)return;
-    if(!target)return close();
+    hover();
+    if(!target||!shade.hidden)return close();
     if(target.handId)return g.switcher.choose(target.handId);
-    if(target.open)return creator();
-    show(target.station);
+    if(target.open){close();return creator();}
+    show(target.station,x,y);
   }
-  function hover(target){
-    g.canvas.style.cursor=target?"pointer":"";
-    for(const entry of room.stations)entry.button?.classList.toggle("aimed",entry===target);
+  function hover(target,x,y){
+    if(!shade.hidden||g.switcher.flight||g.switcher.open||!heroElement("characterGate").hidden||g.ui.mapOpen)target=null;
+    if(target!==aimed){
+      aimed=target;room.highlight(target);
+      g.canvas.style.cursor=target?"pointer":"";
+      tip.hidden=!target;
+      if(target){
+        tip.replaceChildren(hearthText(target.label??stationNames[target.station]??target.station,"strong"));
+        if(target.detail)tip.append(hearthText(target.detail,"small"));
+      }
+    }
+    if(target)placeNear(tip,x,y);
   }
-  function step(direction){go((room.index+direction+baseRooms.length)%baseRooms.length);}
+  function step(direction){go(room.index+direction);}
   function go(index,instant=false){
-    if(!instant&&(!g.atHome||g.switcher.flight||g.ui.mapOpen||!heroElement("characterGate").hidden))return;
-    room.move(index,instant);
-    const info=baseRooms[index];
-    heroElement("roomTitle").textContent=info.name;
-    heroElement("hearthHint").textContent=!index&&!livingHands().length?"Choose the glowing window to create your first Hand.":info.hint;
-    tabs.forEach((b,i)=>b.setAttribute("aria-current",String(index===i)));
-    pins.replaceChildren();
+    if(!baseRooms[index]||!instant&&(!g.atHome||g.switcher.flight||g.ui.mapOpen||!heroElement("characterGate").hidden))return;
+    close();room.move(index,instant);
+    heroElement("roomTitle").textContent=baseRooms[index].name;
+    purseCount.textContent=family.purse;
+    keys.replaceChildren();
     for(const entry of room.stations){
       const label=entry.label??stationNames[entry.station]??entry.station;
-      const b=iconButton(entry.icon??entry.station,label,()=>activate(entry),entry.title??label);
-      if(entry.station==="Hands")b.classList.add(entry.open?"invite":entry.handId?"occupied":"sealed");
-      entry.button=b;pins.append(b);
+      const b=hearthButton([label,entry.detail].filter(Boolean).join(" · "),()=>activate(entry,...room.screenPoint(entry.point)));
+      b.onfocus=()=>hover(entry,...room.screenPoint(entry.point));b.onblur=()=>hover();keys.append(b);
     }
-    close();room.camera(0);
+    for(const [i,b] of [...nav.children].entries()){
+      const destination=baseRooms[index+(i?1:-1)];
+      b.hidden=!destination;
+      if(destination){
+        b.setAttribute("aria-label","Go to "+destination.name);
+        b.title=destination.name;
+      }
+    }
+    room.camera(0);
   }
   const purse=hearthText("","span"),purseCount=hearthText("","strong");
   purse.className="purse";purse.title="Operator’s copper";
-  purse.append(gameSymbol(hearthSymbols.coin),purseCount);
-  tools.append(purse,iconButton("Hands","Hands",()=>show("Hands")),iconButton("Journal","Journal",()=>show("Journal")),
-    iconButton("Atlas","Atlas",()=>g.ui.toggleMap(true),"Atlas · J"),
-    iconButton("Messages","Messages",()=>g.messages.toggleLibrary(),"Messages · N"));
-  const tabs=baseRooms.map((r,i)=>iconButton(r.icon,r.name,()=>go(i)));
-  const prev=iconButton("left","",()=>step(-1),"Previous room · ←"),next=iconButton("right","",()=>step(1),"Next room · →");
-  prev.classList.add("room-step");next.classList.add("room-step");
-  nav.append(prev,...tabs,next);
-  heroElement("stationClose").onclick=close;
-  return {show,go,step,activate,hover,close,refresh(){if(current==="Garden"&&!panel.hidden)render();}};
+  purse.append(gameSymbol(hearthSymbols.coin),purseCount);tools.append(purse);
+  for(const [name,title,action] of [
+    ["Hands","Hands",()=>show("Hands")],["Atlas","Atlas · J",()=>g.ui.toggleMap(true)],
+    ["Messages","Messages · N",()=>g.messages.toggleLibrary()]
+  ]){
+    const button=document.createElement("button");button.type="button";button.title=title;
+    button.setAttribute("aria-label",title);button.append(gameSymbol(hearthSymbols[name]));button.onclick=action;tools.append(button);
+  }
+  for(const direction of [-1,1]){
+    const b=document.createElement("button");b.type="button";
+    b.innerHTML='<svg viewBox="0 0 86 60" aria-hidden="true"><path d="M3 30 17 20H48L39 3 82 30 39 57 48 40H17Z" fill="#57351e" stroke="#291608" stroke-width="5"/><path d="M3 30 17 20H48L39 3 82 30 39 57 48 40H17Z" fill="currentColor" stroke="#fff1ba" stroke-width="2"/><path d="M9 30H77L45 51 52 37H19Z" fill="#bc7b32"/><path d="M20 30H60L54 23 68 30 54 37 60 30" fill="#81502a" stroke="#81502a" stroke-width="2"/></svg>';
+    b.onclick=()=>step(direction);nav.append(b);
+  }
+  heroElement("stationClose").onclick=shade.onclick=close;
+  g.canvas.addEventListener("pointerleave",()=>hover());
+  g.canvas.addEventListener("pointerdown",()=>hover());
+  window.addEventListener("blur",()=>hover());
+  window.addEventListener("resize",()=>{hover();position();});
+  return {go,step,activate,hover,close,refresh(){if(current==="Garden"&&!panel.hidden)render();}};
 }
 
-// Each cutaway is built in local coordinates. Batch the fixed geometry by station
-// so a ray hit and the projected label always resolve to the same action.
+// Render a single white silhouette for the whole station. Expanding it in
+// screen space keeps the rim continuous across the joints in the model.
+function stationOutline(renderer){
+  const mask=new qi(1,1,{depthBuffer:false}),silhouette=new co(),overlay=new co();
+  silhouette.background=new me(0);
+  const white=new Rt({toneMapped:false,depthTest:false,depthWrite:false});
+  const uniforms={maskMap:{value:mask.texture},pixel:{value:new re()},strength:{value:0}};
+  const material=new Vt({
+    uniforms,transparent:true,depthTest:false,depthWrite:false,
+    vertexShader:`varying vec2 coord;
+      void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+    fragmentShader:`varying vec2 coord;
+      uniform sampler2D maskMap;
+      uniform vec2 pixel;
+      uniform float strength;
+      void main(){
+        float center=texture2D(maskMap,coord).r;
+        float rim=0.,halo=0.;
+        for(int i=0;i<12;i++){
+          float a=float(i)*.5235988;
+          vec2 offset=vec2(cos(a),sin(a))*pixel;
+          rim=max(rim,texture2D(maskMap,coord+offset*(1.+strength*1.6)).r);
+          halo+=texture2D(maskMap,coord+offset*5.).r+texture2D(maskMap,coord+offset*9.).r;
+        }
+        float edge=(1.-center)*rim;
+        float alpha=clamp(.09*center+edge+(1.-center)*halo*.046,0.,1.);
+        gl_FragColor=vec4(mix(vec3(1.,.61,.12),vec3(1.,.93,.62),edge),alpha*strength);
+      }`
+  });
+  const quad=new we(new Hn(2,2),material);
+  quad.frustumCulled=false;overlay.add(quad);
+  let sources=[],last;
+  return function draw(camera,target,meshes,amount){
+    if(last!==target){
+      last=target;silhouette.clear();
+      sources=meshes.filter(m=>m.userData===target&&!m.material.map);
+      for(const src of sources){
+        const copy=new we(src.geometry,white);copy.matrixAutoUpdate=false;silhouette.add(copy);
+      }
+    }
+    sources.forEach((src,i)=>{
+      silhouette.children[i].matrix.copy(src.matrixWorld);
+      silhouette.children[i].visible=src.visible;
+    });
+    mask.setSize(innerWidth,innerHeight);
+    uniforms.pixel.value.set(1/innerWidth,1/innerHeight);uniforms.strength.value=amount;
+    renderer.setRenderTarget(mask);renderer.render(silhouette,camera);
+    renderer.setRenderTarget(null);
+    const clear=renderer.autoClear;
+    renderer.autoClear=false;renderer.render(overlay,camera);renderer.autoClear=clear;
+  };
+}
+
 function createWindowRoom(g,preview){
-  const scene=new co(),anchor=new A(0,0,.8),windows=[],stride=24;
+  const scene=new co(),anchor=new A(0,0,.8),windows=[],stride=22;
   const rooms=baseRooms.map((_,i)=>({x:i*stride,targets:[],stations:[],lights:[]}));
   scene.background=new me("#101722");
   const sun=new Oa(0xffe6be,1.8);
@@ -10110,9 +10220,24 @@ function createWindowRoom(g,preview){
     }
     for(const d of sides){
       const x=d*8;
-      box("#35323c",x,.54,0,.51,1.11,8.5);
-      box(wood,x,1.14,0,.56,.15,8.56);
-      for(let k=0;k<7;k++)box(stone,x,.89,k*1.12-3.1,.54,.35,1.09);
+      const passage=!!rooms[index+d];
+      for(const side of sides){
+        const end=passage?1.48:0,length=4.25-end,z=side*(end+length/2);
+        box("#35323c",x,.54,z,.51,1.11,length);
+        box(wood,x,1.14,z,.56,.15,length);
+        const count=passage?3:4;
+        for(let k=0;k<count;k++)box(stone,x,.89,side*(end+length*(k+.5)/count),.54,.35,length/count-.035);
+      }
+      if(passage){
+        // The two halves of the walkway meet midway between adjacent cutaways.
+        const length=stride/2-8,mid=x+d*length/2;
+        box("#302128",mid,-.27,0,length,.49,2.95);
+        for(let k=0;k<6;k++)box(k%2?wood:oak,x+d*(k+.5)*length/6,0,0,length/6-.022,.06,2.85);
+        for(const z of [-1.39,1.39]){
+          box(timber,mid,.13,z,length,.34,.2);box(brass,mid,.32,z,length,.055,.15);
+        }
+        box(brass,x,.048,0,.1,.036,2.63);
+      }
       for(const z of [-1.6,1.46,4.12]){
         box(timber,x,.95,z,.67,1.95,.7);box(oak,x,1.92,z,.78,.14,.8);
         box(brass,x,1.64,z,.72,.08,.74);
@@ -10183,7 +10308,7 @@ function createWindowRoom(g,preview){
       box("#c1a477",x,.57,z+.33,2.85,.1,1.1);
       box(brass,x,.36,z+.841,2.49,.045,.02);
       for(const d of sides)flame(x+d*1.08,.64,z+.67,.76);
-      const canvas=document.createElement("canvas");canvas.width=192;canvas.height=256;
+      const canvas=document.createElement("canvas");canvas.width=384;canvas.height=512;
       const texture=new Ta(canvas);texture.colorSpace=jt;
       const portrait=new we(new Hn(1.7,2.24),new Rt({map:texture,transparent:true,depthWrite:false}));
       portrait.position.set(x,1.81,z+.63);portrait.rotation.x=-.26;portrait.visible=false;
@@ -10194,6 +10319,7 @@ function createWindowRoom(g,preview){
       grille.position.set(x,1.92,z+.44);
       for(const m of [portrait,pane,arch,grille]){m.userData=target;room.targets.push(m);scene.add(m);}
       const glow=pool(x,z+.69,1.9,1.8,1.96,"#57efee");
+      glow.material.depthTest=false;glow.renderOrder=2;
       windows.push({target,glass,grille,portrait,canvas,texture,glow});
     });
   }
@@ -10308,6 +10434,11 @@ function createWindowRoom(g,preview){
   flush();
   const ray=new Lo(),pointer=new re(),screen=new A(),playerShade=pool(0,.8,1,1,.109);
   let index=0,center=0,from=0,elapsed=0,duration=0,time=0;
+  let highlighted,highlightTime=0,outline;
+  function screenPoint(point){
+    screen.copy(point).project(g.camera);
+    return [(1+screen.x)*innerWidth/2,(1-screen.y)*innerHeight/2];
+  }
   function fit(){
     const camera=g.camera,pivot=g.camRig.pivot;
     const span=Math.max(13.15,20.2/camera.aspect);
@@ -10315,22 +10446,21 @@ function createWindowRoom(g,preview){
     pivot.set(center,1,-.33);camera.position.set(center,1+distance*.8,-.33+distance*.6);
     camera.lookAt(pivot);camera.updateMatrixWorld();
     sun.position.set(center-5,13,5);sun.target.position.x=center;
-    const pins=heroElement("roomPins");
-    pins.hidden=elapsed<duration;
-    if(!pins.hidden)for(const entry of rooms[index].stations){
-      if(!entry.button)continue;
-      screen.copy(entry.point).project(camera);
-      entry.button.style.left=(50+50*screen.x)+"%";entry.button.style.top=(50-50*screen.y)+"%";
+    const nav=heroElement("hearthNav");
+    nav.hidden=heroElement("stationKeys").hidden=elapsed<duration;
+    if(!nav.hidden)for(const [i,b] of [...nav.children].entries()){
+      const [x,y]=screenPoint(new A(center+(i?9.58:-9.58),1.06,-.32));
+      b.style.left=$s(x,22,innerWidth-22)+"px";b.style.top=y+"px";
     }
   }
   let aspect;
-  return {scene,anchor,get index(){return index;},get stations(){return rooms[index].stations;},
+  return {scene,anchor,screenPoint,get index(){return index;},get stations(){return rooms[index].stations;},
     refresh(){
       const alive=livingHands();
       for(const [i,portal] of windows.entries()){
         const hand=alive[i],open=!hand&&i===alive.length&&i<handCapacity();
         portal.glass.color.set(hand?"#73abab":open?"#5ee3d7":"#243443");
-        portal.glow.visible=open;portal.grille.visible=!hand;portal.portrait.visible=!!hand;
+        portal.glow.rotation.x=-.97;portal.glow.material.opacity=.38;portal.glow.visible=open;portal.grille.visible=!hand;portal.portrait.visible=!!hand;
         const key=hand&&JSON.stringify([hand.profile,hand.state?.main,hand.state?.off,hand.state?.worn]);
         if(hand&&portal.key!==key){
           const {profile,state}=hand;
@@ -10338,13 +10468,14 @@ function createWindowRoom(g,preview){
           portal.texture.needsUpdate=true;
         }
         portal.key=key;
-        Object.assign(portal.target,{handId:hand?.profile.id,open,icon:hand?"Hands":open?"plus":"lock",
-          label:hand?hand.profile.name:open?"Create a Hand":"Window "+(i+1),
-          title:hand?handSummary(hand).name:open?"Create a Hand":i===1?"Reach level 5 with a Hand":"Defeat the Ash Warden"});
+        Object.assign(portal.target,{handId:hand?.profile.id,open,
+          label:hand?"Enter as "+hand.profile.name:open?"Create a Hand":"Window "+(i+1)+" · Locked",
+          detail:hand?"Level "+(hand.state.level??1)+" "+heroClasses[hand.profile.role].name:open?null:i===1?"Reach level 5 with a Hand":"Defeat the Ash Warden"});
       }
     },
     move(next,instant){
-      index=next;from=center;elapsed=0;aspect=null;
+      if(!rooms[next])return;
+      highlighted=null;index=next;from=center;elapsed=0;aspect=null;
       anchor.x=rooms[index].x;
       duration=instant||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?0:.46+Math.abs(anchor.x-from)/stride*.085;
       if(from===anchor.x)duration=0;
@@ -10365,10 +10496,33 @@ function createWindowRoom(g,preview){
         fit();
       }else if(aspect!==g.camera.aspect){aspect=g.camera.aspect;fit();}
     },
+    highlight(target){
+      highlighted=target;highlightTime=time;
+    },
+    render(){
+      g.renderer.render(scene,g.camera);
+      if(!highlighted||elapsed<duration)return;
+      outline??=stationOutline(g.renderer);
+      outline(g.camera,highlighted,rooms[index].targets,Math.min(1,.24+(time-highlightTime)*6));
+    },
+    portalFor(id){
+      if(index===0&&elapsed>=duration)return windows.find(w=>w.target.handId===id);
+    },
+    enterPortal(f,t){
+      const portal=f.portal,x=portal.portrait.position.x;
+      portal.glow.visible=true;portal.glow.material.opacity=.28+t*.6;
+      portal.glass.color.set("#73abab").lerp(new me("#d6ffff"),t);
+      if(!f.reduced){
+        const focus=f.from.clone().lerp(new A(x,1.92,-2.61),t);
+        g.camera.position.lerpVectors(f.start,new A(x,2.66,1.22),t);
+        g.camera.lookAt(focus);
+      }
+      portal.glow.quaternion.copy(g.camera.quaternion);
+    },
     pick(x,y){
       if(elapsed<duration)return;
       pointer.set(x/innerWidth*2-1,-y/innerHeight*2+1);ray.setFromCamera(pointer,g.camera);
-      return ray.intersectObjects(rooms[index].targets,false)[0]?.object.userData;
+      return ray.intersectObjects(rooms[index].targets,false).find(hit=>hit.object.visible)?.object.userData;
     }};
 }
 
@@ -11909,6 +12063,87 @@ function skillRoute(p,id){
   for(let n=nodeFor(p,id);n;n=nodeFor(p,n[4]))chain.unshift(n);
   return chain;
 }
+// The map transform lives on the Hand panel so balances and purchases can
+// rebuild the nodes without resetting the player's position in the tree.
+function zoomTalents(view,x,y,scale){
+  const next=$s(scale,.55,3),ratio=next/view.scale;
+  view.x=x-(x-view.x)*ratio;view.y=y-(y-view.y)*ratio;view.scale=next;
+}
+function talentViewport(viewport,graph,key,view,hideTip){
+  let drag=null,suppressClick=false;
+  const controls=document.createElement("div");
+  controls.className="tree-zoom";key.append(controls);
+  function control(label,description,fn){
+    const b=hearthButton(label,fn);b.title=description;
+    b.setAttribute("aria-label",description);controls.append(b);return b;
+  }
+  control("−","Zoom out",()=>zoom(view.scale/1.2));
+  const reset=control("100%","Reset view",()=>{view.scale=1;view.x=view.y=0;paint();});
+  control("+","Zoom in",()=>zoom(view.scale*1.2));
+  function paint(){
+    // Always keep part of the tree in reach, even when zoomed out.
+    const extraX=Math.min(viewport.clientWidth,graph.offsetWidth*view.scale)*.72;
+    const extraY=Math.min(viewport.clientHeight,graph.offsetHeight*view.scale)*.72;
+    view.x=$s(view.x,extraX-graph.offsetWidth*view.scale,viewport.clientWidth-extraX);
+    view.y=$s(view.y,extraY-graph.offsetHeight*view.scale,viewport.clientHeight-extraY);
+    graph.style.transform="translate("+view.x+"px,"+view.y+"px) scale("+view.scale+")";
+    reset.textContent=Math.round(view.scale*100)+"%";
+  }
+  function zoom(scale,x=viewport.clientWidth/2,y=viewport.clientHeight/2){
+    hideTip();zoomTalents(view,x,y,scale);paint();
+  }
+  viewport.addEventListener("wheel",event=>{
+    event.preventDefault();event.stopPropagation();
+    const box=viewport.getBoundingClientRect();
+    const dy=event.deltaY*(event.deltaMode===1?16:event.deltaMode===2?box.height:1);
+    zoom(view.scale*Math.exp(-$s(dy,-300,300)*.0018),event.clientX-box.left,event.clientY-box.top);
+  },{passive:false});
+  viewport.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary)return;
+    suppressClick=false;hideTip();
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:view.x,startY:view.y,moved:false};
+    // Keep a press on a skill clickable until it actually turns into a pan.
+    (e.target.closest("button")??viewport).setPointerCapture(e.pointerId);
+  };
+  viewport.onpointermove=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+    if(!drag.moved&&Math.hypot(dx,dy)<5)return;
+    drag.moved=true;viewport.classList.add("panning");hideTip();
+    view.x=drag.startX+dx;view.y=drag.startY+dy;paint();
+  };
+  viewport.onpointerup=viewport.onpointercancel=viewport.onlostpointercapture=e=>{
+    if(drag?.id!==e.pointerId)return;
+    suppressClick=drag.moved;
+    drag=null;viewport.classList.remove("panning");
+  };
+  // Capture before the browser dispatches a click on the original node.
+  viewport.addEventListener("click",event=>{
+    if(suppressClick&&event.detail){event.stopPropagation();event.preventDefault();}
+    suppressClick=false;
+  },true);
+  function reveal(b){
+    const clip=viewport.getBoundingClientRect(),box=b.getBoundingClientRect();
+    if(box.left<clip.left+10||box.right>clip.right-10||box.top<clip.top+10||box.bottom>clip.bottom-30){
+      view.x+=clip.left+clip.width/2-box.left-box.width/2;
+      view.y+=clip.top+clip.height/2-box.top-box.height/2;paint();
+    }
+  }
+  paint();return reveal;
+}
+function talentInfo(p,node){
+  const [id,name,cost,description,parent]=node;
+  const learned=knows(p,id),price=skillPrice(p,node),points=availablePoints(p),funds=p.coins+family.purse;
+  const locked=!!parent&&!knows(p,parent),requires=nodeFor(p,parent)?.[1];
+  const missing=[];
+  if(locked)missing.push("Learn "+requires+" first.");
+  if(points<cost)missing.push("Need "+(cost-points)+" more "+(cost-points===1?"point.":"points."));
+  if(funds<price)missing.push("Need "+(price-funds)+" more copper.");
+  const payment="Pay "+Math.min(p.coins,price)+" from the Hand and "+Math.max(0,price-p.coins)+" from the Operator.";
+  return {id,name,cost,description,price,points,funds,learned,locked,requires,missing:missing.join(" "),payment,
+    priceText:cost+(cost===1?" point":" points")+" · "+price+" copper"};
+}
+
 function drawTalentTree(g,body,selected,button){
   const p=g.player,role=p.role,map=talentMaps[role],nodes=handGraphs[role],points=availablePoints(p);
   const title=heroElement("handPanelTitle"),funds=hearthText("","span");
@@ -11927,6 +12162,54 @@ function drawTalentTree(g,body,selected,button){
   for(const label of ["1 point","3 points","Learned path"])key.append(hearthText(label,"span"));
   const aside=el("tree-details",body,"aside");
   aside.setAttribute("aria-live","polite");
+  const session=g.handContext;
+  const tip=el("game-tip",body);tip.hidden=true;tip.setAttribute("role","tooltip");
+  const hideTip=()=>{tip.hidden=true;};
+  const reveal=talentViewport(scroll,graph,key,session.treeView,hideTip);
+  function describe(id,button){
+    const node=nodeFor(p,id);
+    tip.replaceChildren();tip.hidden=false;
+    if(node){
+      const info=talentInfo(p,node);
+      el("",tip,"strong",info.name);
+      el("",tip,"small",info.learned?"Learned":info.priceText);
+      el("",tip,"p",info.description);
+      if(info.requires&&!info.locked)el("",tip,"small","Requires "+info.requires+" · Learned");
+      if(!info.learned)el(info.missing?"missing":"",tip,"small",info.missing||"Click to learn");
+    }else{
+      const path=map.paths.find(([name])=>name===id);
+      const route=skillRoute(p,path[1]);
+      el("",tip,"strong",id);
+      el("",tip,"small","Specialization preview");
+      el("",tip,"p",route.map(n=>n[1]).join(" → "));
+      el("",tip,"small",route.filter(n=>knows(p,n[0])).length+" / "+route.length+" talents learned");
+    }
+    const rect=button.getBoundingClientRect();
+    placeNear(tip,rect.left,rect.top,rect.width,rect.height);
+  }
+  function buy(id){
+    if(session!==g.handContext||g.switcher.flight||!purchaseSkill(g,id))return;
+    g.ui.inventory.render();showHandPanel(g,"Skills",null,id);
+  }
+  function confirmLearn(node){
+    const info=talentInfo(p,node);
+    if(info.learned||info.missing)return;
+    const dialog=el("learn-dialog",body,"dialog");
+    dialog.setAttribute("aria-labelledby","learnPrompt");
+    el("tree-kicker",dialog,"div",heroClasses[role].name+" · Level "+p.level);
+    el("",dialog,"h3","Learn "+info.name+"?").id="learnPrompt";
+    el("",dialog,"p",info.description);
+    el("learn-price",dialog,"strong",info.priceText);
+    el("",dialog,"small",info.payment);
+    const actions=el("",dialog,"footer");
+    const cancel=hearthButton("Cancel",()=>dialog.close());
+    const learn=hearthButton("Learn "+info.name,()=>{dialog.close();buy(info.id);});
+    learn.classList.add("learn");
+    actions.append(cancel,learn);
+    session.dialog=dialog;dialog.onclose=()=>{session.dialog=null;dialog.remove();};
+    dialog.onkeydown=event=>event.stopPropagation();
+    dialog.showModal();
+  }
   const positions={...map.positions,origin:[500,546]};
   map.paths.forEach(([name],i)=>positions[name]=[177+323*i,68]);
   function place(element,id){
@@ -11959,14 +12242,24 @@ function drawTalentTree(g,body,selected,button){
   el("tree-branches tree-kicker",graph,"div","Specialization previews");
   function option(id,label,cls){
     const b=place(el(cls,graph,"button"),id);
-    b.type="button";b.setAttribute("aria-label",label);b.onclick=()=>inspect(id);buttons.set(id,b);return b;
+    b.type="button";b.setAttribute("aria-label",label);
+    b.onpointerenter=e=>{if(!e.buttons&&e.pointerType!=="touch")describe(id,b);};
+    b.onpointerleave=b.onblur=hideTip;
+    b.onfocus=()=>{
+      if(!b.matches(":focus-visible"))return;
+      reveal(b);describe(id,b);
+    };
+    b.onclick=()=>{
+      hideTip();inspect(id);
+      const node=nodeFor(p,id);if(node)confirmLearn(node);
+    };
+    buttons.set(id,b);return b;
   }
-  for(const [id,name,cost,description,parent] of nodes){
+  for(const [id,name,cost,,parent] of nodes){
     link(id,parent??"origin");
     const learned=knows(p,id),locked=parent&&!knows(p,parent);
     const b=option(id,name+" · "+cost+(cost===1?" point":" points")+(learned?" · learned":locked?" · locked":""),"skillNode");
     b.dataset.type=cost===1?"minor":"major";b.dataset.state=learned?"learned":locked?"locked":"open";
-    b.title=description;
     b.append(icon(id));el("cost",b,"span",learned?"✓":cost);el("skillName",b,"span",name);
   }
   for(const [name,parent] of map.paths){
@@ -11982,15 +12275,8 @@ function drawTalentTree(g,body,selected,button){
       b.setAttribute("aria-pressed",String(key===id));
       edges.get(key).classList.toggle("traced",trace.has(key));
     }
-    const selectedButton=buttons.get(id);
-    // Keep the map scroll local, including when a purchase rebuilds the panel.
-    if(scroll.scrollWidth>scroll.clientWidth){
-      const x=selectedButton.offsetLeft;
-      if(x<scroll.scrollLeft+80||x>scroll.scrollLeft+scroll.clientWidth-80)scroll.scrollLeft=x-scroll.clientWidth/2;
-    }
-    if(scroll.scrollHeight>scroll.clientHeight)scroll.scrollTop=selectedButton.offsetTop-scroll.clientHeight/2;
     aside.replaceChildren();aside.scrollTop=0;
-    const [skill,name,cost,description,parent]=route.at(-1),learned=knows(p,skill);
+    const [skill,name,cost,description]=route.at(-1),learned=knows(p,skill);
     el("tree-kicker",aside,"div",preview?"Specialization preview":(cost===1?"Passive":"Active")+" · "+heroClasses[role].name);
     el("tree-emblem",aside).append(icon(preview?role:skill));
     el("",aside,"h3",preview?id:name);
@@ -11998,40 +12284,38 @@ function drawTalentTree(g,body,selected,button){
       el("",aside,"p",learned?"Path complete. This specialization is a preview and grants no class abilities.":"Select a talent along this path to inspect it. This preview leaves your class unchanged.");
       const list=el("tree-rows",aside);
       for(const [key,title] of route){
-        const b=hearthButton("",()=>{inspect(key);buttons.get(key).focus();});
+        const b=hearthButton("",()=>{inspect(key);reveal(buttons.get(key));buttons.get(key).focus({preventScroll:true});});
         b.classList.add("route");b.append(icon(key),hearthText(title,"span"),hearthText(knows(p,key)?"✓":"→","strong"));list.append(b);
       }
       el("tree-note",aside,"small",route.filter(n=>knows(p,n[0])).length+" / "+route.length+" talents learned");
     }else{
       el("",aside,"p",description);
-      const rows=el("tree-rows",aside),price=skillPrice(p,route.at(-1)),funds=p.coins+family.purse;
+      const rows=el("tree-rows",aside),info=talentInfo(p,route.at(-1));
       function row(label,value,short){
         const r=el("tree-row",rows);
         el("",r,"span",label);el(short?"short":"",r,"strong",value);
       }
-      const locked=parent&&!knows(p,parent);
-      row("Requires",nodeFor(p,parent)?.[1]??"No prior skill",locked);
+      row("Requires",info.requires??"No prior skill",info.locked);
       row(learned?"Points spent":"Talent points",cost,!learned&&points<cost);
-      if(!learned)row("Copper",price,funds<price);
-      const missing=[];
-      if(locked)missing.push("Learn "+nodeFor(p,parent)[1]+" first.");
-      if(points<cost)missing.push("Need "+(cost-points)+" more "+(cost-points===1?"point.":"points."));
-      if(funds<price)missing.push("Need "+(price-funds)+" more copper.");
-      button(learned?"Learned":"Learn "+name,()=>purchaseSkill(g,skill),learned||missing.length>0).classList.add("learn");
-      el("tree-note",aside,"small",learned?"Reset at a mailbox to recover spent points.":missing.join(" ")||"Pay "+Math.min(p.coins,price)+" from the Hand and "+Math.max(0,price-p.coins)+" from the Operator.");
+      if(!learned)row("Copper",info.price,info.funds<info.price);
+      const learn=hearthButton(learned?"Learned":"Learn "+name,()=>buy(skill),learned||!!info.missing);
+      learn.classList.add("learn");aside.append(learn);
+      el("tree-note",aside,"small",learned?"Reset at a mailbox to recover spent points.":info.missing||info.payment);
     }
     if(role==="soldier")showFieldRepairs(g,button);
   }
   inspect(buttons.has(selected)?selected:nodes[0][0]);
 }
 
-function closeHandPanel(g){heroElement("handPanel").hidden=true;g.handContext=null;g.canvas.focus();}
+function closeHandPanel(g){g.handContext?.dialog?.close();heroElement("handPanel").hidden=true;g.handContext=null;g.canvas.focus();}
 function showHandPanel(g,mode,context=null,selected=null){
   const p=g.player,record=g.heroSave.record,panel=heroElement("handPanel"),body=heroElement("handPanelBody");
   if(g.atHome||p.dead||g.switcher.flight||((mode==="Mailbox"||mode==="Nearby Hand")&&!context))return;
   const valid=()=>p===g.player&&!p.dead&&!g.atHome&&!g.switcher.flight&&(!context||context.available(p)&&withinHandReach(p,context));
   if(!valid())return closeHandPanel(g);
-  g.handContext={context,player:p,mode,selected,balance:[p.level,p.coins,family.purse,p.skills.length].join("/")};panel.hidden=false;g.input.unlock();
+  const treeView=mode==="Skills"&&g.handContext?.player===p?g.handContext.treeView:null;
+  g.handContext?.dialog?.close();
+  g.handContext={context,player:p,mode,selected,treeView:treeView??{x:0,y:0,scale:1},balance:[p.level,p.coins,family.purse,p.skills.length].join("/")};panel.hidden=false;g.input.unlock();
   panel.classList.toggle("talentView",mode==="Skills");
   heroElement("handPanelTitle").textContent=mode==="Skills"?heroClasses[p.role].name+" talents":mode;
   body.replaceChildren();

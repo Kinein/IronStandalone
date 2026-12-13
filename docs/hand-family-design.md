@@ -32,6 +32,8 @@ Every Hand can fight, gather any resource, talk to people, and earn XP from disc
 
 A talent purchase is how a Hand learns a skill. A level 1 Hand starts with **three talent points**. Each level above the first adds **two points**, including for recruits starting above level 1. Points carry across levels. Press **T** to inspect and learn talents in the field. Each purchase spends its full point cost and its money price together.
 
+Drag anywhere on the talent map with the left mouse button to pan, including over a node. Scroll to zoom around the pointer. The percentage button resets the view. Hover over a talent to see its effect, price and unmet requirements. Clicking an available talent asks for confirmation. Escape cancels the purchase and keeps the tree open. Learning a talent preserves the current zoom and position.
+
 | Node | What a purchase grants | Talent-point cost |
 |---|---|---|
 | Large circle | An active ability the player can use | Three points, plus money. |
@@ -73,7 +75,7 @@ Every new Hand begins with its own discovery record. The Ranger multiplier appli
 
 ## Possession, combat, and waking up
 
-Only one Hand acts under player control at a time. The player can leave a Hand for the Operator or switch to another living Hand. The camera rises into clouds, changes location while the view is obscured, and descends onto the selected Hand. This preserves the surprise of unexplored terrain between the two locations.
+Only one Hand acts under player control at a time. In the Window Hall, the selected window glows as the camera moves into the portrait and fades into the field. The player can leave a Hand for the Operator or switch to another living Hand. These other transitions use a flight through clouds to keep unexplored terrain hidden.
 
 **Combat follows actual enemy aggro.** A Hand enters combat while at least one hostile creature is actively pursuing or attacking it. Pets and minions count independently. Combat ends immediately when the last such creature disengages and starts waiting. Lingering damage over time can still hurt the active Hand, but it does not keep the combat flag set. Leaving the body and casting Mage exchange both require the Hand to be out of combat.
 
@@ -91,7 +93,7 @@ The grace period gives the player time to orient and move before enemies acquire
 
 ## Rescue, mail, and the Operator's base
 
-Use the room buttons, left and right arrow keys, or a horizontal drag to move the overhead camera. Select a station in the room or click its label. Escape closes the panel.
+Follow the arrows over the passages to move between adjacent rooms. The left and right arrow keys and a horizontal drag also move the overhead camera. Hover over an object to outline it and see its name. Occupied windows show the Hand's name, level and class. Click the object to use it. Short interactions open beside the pointer. Larger panels such as the journal and the anvil open in the center. Escape closes the panel.
 
 | Room | Interactions |
 |---|---|
