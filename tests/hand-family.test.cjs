@@ -9,7 +9,7 @@ const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 const moduleBody = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function boot(){")) + `
   setupFamilyData();
-  globalThis.api = {family, HeroSave, restoreHero, Player:vl, Combat:xl, Game:W0, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
+  globalThis.api = {family, HeroSave, restoreHero, clearFamilySaves, Player:vl, Combat:xl, Game:W0, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     trailsNear, footRunSpeed, Terrain:Go, trailModel, chunkSize:at,
     mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
@@ -33,7 +33,8 @@ function fixture(savedFamily) {
   const listeners = {};
   const window = {addEventListener(type,handler){listeners[type]=handler;}};
   const context = vm.createContext({document,window,console,innerWidth:1280,innerHeight:800,
-    localStorage:{length:0,getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)}});
+    localStorage:{get length(){return storage.size;},key:i=>[...storage.keys()][i]??null,
+      getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}});
   runtime.runInContext(context);
   const api=context.api;
   const noop=()=>{};
@@ -67,6 +68,21 @@ test("possessing a parked Hand restores health, effects and active time",()=>{
   api.tickHand(game,returned,{},.1);
   assert.equal(returned.wake,Infinity);assert.ok(returned.hp<.45);
   api.tickHand(game,returned,{fwd:true},.1);assert.equal(returned.wake,7.9);
+});
+
+test("clearing saves removes family data and prevents a pending save from restoring it",()=>{
+  const {api,game,recruit,possess,storage}=fixture();
+  const hand=possess(recruit("Oak","soldier"));
+  const backup="aldmere.family.v1.old-island",legacy="aldmere.character.v1.legacy";
+  storage.set(backup,"backup");
+  storage.set(legacy,"legacy");
+  storage.set("aldmere.graphics.v1","graphics");
+  storage.set("other-app","unrelated");
+  assert.ok(game.heroSave.write(hand));
+
+  api.clearFamilySaves();
+  assert.equal(game.heroSave.write(hand),false);
+  assert.deepEqual([...storage], [["aldmere.graphics.v1","graphics"],["other-app","unrelated"]]);
 });
 
 test("replacing a weapon returns both displaced items or leaves a full bag untouched",()=>{
@@ -1013,6 +1029,29 @@ test("the family chart preserves each hero's reveal radius, including overlappin
   assert.ok(combined.uncovered(202.5,12.5));
   assert.ok(!combined.uncovered(1202.5,12.5));
   assert.ok(combined.uncovered(2202.5,12.5));
+});
+
+test("God mode reveals landmarks and mailboxes without granting exploration credit",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Oak","soldier"),hand=possess(record);
+  game.landmarkPins=game.gen.poi;
+  const survey=api.surveyFor(game),site=api.discoverySites.find(site=>site.minor);
+  const post=api.mailboxSites.find(site=>site.name==="Castaway Camp");
+  const progress=JSON.stringify(record.state),xp=hand.xp;
+  assert.equal(survey.landmarks(game).includes(site),false);
+  assert.equal(survey.mailboxes().has(post),false);
+
+  game.godMode=true;
+  assert.ok(survey.uncovered(site.x,site.z));
+  assert.ok(survey.landmarks(game).includes(site));
+  assert.ok(survey.mailboxes().has(post));
+  assert.equal(JSON.stringify(record.state),progress);
+  assert.equal(hand.xp,xp);
+
+  game.godMode=false;
+  assert.equal(survey.uncovered(site.x,site.z),false);
+  assert.equal(survey.landmarks(game).includes(site),false);
+  assert.equal(survey.mailboxes().has(post),false);
 });
 
 test("cleared ground shows one anonymous landmark until discovery, even with a duplicate terrain pin",()=>{

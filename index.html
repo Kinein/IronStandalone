@@ -446,6 +446,18 @@ button{font:inherit;color:inherit}
   #mapBox{padding:8px}
   #atlasFoot,#mapInfo{font-size:12px}
 }
+#settings,#clearSaveConfirm{width:min(420px,calc(100vw - 32px));max-height:calc(100dvh - 32px);overflow:auto;padding:20px;color:var(--ink);background:linear-gradient(145deg,#292c2e,#12191b 65%);border:1px solid #aa905f;border-radius:10px;box-shadow:0 15px 65px #000b}
+#settings::backdrop,#clearSaveConfirm::backdrop{background:#070b0dbd}
+#settings header,#settings footer,#clearSaveConfirm footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#settings h2,#clearSaveConfirm h2{margin:0;color:#ffe7a8;font:400 24px/1.2 Marcellus,Georgia,serif}
+#settings fieldset{display:grid;gap:10px;margin:17px 0;padding:12px;border:1px solid var(--edge2);border-radius:5px}
+#settings legend{color:#e8c98f;padding:0 5px}
+#settings label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#settings select{padding:4px 8px;color:var(--ink);background:#161b1b;border:1px solid var(--edge);border-radius:4px}
+#settings p,#clearSaveConfirm p{margin:10px 0;color:var(--dim)}
+#settings .danger,#clearSaveConfirm .danger{color:#ffc0ac;border-color:#a76857}
+#settingsError:empty{display:none}
+#settings #settingsError{color:#ffc0ac}
 #trials{width:min(580px,96vw);max-height:94vh;overflow:auto;padding:20px;color:var(--ink);background:linear-gradient(145deg,#292c2e,#12191b 65%);border:1px solid #aa905f;border-radius:10px;box-shadow:0 15px 65px #000b;font-size:16px}
 #trials::backdrop{background:#070b0de0}
 #trials [hidden]{display:none}
@@ -944,6 +956,40 @@ button{font:inherit;color:inherit}
 </section>
 <div id="conditions"></div><div id="familyTracker"></div>
 <div id="familyBlock" hidden><p id="familyError"></p><button class="go" onclick="location.reload()">Reload game</button></div>
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <header>
+    <h2 id="settingsTitle">Settings</h2>
+    <button class="sbtn" id="settingsClose" type="button" autofocus>Resume · Esc</button>
+  </header>
+  <fieldset>
+    <legend>Graphics</legend>
+    <label>Render scale
+      <select id="renderScale">
+        <option value="0.75">75%</option>
+        <option value="1">100%</option>
+        <option value="1.25">125%</option>
+      </select>
+    </label>
+    <label>Shadows <input id="graphicsShadows" type="checkbox"></label>
+    <label>Grass <input id="graphicsGrass" type="checkbox"></label>
+  </fieldset>
+  <footer>
+    <button class="sbtn" id="settingsOperator" type="button">Return to the Operator</button>
+    <button class="sbtn danger" id="settingsClear" type="button">Clear saves…</button>
+  </footer>
+  <p id="settingsOperatorHint" hidden>Leave combat before returning to the Operator.</p>
+  <p id="settingsError" role="alert"></p>
+</dialog>
+<dialog id="clearSaveConfirm" aria-labelledby="clearSaveTitle" aria-describedby="clearSaveSummary">
+  <form method="dialog">
+    <h2 id="clearSaveTitle">Clear saves?</h2>
+    <p id="clearSaveSummary">Permanently delete the saved family, all Hands, and their progress and backups from this browser.</p>
+    <footer>
+      <button class="sbtn" value="cancel" autofocus>Cancel</button>
+      <button class="sbtn danger" value="clear">Clear saves</button>
+    </footer>
+  </form>
+</dialog>
 <dialog id="trials" aria-labelledby="trialsTitle">
   <header>
     <h2 id="trialsTitle">Player simulation</h2>
@@ -1008,7 +1054,7 @@ button{font:inherit;color:inherit}
       <span id="atlasCount"></span>
     </div>
     <div id="mapTests">
-      <button class="sbtn" id="godMode" aria-pressed="false" title="Invincible · 5× running and riding · Click the map to teleport a Hand">God mode · Off</button>
+      <button class="sbtn" id="godMode" aria-pressed="false" title="Reveal the map · Invincible · 5× travel · Click to teleport">God mode · Off</button>
       <button class="sbtn" id="openTrials">Player simulation</button>
     </div>
     <aside id="notesPanel" hidden aria-label="Map field notes">
@@ -1039,7 +1085,7 @@ button{font:inherit;color:inherit}
       <dt>Q / E</dt><dd>Strafe left / right</dd>
       <dt>Left mouse drag</dt><dd>Orbit the camera</dd>
       <dt>Right mouse drag</dt><dd>Turn the character with the camera · both buttons run</dd>
-      <dt>Left click</dt><dd>Select a mob · Tab cycles enemies · Esc clears</dd>
+      <dt>Left click</dt><dd>Select a mob · Tab cycles enemies</dd>
       <dt>1 · 2</dt><dd>Auto-attack on / off · weapon special (both follow the equipped weapon)</dd>
       <dt>3 – 6</dt><dd>Learned Mage spells · Fireball, Frostbolt, Frost Nova and Arcane Ward</dd>
       <dt>7 · 8</dt><dd>Warrior Whirlwind (melee weapons) · use food or water from the bag</dd>
@@ -1048,6 +1094,7 @@ button{font:inherit;color:inherit}
       <dt>B</dt><dd>Open or close your inventory. Equip weapons from your bag.</dd>
       <dt>T</dt><dd>Open the talent tree. Each level grants two points.</dd>
       <dt>N</dt><dd>Open saved text and voice messages.</dd>
+      <dt>Esc</dt><dd>Open settings or close the current panel.</dd>
       <dt>Hold Ctrl</dt><dd>Hold to choose a living Hand or return to the Operator. Release over a portrait. Enemy pursuit prevents switching.</dd>
       <dt>Space · Shift</dt><dd>Jump · roll in your movement direction</dd>
       <dt>V</dt><dd>Stand still to call your horse. Move, press V again or Esc to cancel. Press V while riding to dismount with your momentum.</dd>
@@ -10828,7 +10875,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
   updateLandmarks(e=!1,t=0){let i=this.player?this.player.pos:Qe.start,n=[];for(let a of this.landmarks){let r=Math.hypot(a.l.x-i.x,a.l.z-i.z);!a.built&&r<1500&&(e||r<t?this.buildLandmark(a):n.push([r,a])),a.group&&(a.group.visible=r<1700);
       if(a.fire&&r<1500)this.campLight.position.copy(a.fire);
     }
-    n.sort((a,r)=>a[0]-r[0]);for(let a=0;a<Math.min(2,n.length);a++)this.buildLandmark(n[a][1]),n[a][1].group.visible=!0}resize(){this.renderer.setSize(innerWidth,innerHeight,!1),this.camera.aspect=innerWidth/innerHeight,this.camera.updateProjectionMatrix(),this.scaleU.value=innerHeight*this.renderer.getPixelRatio()/(2*Math.tan(this.camera.fov*Math.PI/360)),this.ui&&this.ui.mapOpen&&this.ui.sizeMap()}requestTile(){if(this.tilePending)return;let e=this.player?this.player.pos:{x:Qe.start.x,z:Qe.start.z},t=Math.round(e.x/100)*100,i=Math.round(e.z/100)*100;this.tilePending=!0,this.pool.request({kind:"map",S:384,cx:t,cz:i,extent:768},50,n=>{this.tilePending=!1,this.ui.setTile(n)})}error(e,t){this.ui.error(e,t),e==="Interrupted"&&this.ui.castFail()}chat(e,t){this.ui.chat(e,t)}fct(e,t,i,n){this.ui.fct(e,t,i,n)}shake(e){this.camRig.shakeT=Math.max(this.camRig.shakeT,e)}addMob(e){this.mobs.push(e),this.scene.add(e.root)}removeMob(e,t){let i=this.mobs.indexOf(e);i>=0&&this.mobs.splice(i,1),this.scene.remove(e.root),e.dispose(),this.spawns.released(e,t),this.player.target===e&&this.setTarget(null),this.hovered===e&&(this.hovered=null)}setTarget(e){let t=this.player;t.target!==e&&(t.target&&(t.target.hover=!1),t.target=e,e||(t.autoAttack=!1))}nearestEnemy(e,t){let i=null,n=1e9;for(let a of this.mobs){if(a.dead)continue;let r=a.pos.x-e.pos.x,o=a.pos.z-e.pos.z,l=Math.hypot(r,o);if(l>t)continue;let h=(Math.sin(e.yaw)*r+Math.cos(e.yaw)*o)/(l||1),c=l*(h>.3?1:2.2)*(a.state==="combat"&&a.target===e?.6:1);c<n&&(n=c,i=a)}return i}tabTarget(){let e=this.player,t=this.mobs.filter(n=>!n.dead&&Math.hypot(n.pos.x-e.pos.x,n.pos.z-e.pos.z)<40).map(n=>{let a=n.pos.x-e.pos.x,r=n.pos.z-e.pos.z,o=Math.hypot(a,r),l=(Math.sin(this.camRig.yaw)*a+Math.cos(this.camRig.yaw)*r)/(o||1);return{m:n,s:o*(l>.2?1:3)}}).sort((n,a)=>n.s-a.s).map(n=>n.m);if(!t.length)return this.error("No enemies nearby.");let i=t.indexOf(e.target);this.setTarget(t[(i+1)%t.length])}pickMob(e,t){let i=new re(e/innerWidth*2-1,-(t/innerHeight)*2+1);this.ray.setFromCamera(i,this.camera);let n=this.ray.ray,a=new A,r=null,o=1e9;for(let l of this.mobs){a.set(l.pos.x,l.root.position.y+l.height*.5,l.pos.z);let h=a.clone().sub(n.origin).dot(n.direction);if(h<0||h>160)continue;let c=Math.max(l.radius*1.3,l.height*.45)+.15;n.distanceSqToPoint(a)<c*c&&h<o&&(o=h,r=l)}return r}clickSelect(e,t,i){if(!this.entered)return;if(this.atHome){const target=this.room.pick(e,t);this.hearth.activate(target,e,t);return;}let n=this.ui.plateAt(e,t)||this.pickMob(e,t);if(n&&n.dead){i&&n.lootable&&!n.looted&&this.player.lootCorpse(n);return}n?this.setTarget(n):i||this.setTarget(null)}hover(e,t){if(this.atHome){const target=this.room.pick(e,t);this.hearth.hover(target,e,t);return;}let i=performance.now();if(i-this.hoverT<50)return;this.hoverT=i;let n=this.ui.plateAt(e,t)||this.pickMob(e,t);this.hovered&&this.hovered!==n&&(this.hovered.hover=!1),this.hovered=n,n&&(n.hover=!0),this.canvas.classList.toggle("hov",!!n)}useAbility(e){if(this.atHome||!this.entered||!allowedAbility(this.player,e))return;let t=this.player;
+    n.sort((a,r)=>a[0]-r[0]);for(let a=0;a<Math.min(2,n.length);a++)this.buildLandmark(n[a][1]),n[a][1].group.visible=!0}resize(){this.renderer.setSize(innerWidth,innerHeight,!1),this.camera.aspect=innerWidth/innerHeight,this.camera.updateProjectionMatrix(),this.scaleU.value=innerHeight*this.renderer.getPixelRatio()/(2*Math.tan(this.camera.fov*Math.PI/360)),this.ui&&this.ui.mapOpen&&this.ui.sizeMap();if(this.settings?.open)this.settings.drawBackdrop()}requestTile(){if(this.tilePending)return;let e=this.player?this.player.pos:{x:Qe.start.x,z:Qe.start.z},t=Math.round(e.x/100)*100,i=Math.round(e.z/100)*100;this.tilePending=!0,this.pool.request({kind:"map",S:384,cx:t,cz:i,extent:768},50,n=>{this.tilePending=!1,this.ui.setTile(n)})}error(e,t){this.ui.error(e,t),e==="Interrupted"&&this.ui.castFail()}chat(e,t){this.ui.chat(e,t)}fct(e,t,i,n){this.ui.fct(e,t,i,n)}shake(e){this.camRig.shakeT=Math.max(this.camRig.shakeT,e)}addMob(e){this.mobs.push(e),this.scene.add(e.root)}removeMob(e,t){let i=this.mobs.indexOf(e);i>=0&&this.mobs.splice(i,1),this.scene.remove(e.root),e.dispose(),this.spawns.released(e,t),this.player.target===e&&this.setTarget(null),this.hovered===e&&(this.hovered=null)}setTarget(e){let t=this.player;t.target!==e&&(t.target&&(t.target.hover=!1),t.target=e,e||(t.autoAttack=!1))}nearestEnemy(e,t){let i=null,n=1e9;for(let a of this.mobs){if(a.dead)continue;let r=a.pos.x-e.pos.x,o=a.pos.z-e.pos.z,l=Math.hypot(r,o);if(l>t)continue;let h=(Math.sin(e.yaw)*r+Math.cos(e.yaw)*o)/(l||1),c=l*(h>.3?1:2.2)*(a.state==="combat"&&a.target===e?.6:1);c<n&&(n=c,i=a)}return i}tabTarget(){let e=this.player,t=this.mobs.filter(n=>!n.dead&&Math.hypot(n.pos.x-e.pos.x,n.pos.z-e.pos.z)<40).map(n=>{let a=n.pos.x-e.pos.x,r=n.pos.z-e.pos.z,o=Math.hypot(a,r),l=(Math.sin(this.camRig.yaw)*a+Math.cos(this.camRig.yaw)*r)/(o||1);return{m:n,s:o*(l>.2?1:3)}}).sort((n,a)=>n.s-a.s).map(n=>n.m);if(!t.length)return this.error("No enemies nearby.");let i=t.indexOf(e.target);this.setTarget(t[(i+1)%t.length])}pickMob(e,t){let i=new re(e/innerWidth*2-1,-(t/innerHeight)*2+1);this.ray.setFromCamera(i,this.camera);let n=this.ray.ray,a=new A,r=null,o=1e9;for(let l of this.mobs){a.set(l.pos.x,l.root.position.y+l.height*.5,l.pos.z);let h=a.clone().sub(n.origin).dot(n.direction);if(h<0||h>160)continue;let c=Math.max(l.radius*1.3,l.height*.45)+.15;n.distanceSqToPoint(a)<c*c&&h<o&&(o=h,r=l)}return r}clickSelect(e,t,i){if(!this.entered)return;if(this.atHome){const target=this.room.pick(e,t);this.hearth.activate(target,e,t);return;}let n=this.ui.plateAt(e,t)||this.pickMob(e,t);if(n&&n.dead){i&&n.lootable&&!n.looted&&this.player.lootCorpse(n);return}n?this.setTarget(n):i||this.setTarget(null)}hover(e,t){if(this.atHome){const target=this.room.pick(e,t);this.hearth.hover(target,e,t);return;}let i=performance.now();if(i-this.hoverT<50)return;this.hoverT=i;let n=this.ui.plateAt(e,t)||this.pickMob(e,t);this.hovered&&this.hovered!==n&&(this.hovered.hover=!1),this.hovered=n,n&&(n.hover=!0),this.canvas.classList.toggle("hov",!!n)}useAbility(e){if(this.atHome||!this.entered||!allowedAbility(this.player,e))return;let t=this.player;
     if ((t.mount || t.casting?.id === "mount") && ml[e]?.cast > 0 && !t.canStartCast()) return;
     if (t.casting?.id === "mount") t.interruptCast();
     t.dismount(true);
@@ -10839,12 +10886,31 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     else if(e!=="eat"&&(previous.cast!==t.casting&&t.casting||previous.cooldown!==t.cd[e]||previous.gcd!==t.gcd)){
       this.activity?.add("Used ability",t,e==="ward"?t:["roll","whirl","nova"].includes(e)?null:t.target,{ability});
     }
-    let i=this.ui.slots[e];i&&(i.el.classList.add("press"),setTimeout(()=>i.el.classList.remove("press"),110))}onKey(e,t){let i=this.ui;if(!heroElement("characterGate").hidden||!heroElement("familyBlock").hidden)return;if(this.atHome){
-      if(!i.mapOpen&&e==="Escape")return this.hearth.close();
+    let i=this.ui.slots[e];i&&(i.el.classList.add("press"),setTimeout(()=>i.el.classList.remove("press"),110))}onKey(e,t){
+    const i=this.ui;
+    if(!heroElement("characterGate").hidden||!heroElement("familyBlock").hidden||this.settings?.open)return;
+    if(e==="Escape"){
+      t?.preventDefault();
+      if(this.handContext)return closeHandPanel(this);
+      if(this.player.casting?.id==="mount")return this.player.interruptCast();
+      if(i.loot.corpse)return i.loot.close();
+      if(i.mapOpen)return i.toggleMap(false);
+      if(this.atHome&&this.hearth.open)return this.hearth.close();
+      if(i.inventory.open)return i.inventory.toggle(false);
+      if(!i.e.lab.hidden)return i.togglePanel("lab",false);
+      if(!i.e.arsenal.hidden)return i.togglePanel("arsenal",false);
+      if(!i.e.help.hidden&&this.entered)return i.toggleHelp(false);
+      return this.settings?.show();
+    }
+    if(this.atHome){
       if(!i.mapOpen&&(e==="ArrowLeft"||e==="ArrowRight"))return this.hearth.step(e==="ArrowLeft"?-1:1);
-      if(!["KeyM","Escape"].includes(e))return;
-    }if(e==="KeyT")return this.handContext?.mode==="Skills"?closeHandPanel(this):showHandPanel(this,"Skills");if(e==="Escape"&&this.handContext)return closeHandPanel(this);if(e==="KeyM"){if(this.atHome)this.hearth.hover();return i.toggleMap();}
-    if(e==="Escape" && this.player.casting?.id==="mount") return this.player.interruptCast();
+      if(e!=="KeyM")return;
+    }
+    if(e==="KeyT")return this.handContext?.mode==="Skills"?closeHandPanel(this):showHandPanel(this,"Skills");
+    if(e==="KeyM"){
+      if(this.atHome)this.hearth.hover();
+      return i.toggleMap();
+    }
     if(e==="KeyV"){
       if(this.entered&&i.e.help.hidden)this.player.toggleMount();
       return;
@@ -10852,7 +10918,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     if(e==="ShiftLeft"||e==="ShiftRight"){
       if(this.entered&&i.e.help.hidden&&!this.player.mount&&!this.switcher?.open)this.useAbility("roll");
       return;
-    }if(e==="KeyH")return i.toggleHelp();if(e==="KeyC")return i.togglePanel("arsenal");if(e==="KeyK")return i.togglePanel("lab");if(e==="KeyB")return i.inventory.toggle();if(e==="Backquote"||e==="F3"){this.dbg=!this.dbg;return}if(e==="Escape")return i.loot.corpse?i.loot.close():i.mapOpen?i.toggleMap(!1):i.inventory.open?i.inventory.toggle(false):i.e.lab.hidden?i.e.arsenal.hidden?!i.e.help.hidden&&this.entered?i.toggleHelp(!1):this.setTarget(null):i.togglePanel("arsenal",!1):i.togglePanel("lab",!1);if(!this.entered){(e==="Enter"||e==="Space")&&(i.toggleHelp(!1),this.enter());return}e==="Digit1"?this.useAbility("attack"):e==="Digit2"?this.useAbility("strike"):e==="Digit3"?this.useAbility("bolt"):e==="Digit4"?this.useAbility("shard"):e==="Digit5"?this.useAbility("nova"):e==="Digit6"?this.useAbility("ward"):e==="Digit7"?this.useAbility("whirl"):e==="Digit8"?this.useAbility("eat"):e==="KeyF"?this.interact():e==="Tab"?this.tabTarget():(e==="KeyR"||e==="NumLock")&&(this.player.autorun=!this.player.autorun)}enter(){this.entered||!this.started||(this.entered=!0,this.zoneIdx=-1)}visitYard(v){
+    }if(e==="KeyH")return i.toggleHelp();if(e==="KeyC")return i.togglePanel("arsenal");if(e==="KeyK")return i.togglePanel("lab");if(e==="KeyB")return i.inventory.toggle();if(e==="Backquote"||e==="F3"){this.dbg=!this.dbg;return}if(!this.entered){(e==="Enter"||e==="Space")&&(i.toggleHelp(!1),this.enter());return}e==="Digit1"?this.useAbility("attack"):e==="Digit2"?this.useAbility("strike"):e==="Digit3"?this.useAbility("bolt"):e==="Digit4"?this.useAbility("shard"):e==="Digit5"?this.useAbility("nova"):e==="Digit6"?this.useAbility("ward"):e==="Digit7"?this.useAbility("whirl"):e==="Digit8"?this.useAbility("eat"):e==="KeyF"?this.interact():e==="Tab"?this.tabTarget():(e==="KeyR"||e==="NumLock")&&(this.player.autorun=!this.player.autorun)}enter(){this.entered||!this.started||(this.entered=!0,this.zoneIdx=-1)}visitYard(v){
     if(this.atHome||!this.entered||this.player.dead)return;
     if(this.player.inCombat&&!this.godMode)return this.error("Leave combat before field travel.");
     const [x,z]=visitPoint(v,0,9.3);
@@ -11097,7 +11163,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     const weights=this.sky.u.skyWeights.value;
     this.sky.u.sunDir.value.set(.65-.42*weights.z,.53-.20*weights.x+.22*weights.y,.35+.38*weights.z).normalize();woodlandLighting(this,e,resetGrove)}frame(){
     const elapsed = this.clock.getDelta();
-    if(this.trials?.dialog.open){this.pool.pump(8);return;}
+    if(this.trials?.dialog.open||this.settings?.open){this.pool.pump(8);return;}
     if(!heroElement("familyBlock").hidden)return;
     if (this.switcher?.flight) {this.messages?.update();return this.switcher.frame(elapsed);}
     if (this.switcher?.open && this.atHome) {this.messages?.update();return;}
@@ -11125,7 +11191,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     let e=Math.min(.05,elapsed)*(this.started?this.timeScale:1);this.time+=e,this.timeU.value=this.time,this.fps+=(1/Math.max(e,1e-4)-this.fps)*.05;let t=this.player,i=this.ui;if(!this.started){this.loadT+=e,this.pool.pump(40),this.terrain.update(t.pos.x,t.pos.z,e,!0);let d=this.terrain.progressAround(700);i.progress(d*.95,d<.5?"Raising the land\u2026":"Planting forests and placing camps\u2026"),(this.terrain.readyAround(t.pos.x,t.pos.z,700)||this.loadT>45)&&(this.grass.update(t.pos.x,t.pos.z,9999),this.spawns.update(0,t.pos),this.started=!0,Zt("fieldTravel").hidden=false,i.progress(1,"Ready"),i.hideLoading(),this.enter(),t.dead&&i.showDeath(!0));return}let n=this.input.state();
     if(!this.entered||this.switcher?.open)n={space:n.space};
     this.pool.pump(8),n.rmb&&!t.dead&&!t.mount&&!t.climb&&!t.mantle&&(t.yaw=this.camRig.yaw),t.update(e,n),this.input.jump=!1,this.input.drop=!1,this.advanceEncounters(e);let a=this.mobs;
-    this.camRig.update(e,n),this.terrain.update(t.pos.x,t.pos.z,e),this.grass.update(t.pos.x,t.pos.z,24),this.water.update(t.pos.x,t.pos.z,this.time),this.ui.tile&&(Math.abs(t.pos.x-this.ui.tile.cx)>160||Math.abs(t.pos.z-this.ui.tile.cz)>160)&&this.requestTile(),this.fx.parts.update(e),this.fx.dust.update(e),this.fx.proj.update(e),this.fx.trails.update(),this.fx.spell.update(e,this.time);let r=t.target;this.fx.ring.update(r,r?r.dead?"#9a9a9a":r.aggressive?"#ff3a2a":"#ffd93d":null,this.time),this.updateAtmosphere(e),this.fx.amb.update(e,this.camera.position,this.time,this.atmo.particles||"none"),this.lmT-=e,this.lmT<=0&&(this.lmT=.25,this.updateLandmarks(),this.updateSubzone(),this.familyWorld?.refresh()),this.lab.st&&this.lab.st.climbMove&&(this.lab.st.climbPhase=((this.lab.st.climbPhase||0)+e*1.2)%1),this.solT=(this.solT||0)-e,this.solT<=0&&(this.solT=.2,this.solids.prepare(t.pos.x,t.pos.z));let o=60+(t.glide?5:0);Math.abs(this.camera.fov-o)>.01&&(this.camera.fov+=(o-this.camera.fov)*Math.min(1,e*5),this.camera.updateProjectionMatrix());for(let d of a)if(d.dead&&d.lootable&&!d.looted&&Math.random()<.18){let u=d.pos.x-t.pos.x,f=d.pos.z-t.pos.z;if(u*u+f*f>4900)continue;this.fx.parts.emit(d.pos.x+(Math.random()-.5)*d.radius*2,d.root.position.y+.15+Math.random()*.35,d.pos.z+(Math.random()-.5)*d.radius*2,0,.5+Math.random()*.4,0,1,.85,.35,1,.09,.9,0,.5)}for(let d of this.landmarkFx){let u=Math.hypot(d.x-t.pos.x,d.z-t.pos.z);u<250&&qp(d.extras,this.time,this.fx.parts,u<80)}this.campLight&&(this.campLight.intensity=34+Math.sin(this.time*11)*5+Math.sin(this.time*17.3)*3);let l=this.gen.zoneAt(t.pos.x,t.pos.z);if(l!==this.zoneIdx&&this.entered){this.zoneIdx=l;let d=this.gen.zones[l];i.zone(d.name,zoneLevel(d)),i.e.mmZone.textContent=this.subzone?this.subzone.name:d.name,this.time>3&&this.chat(`Entering ${d.name}.`,"sys")}let h=t.pos,c=96/2048;this.sun.target.position.set(Math.round(h.x/c)*c,Math.round(h.y/c)*c,Math.round(h.z/c)*c);
+    this.camRig.update(e,n),this.terrain.update(t.pos.x,t.pos.z,e),this.grass.mesh.visible&&this.grass.update(t.pos.x,t.pos.z,24),this.water.update(t.pos.x,t.pos.z,this.time),this.ui.tile&&(Math.abs(t.pos.x-this.ui.tile.cx)>160||Math.abs(t.pos.z-this.ui.tile.cz)>160)&&this.requestTile(),this.fx.parts.update(e),this.fx.dust.update(e),this.fx.proj.update(e),this.fx.trails.update(),this.fx.spell.update(e,this.time);let r=t.target;this.fx.ring.update(r,r?r.dead?"#9a9a9a":r.aggressive?"#ff3a2a":"#ffd93d":null,this.time),this.updateAtmosphere(e),this.fx.amb.update(e,this.camera.position,this.time,this.atmo.particles||"none"),this.lmT-=e,this.lmT<=0&&(this.lmT=.25,this.updateLandmarks(),this.updateSubzone(),this.familyWorld?.refresh()),this.lab.st&&this.lab.st.climbMove&&(this.lab.st.climbPhase=((this.lab.st.climbPhase||0)+e*1.2)%1),this.solT=(this.solT||0)-e,this.solT<=0&&(this.solT=.2,this.solids.prepare(t.pos.x,t.pos.z));let o=60+(t.glide?5:0);Math.abs(this.camera.fov-o)>.01&&(this.camera.fov+=(o-this.camera.fov)*Math.min(1,e*5),this.camera.updateProjectionMatrix());for(let d of a)if(d.dead&&d.lootable&&!d.looted&&Math.random()<.18){let u=d.pos.x-t.pos.x,f=d.pos.z-t.pos.z;if(u*u+f*f>4900)continue;this.fx.parts.emit(d.pos.x+(Math.random()-.5)*d.radius*2,d.root.position.y+.15+Math.random()*.35,d.pos.z+(Math.random()-.5)*d.radius*2,0,.5+Math.random()*.4,0,1,.85,.35,1,.09,.9,0,.5)}for(let d of this.landmarkFx){let u=Math.hypot(d.x-t.pos.x,d.z-t.pos.z);u<250&&qp(d.extras,this.time,this.fx.parts,u<80)}this.campLight&&(this.campLight.intensity=34+Math.sin(this.time*11)*5+Math.sin(this.time*17.3)*3);let l=this.gen.zoneAt(t.pos.x,t.pos.z);if(l!==this.zoneIdx&&this.entered){this.zoneIdx=l;let d=this.gen.zones[l];i.zone(d.name,zoneLevel(d)),i.e.mmZone.textContent=this.subzone?this.subzone.name:d.name,this.time>3&&this.chat(`Entering ${d.name}.`,"sys")}let h=t.pos,c=96/2048;this.sun.target.position.set(Math.round(h.x/c)*c,Math.round(h.y/c)*c,Math.round(h.z/c)*c);
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.sky.u.sunDir.value,220);
     this.sky.mesh.position.copy(this.camera.position);
 
@@ -11168,7 +11234,7 @@ class CharacterSwitcher {
     this.open = false;
     this.flight = null;
     const onKey = event => {
-      if(event.target?.closest?.("input,textarea,select,#messagesWindow,.learn-dialog") || !heroElement("characterGate").hidden || !heroElement("familyBlock").hidden)return;
+      if(game.settings?.open||event.target?.closest?.("input,textarea,select,#messagesWindow,.learn-dialog") || !heroElement("characterGate").hidden || !heroElement("familyBlock").hidden)return;
       const ctrl = event.key === "Control";
       if (!this.open && !this.flight) {
         if (!ctrl || event.type !== "keydown" || event.repeat || !this.show()) return;
@@ -11490,19 +11556,28 @@ class CharacterSwitcher {
 // The family snapshot is the transaction boundary for Hands, soul ownership and rewards.
 const operatorRecord={version:1,profile:{id:"operator",name:"Operator",role:"wizard",face:"angular",hair:"crop",color:"Silver"},state:{main:null,worn:{}}};
 const familyKey="aldmere.family.v1";
-let family, familyRaw;
+let family, familyRaw, clearingSaves=false;
 function blockFamily(message){
   const alert=heroElement("familyBlock");
   alert.hidden=false;heroElement("familyError").textContent=message;
 }
 function persistFamily(){
-  if(!heroElement("familyBlock").hidden)return false;
+  if(clearingSaves||!heroElement("familyBlock").hidden)return false;
   try {
     if(localStorage.getItem(familyKey)!==familyRaw)throw Error("This family changed in another tab. Reload to continue.");
     const next=JSON.stringify(family);
     if(next!==familyRaw)localStorage.setItem(familyKey,next);
     familyRaw=next;return true;
   }catch(e){blockFamily(e.message);return false;}
+}
+function clearFamilySaves(){
+  if(localStorage.getItem(familyKey)!==familyRaw)throw Error("This family changed in another tab. Reload before clearing saves.");
+  const keys=Array.from({length:localStorage.length},(_,i)=>localStorage.key(i));
+  for(const key of keys){
+    if(key?.startsWith(savePrefix)||key?.startsWith(familyKey+"."))localStorage.removeItem(key);
+  }
+  localStorage.removeItem(familyKey);
+  clearingSaves=true;
 }
 const quests=[
   {id:"orchard",zone:"greenhollow",name:"The broken orchard fence",story:"Every night the boars break another rail. The keeper at Brackenford has promised his last silver to whoever saves his orchard.",type:"boar",goal:10,who:"Orchard keeper",x:fieldVisits[0].x,z:fieldVisits[0].z,xp:240,item:"hearth_roast",qty:3,coins:40},
@@ -11941,7 +12016,7 @@ function setupStations(g,creator){
   g.canvas.addEventListener("pointerdown",()=>hover());
   window.addEventListener("blur",()=>hover());
   window.addEventListener("resize",()=>{hover();position();});
-  return {go,step,activate,hover,close,refresh(){if(current==="Garden"&&!panel.hidden)render();}};
+  return {go,step,activate,hover,close,get open(){return !panel.hidden;},refresh(){if(current==="Garden"&&!panel.hidden)render();}};
 }
 
 // Render a single white silhouette for the whole station. Expanding it in
@@ -13019,7 +13094,9 @@ class RegionAtlas{
       this.g.godMode=!this.g.godMode;
       this.god.setAttribute("aria-pressed",String(this.g.godMode));
       this.god.textContent="God mode · "+(this.g.godMode?"On":"Off");
+      this.clearHover();
       this.header();
+      this.ui.drawWorldMap();
     };
     this.world.onclick=()=>this.select(null);
     this.here.onclick=()=>this.select(this.current());
@@ -13091,7 +13168,7 @@ class RegionAtlas{
     heroElement("mapInfo").textContent=zone?zoneInfo(zone):Qe.zones.length+" locations  ·  ✦ Starting regions";
     this.world.hidden=!zone;
     this.here.hidden=this.g.atHome||this.region===this.current();
-    heroElement("atlasLegend").hidden=!zone||this.g.atHome;
+    heroElement("atlasLegend").hidden=!zone||this.g.atHome||this.g.godMode;
     const teleport=this.g.godMode&&!this.g.atHome;
     heroElement("atlasHint").textContent=teleport?"Click to teleport · Scroll to zoom":zone?"Right click or scroll out for world map":"Select a location · Right click to close";
     this.canvas.style.cursor=teleport||zone||this.editing?"crosshair":"pointer";
@@ -13159,7 +13236,7 @@ class RegionAtlas{
       }
     }
     const region=this.editing?null:this.region,frame=this.frame,r=atlasProjection(frame,n);
-    const survey=surveyFor(g),key=[n,region?.id,this.editing,survey.version,g.player.level,family.turned.length].join("/");
+    const survey=surveyFor(g),key=[n,region?.id,this.editing,survey.version,g.player.level,family.turned.length,survey.revealed].join("/");
     if(this.sheet?.key!==key||this.sheet.base!==this.ui.mapCanvas||this.sheet.survey!==survey){
       const paper=chartCanvas(n);
       this.sheet={key,base:this.ui.mapCanvas,survey,paper};
@@ -13234,7 +13311,8 @@ class RegionAtlas{
     if(region||this.editing)this.paintMarks(c,r,region);
     if(this.editing)return;
     const count=region?.sites??discoverySites;
-    heroElement("atlasCount").textContent=count.filter(site=>this.sheet.survey.found(site)).length+" / "+count.length+" landmarks";
+    heroElement("atlasCount").textContent=g.godMode?"Full map revealed":
+      count.filter(site=>this.sheet.survey.found(site)).length+" / "+count.length+" landmarks";
     this.compass(c);
   }
   paintWorld(c,r){
@@ -13453,7 +13531,7 @@ function setupMailboxGuide(ui){
     if(nearest&&!ui.atlas.contains(nearest))ui.atlas.select(ui.atlas.regionAt(nearest));
   };
   const known=site=>family.hands.some(hand=>hand.state?.boxes?.[site.key]);
-  const visible=site=>(all||known(site))&&surveyFor(ui.g).mailboxes().has(site);
+  const visible=site=>ui.g.godMode||(all||known(site))&&surveyFor(ui.g).mailboxes().has(site);
   const offset=site=>ui.atlas.sheet?.mailOffsets?.get(site)??[0,-9];
   return {
     visible,
@@ -13480,7 +13558,7 @@ function setupMailboxGuide(ui){
     draw(ctx,project,scale){
       for(const site of surveyFor(ui.g).mailboxes()){
         const visited=known(site);
-        if(!all&&!visited||!ui.atlas.contains(site))continue;
+        if(!ui.g.godMode&&!all&&!visited||!ui.atlas.contains(site))continue;
         const [x,y]=project(site.x,site.z);
         const [dx,dy]=offset(site);
         drawChartMark(ctx,visited?"visitedMail":"mailbox",x+dx*scale,y+dy*scale,20*scale);
@@ -14886,6 +14964,7 @@ function chartCanvas(size){
 }
 class Survey {
   constructor(g){
+    this.game=g;
     this.hand=g.atHome?null:g.heroSave.record;
     this.radius=sightRadius(this.hand);
     this.personal=new Map();
@@ -14904,6 +14983,7 @@ class Survey {
     for(const [key,radius] of this.hand?this.personal:this.shared)this.revealTrails(key,radius);
     this.version=0;
   }
+  get revealed(){return Boolean(this.game.godMode);}
   revealTrails(key,radius){
     const [x,z]=trailPoint(key);
     for(const site of trailsNear(x,z)){
@@ -14945,7 +15025,7 @@ class Survey {
     return false;
   }
   uncovered(x,z){
-    return this.visible(x,z,this.hand?this.personal:this.shared);
+    return this.revealed||this.visible(x,z,this.hand?this.personal:this.shared);
   }
   found(site){
     return this.hand?this.hand.state.discoveries?.[site.key]:family.hands.some(h=>h.state.discoveries?.[site.key]);
@@ -14976,6 +15056,10 @@ class Survey {
     return this.found(site)?point:{type:site.type,x:point.x,z:point.z,unknown:true};
   }
   landmarks(g){
+    if(this.revealed)return this.allPins??=[
+      ...g.landmarkPins.filter(p=>!discoveryTypes.has(p.type)),
+      ...discoverySites
+    ];
     // Named structures also have ordinary terrain pins. Only the discovery
     // record may supply their mark, including for hover and the minimap.
     return this.pins??=[
@@ -14985,6 +15069,7 @@ class Survey {
     ];
   }
   mailboxes(){
+    if(this.revealed)return this.allPosts??=new Set(mailboxSites);
     return this.posts??=new Set(mailboxSites.filter(p=>this.uncovered(p.x,p.z)));
   }
   erase(ctx,key,radius){
@@ -15021,6 +15106,7 @@ function surveyFor(g){
 }
 function drawDiscovery(ctx,g,project,fromX,fromZ,toX,toZ){
   const survey=surveyFor(g);
+  if(survey.revealed)return;
   if(!survey.fog)survey.build(g.gen);
   const scale=survey.fog.canvas.width/Qe.size;
   const [left,top]=project(fromX,fromZ),[right,bottom]=project(toX,toZ);
@@ -16316,6 +16402,71 @@ class TrialPanel{
   }
 }
 
+function setupSettings(g){
+  const dialog=heroElement("settings"),confirm=heroElement("clearSaveConfirm");
+  const scale=heroElement("renderScale"),shadows=heroElement("graphicsShadows"),grass=heroElement("graphicsGrass");
+  const operator=heroElement("settingsOperator"),operatorHint=heroElement("settingsOperatorHint");
+  const error=heroElement("settingsError"),key="aldmere.graphics.v1";
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem(key));}catch{}
+  scale.value=["0.75","1","1.25"].includes(saved?.scale)?saved.scale:"1";
+  shadows.checked=saved?.shadows!==false;
+  grass.checked=saved?.grass!==false;
+
+  function apply(){
+    g.renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5)*Number(scale.value));
+    g.renderer.shadowMap.enabled=shadows.checked;
+    g.grass.mesh.visible=grass.checked;
+    g.resize();
+  }
+  for(const control of [scale,shadows,grass])control.onchange=()=>{
+    apply();
+    try{
+      localStorage.setItem(key,JSON.stringify({scale:scale.value,shadows:shadows.checked,grass:grass.checked}));
+      error.textContent="";
+    }catch{error.textContent="Graphics settings could only be applied for this session.";}
+  };
+  heroElement("settingsClose").onclick=()=>dialog.close();
+  dialog.onclose=()=>g.canvas.focus();
+  dialog.onkeydown=confirm.onkeydown=e=>e.stopPropagation();
+  operator.onclick=()=>{
+    dialog.close();
+    g.switcher.choose("operator");
+  };
+  heroElement("settingsClear").onclick=()=>{
+    error.textContent="";
+    confirm.returnValue="";
+    confirm.showModal();
+  };
+  confirm.onclose=()=>{
+    if(confirm.returnValue!=="clear")return;
+    try{
+      clearFamilySaves();
+      location.reload();
+    }catch(e){error.textContent="Could not clear saves. "+e.message;}
+  };
+  apply();
+  return {
+    get open(){return dialog.open;},
+    show(){
+      const fighting=!g.atHome&&!g.player.dead&&g.player.inCombat;
+      operator.disabled=g.atHome||fighting;
+      operatorHint.hidden=!fighting;
+      g.input.keys.clear();
+      g.input.jump=g.input.drop=g.input.lmb=g.input.rmb=false;
+      g.input.unlock();
+      g.hearth.hover();
+      dialog.showModal();
+    },
+    drawBackdrop(){
+      if(g.atHome){
+        g.room.camera(0);
+        g.room.render();
+      }else g.renderer.render(g.scene,g.camera);
+    }
+  };
+}
+
 function startFamily(){
   if(!setupFamilyData())return;
   const preview=new HeroPortrait(),gate=heroElement("characterGate"),form=heroElement("characterForm");
@@ -16334,6 +16485,7 @@ function startFamily(){
     if(!g.atHome||livingHands().length>=handCapacity())return;
     gate.hidden=false;paint();heroElement("charName").focus();
   });
+  g.settings=setupSettings(g);
   for(const [id,race] of Object.entries(races))heroElement("charRace").add(new Option(race.name,id));
   for(const [id,start] of Object.entries(Qe.starts)){
     const zone=Qe.zones.find(z=>z.id===start.zone);
