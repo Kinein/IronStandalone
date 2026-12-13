@@ -7,9 +7,9 @@ const vm = require("node:vm");
 // Load the shipped standalone game. Only the DOM, disk and renderer are replaced.
 const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
 const moduleBody = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigator.locks?.request)")) + `
+const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function boot(){")) + `
   setupFamilyData();
-  globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
+  globalThis.api = {family, HeroSave, restoreHero, Player:vl, Combat:xl, Game:W0, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
     atlasZone, atlasRegions, activeLocation, heroLook, quests, worldLimit, createTerrain, terrainWorker, props:a0, enemies:ju, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
@@ -481,6 +481,34 @@ function traversalFixture(role="soldier"){
   };
   return {api,game,hand,advance};
 }
+
+test("God mode multiplies running and riding by five without accelerating cooldowns",()=>{
+  const {game,hand,advance}=traversalFixture();
+  advance(1,{fwd:true});assert.equal(hand.speed,7);
+  hand.cd.strike=3;game.godMode=true;
+  advance(50,{fwd:true});
+  assert.equal(hand.speed,35);assert.ok(Math.abs(hand.cd.strike-2)<1e-8);
+  advance(1);hand.toggleMount();advance(50);
+  advance(175,{fwd:true});assert.ok(Math.abs(hand.speed-80)<1e-7);
+  advance(60,{fwd:true,shift:true});assert.ok(Math.abs(hand.speed-110)<1e-7);
+  game.godMode=false;advance(1,{fwd:true,shift:true});
+  assert.ok(Math.abs(hand.speed-22)<1e-7);
+});
+
+test("God mode blocks hits and poison and permits exact in-combat map travel over water",()=>{
+  const {api,game,hand,advance}=traversalFixture();
+  const mob={isMob:true,level:60,state:"combat",target:hand,evade(){this.state="evade";this.target=null;}};
+  game.mobs.push(mob);hand.wake=0;hand.ailments.poison=10;
+  hand.hp=20;game.godMode=true;
+  new api.Combat(game).damage(mob,hand,500,{school:"phys"});
+  advance(10);
+  assert.equal(hand.hp,20);assert.equal(hand.dead,false);
+  game.gen.waterAt=()=>5;
+  api.Game.prototype.teleport.call(game,55,-88);
+  assert.equal(hand.pos.x,55);assert.equal(hand.pos.z,-88);
+  assert.equal(hand.inCombat,false);
+  game.godMode=false;advance(1);assert.ok(hand.hp<20);
+});
 
 test("the call includes the approach, hop and seat, with immediate control at cast end",()=>{
   const {game,hand,advance}=traversalFixture();
@@ -1260,5 +1288,95 @@ test("city encounters follow the current Hand while idle and quests count local 
     const available=api.terrain.spawnGroups.filter(g=>g.zone===q.zone&&
       g.pool.every(t=>(q.types??[q.type]).includes(t))).reduce((n,g)=>n+g.n,0);
     assert.ok(available>=q.goal,q.name);
+  }
+});
+
+// Execute the complete worker entry point with a virtual clock. Each invocation
+// gets separate game globals. No renderer, DOM, disk or wall-clock sleeps.
+const loadTrial=vm.compileFunction('"use strict";\n'+moduleBody+'\nreturn PlayerTrial;',
+  ["self","performance","setTimeout","clearTimeout","Math"]);
+function simulatedWorker(){
+  let now=0,id=0;
+  const timers=new Map(),reports=[],math=Object.create(Math);
+  let seed=127;
+  math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const self={postMessage:r=>reports.push(r),close:()=>timers.clear()};
+  const Trial=loadTrial(self,{now:()=>now},(fn,ms)=>{
+    timers.set(++id,{fn,at:now+ms});return id;
+  },key=>timers.delete(key),math);
+  function advance(ms){
+    const end=now+ms;
+    while(timers.size){
+      const [key,next]=[...timers].sort((a,b)=>a[1].at-b[1].at)[0];
+      if(next.at>end)break;
+      now=next.at;timers.delete(key);next.fn();
+    }
+    now=end;
+  }
+  return {Trial,advance,reports,send:(command,options)=>self.onmessage({data:{command,...options}})};
+}
+
+test("three headless players run independently at 10×, learn, fight, loot, pause and report",()=>{
+  const workers=[["soldier","farm"],["ranger","beach"],["wizard","snow"]].map(([role,backstory])=>{
+    const worker=simulatedWorker();
+    worker.send("start",{role,backstory,recover:true});
+    return worker;
+  });
+  assert.equal(new Set(workers.map(w=>w.reports[0].zone)).size,3);
+  for(const w of workers)w.advance(1000);
+  workers[0].send("pause");workers[0].advance(3000);
+  assert.equal(workers[0].reports.at(-1).time,10);
+  workers[0].send("resume");
+  for(const w of workers){
+    w.advance(15000);w.send("stop");
+    const final=w.reports.at(-1),events=w.reports.flatMap(r=>r.events);
+    assert.equal(final.status,"Stopped");
+    assert.equal(final.time,160);
+    assert.ok(final.kills>0&&final.looted>0);
+    assert.ok(final.skills.length>0&&events.some(e=>e.event==="Skill"));
+    assert.ok(events.some(e=>e.event==="Loot"));
+    assert.ok(w.reports.flatMap(r=>r.path).length>20);
+    const levels=events.filter(e=>e.event==="Level");
+    assert.equal(levels.length,final.level-1);
+    assert.equal(levels.reduce((sum,e)=>sum+e.kills,final.levelKills),final.kills);
+    assert.equal(events.filter(e=>e.event==="Kill").length,final.kills);
+    assert.equal(events.filter(e=>e.event==="Region").length,1);
+  }
+  assert.ok(workers[0].reports.at(-1).level>=2);
+});
+
+test("a field start takes only coordinates and level and detours around a recent killer",()=>{
+  const {Trial}=simulatedWorker();
+  const start={x:-4850,z:-4600,level:6,coins:9000,hp:1};
+  const trial=new Trial({role:"wizard",backstory:"here",start});
+  const p=trial.g.player;
+  assert.equal(p.pos.x,start.x);assert.equal(p.pos.z,start.z);
+  assert.equal(p.level,start.level);assert.equal(p.hp,p.maxHp);
+  assert.equal(p.coins,0);assert.ok(p.skills.length>=3);
+  const goal={x:p.pos.x+300,z:p.pos.z};
+  trial.avoid.set({x:p.pos.x+75,z:p.pos.z,r:15},180);
+  assert.notEqual(trial.waypoint(goal).z,p.pos.z);
+});
+
+test("trial death reports the attacker and coordinates, with opt-in recovery and obstacle assistance",()=>{
+  for(const recover of [false,true]){
+    const {Trial}=simulatedWorker();
+    const trial=new Trial({role:"soldier",backstory:"farm",recover});
+    trial.step();
+    const {player,mobs}=trial.g,mob=mobs[0];
+    const x=Math.round(player.pos.x),z=Math.round(player.pos.z);
+    const point={x:player.pos.x+45,z:player.pos.z};
+    trial.walk(point);trial.progress.time-=4;trial.walk(point);
+    assert.equal(trial.assists,1);assert.equal(Math.round(player.pos.x),x+9);
+    player.die(mob);
+    const death=trial.events.find(e=>e.event==="Died");
+    assert.equal(death.name,mob.name);assert.equal(death.x,x+9);assert.equal(death.z,z);
+    assert.equal(trial.status,recover?"Running":"Died");
+    if(recover){
+      for(let i=0;i<105;i++)trial.step();
+      assert.equal(player.dead,false);assert.equal(trial.deaths,1);
+      assert.ok(trial.path.some(p=>p.recovery));
+      assert.ok(trial.events.some(e=>e.event==="Recovered"));
+    }
   }
 });
