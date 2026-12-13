@@ -189,6 +189,18 @@ Food restores health and drinking restores mana. There are no hunger, thirst, or
 
 The atlas supports pins, drawn borders, and voice notes tied to exact world coordinates. Export preserves the coordinates, border geometry, and recordings together so another person can locate the spot being described. An area-clearance percentage was suggested as a possible display.
 
+### Reading exported messages
+
+Press **N** in the game and choose **Export ZIP**. On macOS 26 or newer with Swift, `uv` and an installed US English speech model, run this from the repository root.
+
+```sh
+./tools/transcribe.py ~/Downloads/aldmere-messages.zip
+```
+
+The command prints the notes in order with their placement, text and timestamped speech. It also accepts a single WebM, Ogg, M4A, MP4 or WAV file. Use `--locale en-GB` to select another installed speech locale. Append `> ~/Downloads/messages.txt` to save a copy outside the repository.
+
+On the first run, `uv` downloads the audio decoder. Recognition runs on the Mac. The ZIP stays intact and temporary audio is removed after each part. Check uncertain wording against the original. Timestamps restart at zero for each audio part. The placement is captured when the draft opens, and the activity log records where the player saved it. Neither gives the exact time the microphone started.
+
 ## Decisions still open
 
 | Topic | What remains to decide |
