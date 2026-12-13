@@ -1361,6 +1361,17 @@ test("old families retain named discoveries, mail, quest credit and a backup aft
   assert.equal(fixture(api.family).api.family.hands[0].state.x,1234);
 });
 
+test("the coast rises out of the water before blending into inland terrain",()=>{
+  const {game:{gen}}=fixture();
+  gen.coastDistance=x=>x;
+
+  assert.ok(gen.continent(-2,0,3.2)<0);
+  assert.equal(gen.continent(0,0,3.2),0);
+  assert.ok(gen.continent(2,0,3.2)>=.2);
+  assert.ok(gen.continent(5,0,3.2)>=.45);
+  assert.equal(gen.continent(360,0,3.2),3.2);
+});
+
 test("the standalone worker generates the same terrain, prop types and map as the game",()=>{
   const {api,game}=fixture(),messages=[];
   const script="("+api.terrainWorker+")("+api.createTerrain+","+JSON.stringify(api.terrain)+","+JSON.stringify(api.props)+")";

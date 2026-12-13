@@ -5534,7 +5534,10 @@ courtWear(e,t){let c=this.cellAt(e,t);if(c)for(const f of c.fl){if(!f.town)conti
     if(d<=0)return Math.max(-55,d*.16);
     const bank=360-334*cliff;
     if(d>=bank)return height;
-    return Math.max(.01,height*qe(0,bank,d));
+    // Let the beach rise immediately from sea level. Easing up from a
+    // centimetre-high shelf leaves large stretches fighting the ocean plane.
+    const rise=Math.min(d*.1,.45);
+    return rise+(Math.max(rise,height)-rise)*qe(0,bank,d);
   }
 rawHeight(e,t){this.blend(e,t);let i=0,n=0;for(let h=0;h<this.bn;h++){let c=this.zones[this.bi[h]];i+=this.bw[h]*c.hf(this,e,t),n+=this.bw[h]*c.cliff}this.glowF=0;let a=0,r=-1e9,o=this.cellAt(e,t);if(o)for(let h of o.f){if(h.type==="channel")continue;if(h.a){let p=Xn(e,t,h);if(p>=h.w)continue;let m=1-p/h.w,g=h._t,v=qe(0,.18,g)*qe(1,.82,g);i+=h.h*Math.pow(m,1.4)*(.78+.35*this.nB.ridged(e/180,t/180,2))*(.35+.65*v);continue}let c=e-h.x,d=t-h.z,u=c*c+d*d;if(h.type==="lake"){if(this._noLakes||u>h.r2*2.6)continue;let p=Math.sqrt(u),m=h.r*(1+.06*this.nB.noise(e/55+h.x*.01,t/55)),g=p/m;g<1&&(i+=(h.level-h.depth-i)*qe(0,.5,1-g));let v=h.level+.7,y=qe(.85,1,g)*qe(1.45,1.3,g);i<v&&(i+=(v-i)*y),u<h.r2*1.32&&(h.ice?r=Math.max(r,h.level):a=Math.max(a,h.level));continue}if(u>h.r2)continue;let f=1-Math.sqrt(u)/h.r;switch(h.type){case"hill":i+=h.h*f*f*(3-2*f);break;case "peak":{
   if(!h.terraces){
