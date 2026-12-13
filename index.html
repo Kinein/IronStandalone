@@ -12680,15 +12680,6 @@ class RegionAtlas{
       }
       c.lineWidth=Math.max(1,river.hw[0]*2*scale);c.strokeStyle="#478bc3";c.stroke();
     }
-    for(const spawn of Qe.spawnGroups){
-      if(!this.contains(spawn)||!this.sheet.survey.uncovered(spawn.x,spawn.z))continue;
-      const [x,y]=r(spawn.x,spawn.z);
-      const size=n/220;
-      c.beginPath();c.moveTo(x-size,y-size);c.lineTo(x+size,y+size*.7);
-      c.moveTo(x+size*.7,y-size);c.lineTo(x-size*.75,y+size);
-      c.lineWidth=size*.96;c.strokeStyle="#362819c9";c.stroke();
-      c.lineWidth=size*.47;c.strokeStyle=rr(Math.round((spawn.lv[0]+spawn.lv[1])/2),g.player.level);c.stroke();
-    }
     const a=atlasPoint(frame,0,0),b=atlasPoint(frame,1,1);
     drawDiscovery(c,g,r,a.x,a.z,b.x,b.z);
   }
