@@ -36,12 +36,12 @@ Drag anywhere on the talent map with the left mouse button to pan, including ove
 
 | Node | What a purchase grants | Talent-point cost |
 |---|---|---|
-| Large circle | An active ability the player can use | Three points, plus money. |
+| Diamond | An active ability the player can use | Three points, plus money. |
 | Small circle | A passive effect or one specific improvement to a learned ability | Always one point, plus money. Each node is purchased once. |
 
-Small circles branch from the abilities they modify. A connecting line shows the prerequisite. Several distinct nodes can improve the same skill, each describing exactly what changes. Leveling supplies points. Skill improvements come from buying nodes. The graph takes the place of the earlier tiered list. Learned connections turn red. Dashed lines lead to specialization previews.
+Small circles branch from the abilities they modify. A connecting line shows the prerequisite. The bottom right of the tooltip lists the requirements, with each unmet requirement in gray. Unavailable nodes have gray icons, labels and frames. Learned connections turn red. Dashed lines lead to specialization previews.
 
-| Example branch | Large node | Connected one-point nodes |
+| Example branch | Diamond | Connected one-point nodes |
 |---|---|---|
 | Mage · Polymorph | Spend three points and money to polymorph a target for 20 seconds. | One duration node extends it to 30 seconds. A further connected node extends it to 40 seconds. |
 | Warrior · Retaliation | After the Warrior parries an attack, the player can press Retaliation to strike back. | One branch shortens the cooldown. Another temporarily raises parry chance after using Retaliation, with a 10% increase proposed. |
@@ -50,9 +50,11 @@ For testing, new and existing families receive a one-time grant of 100,000 coppe
 
 **Two balances.** The skill panel always shows the Hand's unspent talent points, the money the Hand carries, and the Operator's available money. Selecting a node shows its point and money price and its prerequisite. Payment automatically uses the Hand's money first and draws the remainder from the Operator, even in the field. For example, a Hand carrying 7 coins with 20 in the Operator's purse can buy a 12-coin skill. The Hand then has 0 and the Operator has 15. If either the points or the combined money are insufficient, both balances and the build stay as they were.
 
-**Rebuilding a Hand.** Choose **Reset skills** at the top of the talent tree or at a mailbox. The tree asks for confirmation and shows how many points will return. The reset clears all purchased abilities, passives and improvements for the current Hand. Basic actions such as auto-attack and gathering remain available. All spent talent points return, and all copper spent stays spent. The reset is free. Learning skills again costs the normal price.
+**Rebuilding a Hand.** Face a mailbox, press **F** and choose **Reset skills**. This option is available only at mailboxes. It clears all purchased abilities, passives and improvements for the current Hand. Basic actions such as auto-attack and gathering remain available. All spent talent points return, and all copper spent stays spent. The reset is free. Learning skills again costs the normal price.
 
 ## Discovery and personal maps
+
+Press **M** to open or close the map. The gray arrow on the minimap points toward the nearest mailbox. Hover for its name. Click the arrow or select **Mailboxes** on the map to see [all mailbox locations](mailboxes.md). This overlay leaves exploration and escape destinations unchanged.
 
 | Map appearance | What the active Hand knows | Discovery reward |
 |---|---|---|

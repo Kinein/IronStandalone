@@ -11,6 +11,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigat
   setupFamilyData();
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
+    mailboxSites, nearestMailbox, mailboxBearing,
     recipes, craftAtStation, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
     spentPoints, purchaseSkill, resetSkills, levelXp:pl,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
@@ -122,6 +123,28 @@ test("a mailbox or Hand directly above the player is out of reach",()=>{
   const other={position:new api.Vector(0,8,0),range:4};
   assert.equal(api.withinHandReach(hand,other),false);
   api.placeHand(hand,{x:0,z:0,y:8,yaw:0});assert.ok(api.withinHandReach(hand,other));
+});
+
+test("mail directions use the actual post locations, including unvisited distant settlements",()=>{
+  const {api}=fixture();
+  const start=api.nearestMailbox(api.terrain.start);
+  assert.equal(start.name,"Hollowbrook Camp");
+  assert.deepEqual([start.x,start.z],[5,702]);
+  assert.equal(new Set(api.mailboxSites.map(box=>box.key)).size,api.mailboxSites.length);
+  for(const site of api.mailboxSites){
+    const landmark=api.terrain.landmarks[Number(site.key.split("/")[1])];
+    assert.deepEqual([site.x,site.z],[landmark.x+5,landmark.z+2]);
+    assert.equal(api.nearestMailbox(site),site);
+  }
+  const site=api.nearestMailbox({x:180,z:1250});
+  assert.equal(site.name,"Brackenford");
+  const bearing=(x,z)=>api.mailboxBearing({x:site.x-x,z:site.z-z},site,1.8,98);
+  assert.equal(bearing(0,-100).angle,0);
+  assert.equal(bearing(900,0).x,73);
+  assert.equal(bearing(0,5).y,31);
+  assert.equal(bearing(-25,0).angle,-90);
+  assert.equal(bearing(0,0).angle,null);
+  assert.equal(bearing(12,-12).angle,45);
 });
 
 test("the Operator's physical windows show their current living Hands",()=>{
@@ -263,14 +286,23 @@ test("talent details explain prerequisites and shortages without buying a skill"
   record.state.level=1;
   const hand=possess(record);
   const info=id=>api.talentInfo(hand,api.handGraphs.wizard.find(node=>node[0]===id));
-  assert.equal(info("longHex").missing,"Learn Polymorph first.");
-  assert.equal(info("polymorph").missing,"");
+  assert.equal(info("longHex").requires,"Polymorph");
+  assert.ok(info("longHex").locked&&info("longHex").unavailable);
+  assert.equal(info("polymorph").unavailable,false);
   assert.equal(info("polymorph").priceText,"3 points · 18 copper");
   assert.equal(api.availablePoints(hand),3);
   assert.equal(api.family.purse,18);
   assert.ok(api.purchaseSkill(game,"polymorph"));
   assert.ok(info("polymorph").learned);
-  assert.equal(info("longHex").missing,"Need 1 more point. Need 12 more copper.");
+  assert.equal(info("polymorph").unavailable,false);
+  assert.equal(info("longHex").locked,false);
+  assert.ok(info("longHex").shortPoints&&info("longHex").shortCopper);
+  hand.coins=12;
+  assert.ok(info("longHex").unavailable&&!info("longHex").shortCopper);
+  hand.level=2;hand.coins=7;
+  assert.ok(info("longHex").unavailable&&!info("longHex").shortPoints);
+  api.family.purse=5;
+  assert.equal(info("longHex").unavailable,false);
 });
 
 test("the trial grants copper once to both fresh and existing saves",()=>{
