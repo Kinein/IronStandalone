@@ -16,7 +16,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function b
     recipes, craftAtStation, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
     spentPoints, purchaseSkill, resetSkills, levelXp:pl, combatXp:jp, credit,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
-    isSpecialEnemyType, tickHand, handSummary, footSprintSpeed, CharacterSwitcher,
+    isSpecialEnemyType, tickHand, handSummary, gliderCruise, CharacterSwitcher,
     acquire:(mob,hand)=>ar.prototype.engage.call(mob,hand,false)};
 `);
 
@@ -140,12 +140,14 @@ test("mail directions use the actual post locations, including unvisited distant
   const site=api.nearestMailbox({x:-4670,z:-4050});
   assert.equal(site.name,"Brackenford");
   const bearing=(x,z)=>api.mailboxBearing({x:site.x-x,z:site.z-z},site,1.8,98);
-  assert.equal(bearing(0,-100).angle,0);
-  assert.equal(bearing(900,0).x,73);
-  assert.equal(bearing(0,5).y,31);
-  assert.equal(bearing(-25,0).angle,-90);
+  assert.equal(bearing(0,-100).angle,null);
+  assert.equal(bearing(0,-180).angle,0);
+  assert.equal(bearing(900,0).x,82);
+  assert.equal(bearing(0,5).y,18);
+  assert.equal(bearing(-180,0).angle,-90);
   assert.equal(bearing(0,0).angle,null);
-  assert.equal(bearing(12,-12).angle,45);
+  assert.equal(bearing(176.4,0).angle,null);
+  assert.equal(bearing(150,-150).angle,45);
 });
 
 test("the Operator's physical windows show their current living Hands",()=>{
@@ -374,7 +376,7 @@ test("gliding preserves launch velocity and banks with the actual flight path",(
   hand.grounded=false;
   game.solids={live:[],down:()=>-Infinity};
   game.terrain.collide=()=>{};
-  const cruise=1.5*api.footSprintSpeed*1.11*1.12;
+  const cruise=api.gliderCruise*1.11*1.12;
   const close=(actual,expected)=>assert.ok(Math.abs(actual-expected)<1e-6,actual+" vs "+expected);
   for(const launch of [0,6,30]){
     hand.yaw=0;
@@ -482,16 +484,63 @@ function traversalFixture(role="soldier"){
   return {api,game,hand,advance};
 }
 
+test("Trail runner is a three-rank starting passive that survives save, reload and reset",()=>{
+  const {api,game,recruit,possess}=fixture(),record=recruit("Scout","ranger");
+  record.state.level=1;
+  const p=possess(record),trail=api.handGraphs.ranger.find(n=>n[0]==="trail");
+  game.fx={ward(){}};
+  assert.ok(!api.purchaseSkill(game,"stride"));
+  for(let rank=1;rank<=3;rank++){
+    assert.ok(api.purchaseSkill(game,"trail"));
+    const info=api.talentInfo(p,trail);
+    assert.equal(info.rank,rank);
+    assert.equal(info.learned,rank===3);
+    assert.equal(api.availablePoints(p),3-rank);
+    assert.equal(p.footSpeedScale(true),1+.05*rank);
+  }
+  const restored=possess(record);
+  assert.equal(api.spentPoints(restored),3);
+  assert.equal(restored.footSpeedScale(true),1.15);
+  restored.level++;
+  assert.ok(!api.purchaseSkill(game,"trail"));
+  assert.ok(api.purchaseSkill(game,"stride"));
+  assert.equal(api.spentPoints(restored),4);
+  restored.strideTime=8;
+  assert.ok(api.resetSkills(game));
+  assert.equal(restored.footSpeedScale(true),1);
+  assert.equal(api.availablePoints(restored),5);
+});
+
+test("all classes run at 7.7 and only a trained Ranger builds pace outside combat",()=>{
+  for(const role of ["soldier","wizard","ranger"]){
+    const {game,hand,advance}=traversalFixture(role);
+    game.ui.mapOpen=true;
+    const run=n=>advance(n,{fwd:true});
+    run(60);assert.equal(hand.speed,7.7);
+    if(role!=="ranger")continue;
+    hand.skills=["trail","trail","trail","stride"];
+    const steady=7.7*1.15;
+    run(200);assert.ok(Math.abs(hand.speed-steady*1.15)<1e-6);
+    run(202);assert.ok(Math.abs(hand.speed-steady*1.30)<1e-6);
+    advance(40);run(1);assert.ok(Math.abs(hand.speed-steady*1.30)<1e-6);
+    advance(50);run(1);assert.equal(hand.speed,steady);
+    run(80);assert.ok(hand.speed>steady);
+    game.mobs.push({target:hand,state:"combat"});
+    run(80);assert.equal(hand.speed,steady);
+    game.mobs.length=0;
+    run(2);assert.ok(hand.speed>steady&&hand.speed<steady*1.01);
+  }
+});
+
 test("God mode multiplies running and riding by five without accelerating cooldowns",()=>{
   const {game,hand,advance}=traversalFixture();
-  advance(1,{fwd:true});assert.equal(hand.speed,7);
+  advance(1,{fwd:true});assert.equal(hand.speed,7.7);
   hand.cd.strike=3;game.godMode=true;
   advance(50,{fwd:true});
-  assert.equal(hand.speed,35);assert.ok(Math.abs(hand.cd.strike-2)<1e-8);
+  assert.equal(hand.speed,38.5);assert.ok(Math.abs(hand.cd.strike-2)<1e-8);
   advance(1);hand.toggleMount();advance(50);
-  advance(175,{fwd:true});assert.ok(Math.abs(hand.speed-80)<1e-7);
-  advance(60,{fwd:true,shift:true});assert.ok(Math.abs(hand.speed-110)<1e-7);
-  game.godMode=false;advance(1,{fwd:true,shift:true});
+  advance(500,{fwd:true});assert.ok(Math.abs(hand.speed-110)<1e-7);
+  game.godMode=false;advance(1,{fwd:true});
   assert.ok(Math.abs(hand.speed-22)<1e-7);
 });
 
@@ -589,6 +638,32 @@ test("canceling a horse call restores the rider and the loose horse runs away",(
   assert.ok(!hand.casting && !hand.mount);
 });
 
+test("a horse coasts to rest in five or six seconds and steers toward the camera without snapping",()=>{
+  const {game,hand,advance}=traversalFixture();
+  hand.toggleMount();advance(50);
+  const horse=hand.mount;
+  game.ui.mapOpen=true;
+  for(const [speed,seconds] of [[16,5],[22,6]]){
+    horse.speed=speed;
+    advance(50);
+    const first=speed-horse.speed;
+    assert.ok(first>0&&first<speed);
+    advance(50*(seconds-2));
+    assert.ok(horse.speed>0&&horse.speed<first);
+    advance(49);assert.ok(horse.speed>0);
+    advance(1);assert.equal(horse.speed,0);
+  }
+  hand.yaw=3;
+  game.camRig={yaw:-2.6};
+  advance(1,{rmb:true});
+  assert.ok(hand.yaw>3&&hand.yaw<3.05);
+  advance(110,{rmb:true});
+  assert.ok(Math.abs(hand.yaw-game.camRig.yaw)<.01);
+  advance(80,{fwd:true});assert.equal(horse.speed,16);
+  advance(200,{fwd:true});assert.ok(Math.abs(horse.speed-19)<1e-6);
+  advance(200,{fwd:true});assert.equal(horse.speed,22);
+});
+
 test("mounted pace follows actual travel, including coasting, braking and a moving dismount",()=>{
   const {hand,advance}=traversalFixture();
   hand.toggleMount();
@@ -597,10 +672,11 @@ test("mounted pace follows actual travel, including coasting, braking and a movi
   advance(25,{fwd:true});
   assert.ok(horse.speed>4);
   advance(150,{fwd:true});
-  assert.equal(horse.speed,16);
+  assert.ok(horse.speed>16&&horse.speed<18);
+  const pace=horse.speed;
   advance(20);
-  assert.equal(horse.speed,16);
-  advance(60,{fwd:true,shift:true});
+  assert.ok(horse.speed<pace&&horse.speed>13);
+  advance(450,{fwd:true});
   assert.equal(horse.speed,22);
   const cycleRate=speed=>{
     hand.vel.set(0,0,speed);
@@ -653,7 +729,7 @@ test("vaulting off a jumping horse preserves momentum and blends into gliding",(
   const {game,hand,advance}=traversalFixture();
   hand.toggleMount();
   advance(50);
-  advance(150,{fwd:true,shift:true});
+  advance(150,{fwd:true});
   const horse=hand.mount;
   advance(1,{jump:true,fwd:true});
   advance(12,{fwd:true});
@@ -917,7 +993,7 @@ test("the family chart preserves each hero's reveal radius, including overlappin
   assert.ok(combined.uncovered(2202.5,12.5));
 });
 
-test("a structure needs discovery as well as clear ground, even with a duplicate terrain pin",()=>{
+test("cleared ground shows one anonymous landmark until discovery, even with a duplicate terrain pin",()=>{
   const {api,game,recruit,possess}=fixture();
   const hand=possess(recruit("Oak","soldier"));
   const tower=api.discoverySites.find(site=>site.type==="tower");
@@ -931,10 +1007,58 @@ test("a structure needs discovery as well as clear ground, even with a duplicate
   };
   assert.equal(approach(tower,100).length,0);
   assert.ok(survey.uncovered(tower.x,tower.z));
-  assert.equal(approach(tower,40).length,1);
-  assert.equal(approach(lake,lake.r+10).length,0);
+  const marks=survey.landmarks(game).filter(p=>p.x===tower.x&&p.z===tower.z);
+  assert.equal(marks.length,1);
+  assert.ok(marks[0].unknown&&!marks[0].name);
+  assert.equal(approach(tower,tower.flatten+10.1).length,0);
+  assert.equal(approach(tower,tower.flatten+10).length,1);
+  assert.ok(!survey.landmarks(game).some(p=>p.unknown&&p.x===tower.x&&p.z===tower.z));
+  assert.equal(approach(lake,lake.r+70).length,0);
+  assert.ok(survey.landmarkMark(lake).unknown);
+  const [shore]=approach(lake,lake.r+10);
   assert.ok(survey.found(lake));
-  assert.equal(approach(lake,50).length,1);
+  assert.ok(!survey.uncovered(lake.x,lake.z));
+  assert.ok(survey.uncovered(shore.x,shore.z));
+  assert.ok(Math.hypot(shore.x-lake.x,shore.z-lake.z)<=lake.r);
+  assert.equal(approach(lake,50)[0],lake);
+});
+
+test("the same ten-metre boundary works for each class and each discovery pays once",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const ring=api.discoverySites.find(s=>s.name==="Watcher's Ring");
+  const rewards=[];
+  game.ui.experience=(unit,label,amount)=>rewards.push([unit.role,label,amount]);
+  game.landmarkPins=game.gen.poi;
+  for(const role of ["soldier","wizard","ranger"]){
+    const p=possess(recruit(role,role));
+    const survey=api.surveyFor(game);
+    const approach=distance=>{
+      p.pos.set(ring.x+ring.flatten+distance,0,ring.z);
+      api.exploreLocation(game);
+      return survey.landmarks(game).find(pin=>pin.x===ring.x&&pin.z===ring.z);
+    };
+    assert.ok(approach(10.01).unknown);
+    assert.equal(p.xp,0);
+    assert.equal(approach(10).name,ring.name);
+    assert.equal(approach(-1).name,ring.name);
+  }
+  assert.deepEqual(rewards,[["soldier","Discover",27],["wizard","Discover",27],["ranger","Discover",81]]);
+});
+
+test("kill rewards follow the hero and skip grey enemies and kills by other actors",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const hand=possess(recruit("Oak","soldier")),rewards=[];
+  game.ui.experience=(unit,label,amount)=>{assert.equal(unit,hand);rewards.push([label,amount]);};
+  game.spawns={died(){}};
+  game.familyWorld.skin=()=>{};
+  const kill=(level,killer)=>api.Game.prototype.onMobDeath.call(game,{name:"Boar",typeId:"boar",family:"Beast",level},killer);
+  hand.level=10;
+  kill(10,{});
+  kill(1,hand);
+  assert.equal(rewards.length,0);
+  kill(10,hand);
+  assert.deepEqual(rewards,[["Kill",api.combatXp(10,10)]]);
+  assert.equal(hand.xp,rewards[0][1]);
 });
 
 test("family terrain does not give a new Hand another Hand's landmarks or mailbox directions",()=>{
@@ -965,7 +1089,8 @@ test("camp herbs and timber award XP only after a successful gather",()=>{
   const hand=possess(recruit("Ash","ranger"));
   game.familyWorld=api.setupFamilyWorld(game,{});
   game.familyWorld.refresh();
-  const chats=[];
+  const chats=[],rewards=[];
+  game.ui.experience=(unit,label,amount)=>{assert.equal(unit,hand);rewards.push([label,amount]);};
   game.chat=line=>chats.push(line);
   for(const kind of [2,3]){
     const target=game.interactables.find(item=>item.kind===kind);
@@ -989,6 +1114,7 @@ test("camp herbs and timber award XP only after a successful gather",()=>{
     target.interact(hand);assert.ok(!hand.casting);
     assert.ok(hand.inventory.slots.some(slot=>slot?.itemId===(kind===2?"wayleaf":"timber")));
   }
+  assert.deepEqual(rewards,[["Herb",20],["Cutting",20]]);
 });
 
 test("running or pending movement prevents cast starts without stopping the Hand",()=>{
@@ -1087,7 +1213,7 @@ test("hovering a drawn landmark respects exploration and the drawing's raised ce
   assert.equal(atlas.nearestPin(top),null);
   hand.pos.set(cave.x,0,cave.z);
   api.exploreLocation(game);
-  assert.equal(atlas.nearestPin(top),cave);
+  assert.equal(atlas.nearestPin(top).name,cave.name);
   assert.equal(atlas.nearestPin({...top,z:cave.z+30*unit}),null);
 });
 

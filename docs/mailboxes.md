@@ -2,7 +2,7 @@
 
 Press **M** and select **Mailboxes** to see mailboxes on ground your Hand has uncovered. Scroll out to the world map to see the ones you have charted across Aldmere. The Operator sees the combined family chart. Hover over an envelope to see its name and coordinates. Gold marks a mailbox opened by someone in the family. Gray marks one that nobody in the family has opened yet.
 
-The gray arrow on the minimap points toward the nearest mailbox on your Hand's chart. It appears once you have uncovered a mailbox. Click it to open the map with mailboxes visible. Each starting camp has a mailbox by its fire. Find **Hollowbrook Camp** in Greenhollow, **Snowline Camp** on Frostpeak or **Castaway Camp** on Saltwind beach.
+The nearest charted mailbox appears as a small envelope on the minimap. If it is out of range, the envelope moves to the rim and a gray arrow points toward the post. Click the envelope to open the map with mailboxes visible. Each starting camp has a mailbox by its fire. Find **Hollowbrook Camp** in Greenhollow, **Snowline Camp** on Frostpeak or **Castaway Camp** on Saltwind beach.
 
 To reset skills, face a mailbox within four metres, press **F** and choose **Reset skills**. All spent talent points return to the current Hand. Copper stays spent.
 

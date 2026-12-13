@@ -53,7 +53,7 @@ Drag anywhere on the talent map with the left mouse button to pan, including ove
 | Node | What a purchase grants | Talent-point cost |
 |---|---|---|
 | Diamond | An active ability the player can use | Three points, plus money. |
-| Small circle | A passive effect or one specific improvement to a learned ability | Always one point, plus money. Each node is purchased once. |
+| Small circle | A passive effect or one specific improvement to a learned ability | One point per rank, plus money. Trail runner has three ranks. Other passives have one. |
 
 Small circles branch from the abilities they modify. A connecting line shows the prerequisite. The bottom right of the tooltip lists the requirements, with each unmet requirement in gray. Unavailable nodes have gray icons, labels and frames. Learned connections turn red. Dashed lines lead to specialization previews.
 
@@ -70,17 +70,19 @@ For testing, new and existing families receive a one-time grant of 100,000 coppe
 
 ## Discovery and personal maps
 
-Press **M** to open or close the map. A Hand starts on the map of their current location. The Operator starts on the world map. Scroll out or select **World map** to see Aldmere's 38 locations. Hover for a biome and level range, then click or scroll in to inspect that location. **My location** returns to the active Hand's chart. Browsing leaves the Hand in place.
+Press **M** to open or close the map. A Hand starts on the map of their current location. The Operator starts on the world map. Right-click, scroll out or select **World map** to see Aldmere's 38 locations. Right-click the world map to close it. Hover for a biome and level range, then click or scroll in to inspect that location. **My location** returns to the active Hand's chart. You can keep running, rolling, jumping and riding with the map open. Your own chart follows you across borders. A different location you chose to inspect stays open.
 
 The location map and minimap reveal a soft trail as the Hand travels. The reveal radius is 212.8 metres for most Hands and 265.6 metres for Rangers, up 33% and 66% from the original 160 metres. Saved trails use the radius of the Hand who walked them. Where trails overlap, the wider view remains on the family chart.
 
-Dark mist hides unexplored ground, grey shows routes explored by another Hand, and colour shows this Hand's own travels. Icons, names and hover details appear only on ground this Hand has uncovered. Named landmarks also require a discovery. The Operator sees the combined family chart. The world overview shows the geography for choosing a location.
+Dark mist hides unexplored ground, grey shows routes explored by another Hand, and colour shows this Hand's own travels. Icons and hover details appear only on ground this Hand has uncovered. A black-and-white drawing with a question mark means the landmark is in sight. Discovering it adds colour and reveals its name. For large landmarks the drawing sits on the explored part until the centre is visible. The Operator sees the combined family chart.
 
-**Landmarks.** Clearing fog alone grants no XP. A Hand earns 12 XP plus 3 per level on the first approach to each named tower, keep, temple, shrine, monolith, stone circle, lake, peak or volcano. Rangers earn triple. Discovery counts within 55 metres of a structure, within 35 metres of a lake's shore or anywhere on the lake, and on the upper slopes of a mountain. Each Hand can discover the same landmark once.
+**Landmarks.** Clearing fog alone grants no XP. A Hand earns 12 XP plus 3 per level on the first approach to each named tower, keep, temple, shrine, monolith, stone circle, cave, mine, ruin, lake, peak or volcano. Rangers earn triple. Every class discovers a site upon entering its area or coming within 10 metres of its edge. Structures use their circular terrain footprint, lakes use the shoreline, and mountain sites cover the upper 45% of the radius around the summit.
+
+XP appears above the Hand, or above the player marker on the map. A small label such as **Discover**, **Kill**, **Herb** or **Cutting** identifies the source above the purple XP amount.
 
 **Gathering.** Look for the leaf and tree symbols on the minimap. Wayleaf has pale flowers and harvestable alders have two bands of light bark. Both grow just north of each starting camp, near settlements and along roads in greener biomes. Stop, face the plant within 3.5 metres and press **F**. A successful harvest gives 10 XP plus 2 per level and the material. Interrupted attempts and full bags give no XP.
 
-The gray minimap arrow points toward the nearest mailbox on this Hand's chart. Hover for its name or click to open its location map. Toggle **Mailboxes** on the world map to see [mailboxes](mailboxes.md) on uncovered ground, including those nobody has opened. The overlay leaves exploration and escape destinations unchanged.
+The minimap shows the nearest charted mailbox as an envelope. When it lies beyond the minimap, an arrow next to the envelope points toward it. Hover for its name or click to open its location map. Toggle **Mailboxes** on the world map to see [mailboxes](mailboxes.md) on uncovered ground, including those nobody has opened. The overlay leaves exploration and escape destinations unchanged.
 
 ## What survives a death
 
@@ -94,6 +96,10 @@ The gray minimap arrow points toward the nearest mailbox on this Hand's chart. H
 | A level milestone reached for a relic | The family, with each qualifying Hand counted once | The achievement survives. Both qualifying Hands may be dead when the relic is used. |
 
 ## Possession, combat, and waking up
+
+**Running.** Every class runs at 7.7 m/s. Press **Shift** once to roll in your movement direction. Running costs no stamina. Rangers can learn **Trail runner** immediately. Each of its three ranks adds 5% movement speed on foot. Rank one opens **Long stride**, which builds up to another 30% over eight seconds of running outside combat. A pause of one second or entering combat resets the buildup. With both passives fully active the Ranger runs at 11.51 m/s.
+
+**Riding.** Hold **W** to reach 16 m/s, then keep holding to reach 22 m/s over another eight seconds. Release **W** to coast to rest in five seconds at cruising speed or six seconds at full gallop. Press **S** to brake. Steer with **A/D** or hold the right mouse button and turn the camera. The horse turns toward that heading at its normal turning speed.
 
 Stand still before calling the horse with **V**, gathering, or starting a timed spell. Moving during a cast interrupts it. Instant spells still work on the move. While riding, press **Space** to jump. Once airborne, press **Space** again and hold it to vault directly into a glide with the horse's momentum. Release **Space** to fold the glider.
 
