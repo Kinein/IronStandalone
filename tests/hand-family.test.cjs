@@ -12,7 +12,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigat
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
-    atlasRegions, atlasProjection, atlasPoint, worldFrame,
+    atlasRegions, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
     recipes, craftAtStation, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
     spentPoints, purchaseSkill, resetSkills, levelXp:pl,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
@@ -948,4 +948,39 @@ test("every biome has a bounded location chart and map coordinates round trip",(
     const [x,y]=project(...zone.site),world=api.atlasPoint(frame,x/720,y/720);
     assert.ok(Math.hypot(world.x-zone.site[0],world.z-zone.site[1])<1e-8);
   }
+});
+
+test("each mapped object has its own drawing and uses the chart palette",()=>{
+  const {api,game}=fixture();
+  const types=new Set([...game.gen.poi,...api.discoverySites].map(pin=>pin.type));
+  for(const type of ["waystone","wayleaf","alder","mailbox","quest"])types.add(type);
+  const drawings=new Set();
+  for(const type of types){
+    const layers=api.chartSketches[type];
+    assert.ok(layers?.length,type);
+    for(const [style,path] of layers){
+      assert.ok(api.chartInks[style]||["wash","line","light","fine"].includes(style),style);
+      assert.match(path,/^M/,type);
+    }
+    drawings.add(JSON.stringify(layers));
+  }
+  assert.equal(drawings.size,types.size);
+});
+
+test("hovering a drawn landmark respects exploration and the drawing's raised centre",()=>{
+  const {api,game,possess,recruit}=fixture();
+  const hand=possess(recruit("Ash","ranger"));
+  const cave=game.gen.poi.find(pin=>pin.type==="cave");
+  game.landmarkPins=[cave];
+  const atlas=Object.assign(Object.create(api.RegionAtlas.prototype),{
+    g:game,ui:{mapCss:780},canvas:{width:1560},
+    region:{sites:[],frame:{span:2600}},contains:()=>true
+  });
+  const unit=atlas.frame.span/atlas.ui.mapCss;
+  const top={x:cave.x,z:cave.z-20*unit,unit};
+  assert.equal(atlas.nearestPin(top),null);
+  hand.pos.set(cave.x,0,cave.z);
+  api.exploreLocation(game);
+  assert.equal(atlas.nearestPin(top),cave);
+  assert.equal(atlas.nearestPin({...top,z:cave.z+30*unit}),null);
 });
