@@ -2,6 +2,22 @@
 
 The player starts as the Operator in the Window Hall. Choosing a window gives the player control of one Hand to explore, fight, gather, and bring things home. The Hands share one world. Clearing a dangerous road with one Hand can make it safe for another. Losing the Hand who cleared it can make the road dangerous again.
 
+## Where a Hand arrives
+
+Choose Human, Dwarf or Elf independently of class and backstory. The backstory places a new Hand at one of the three stars on the world map. When you return to that Hand, you resume at their saved position.
+
+| Backstory | First camp | Early routes |
+|---|---|---|
+| Orchard keeper | Hollowbrook Camp in Greenhollow (1–10) | Follow the salt road to Brinehook (10–18). Continue along Longstrand (18–30) or turn back through the orchards for Goldenreach (19–26) and Gullcrag (26–34). The small Vesper temple grounds inside Longstrand are much more dangerous (45–48). |
+| Lost courier | Snowline Camp on Frostpeak (1–10) | Take the pass to Russet Fell (10–14) or head south into Pinehollow (14–20). The golden forest of Amberleaf (20–30) lies beyond the passes. |
+| Shipwreck survivor | Castaway Camp on Saltwind (0–6) | Head north into Mayfield (6–12). Follow the meadow around the capital to Brightwater (13–19). Return to Bellhaven (19–22) before heading west to Mirefen (22–35). |
+
+Millbrook and Hrimstead offer local quests. Their enemies adapt to the active Hand while idle. Bellhaven has fixed districts. Talk to residents in the Low Ward and watch for bandits between the gardens, foundry and barracks.
+
+The highest routes converge on Rainveil, Ashfall and the crater of Mount Emberfang. The level cap is 60. Each equal-level kill awards a quarter of the XP needed for that level. Weaker enemies give less XP and grey enemies give none.
+
+**Existing families.** The first load keeps a copy of the previous island's family save in local storage under `aldmere.family.v1.old-island`. Existing Hands default to Human orchard keepers at Hollowbrook. They keep levels, gear, supplies and quest credit. Matching landmarks and visited mailboxes transfer by name. The old travel trails and harvested resource locations reset because the coastline and roads have moved.
+
 ## The three starting classes
 
 Every Hand can fight, gather any resource, talk to people, and earn XP from discovery and gathering as well as combat and quests. A player can adventure with a single Hand or develop several for different jobs.
@@ -54,7 +70,7 @@ For testing, new and existing families receive a one-time grant of 100,000 coppe
 
 ## Discovery and personal maps
 
-Press **M** to open or close the map. A Hand starts on the map of their current location. The Operator starts on the world map. Scroll out or select **World map** to see Aldmere's 21 locations. Hover for a biome and level range, then click or scroll in to inspect that location. **My location** returns to the active Hand's chart. Browsing leaves the Hand in place.
+Press **M** to open or close the map. A Hand starts on the map of their current location. The Operator starts on the world map. Scroll out or select **World map** to see Aldmere's 38 locations. Hover for a biome and level range, then click or scroll in to inspect that location. **My location** returns to the active Hand's chart. Browsing leaves the Hand in place.
 
 The location map and minimap reveal a soft trail as the Hand travels. The reveal radius is 212.8 metres for most Hands and 265.6 metres for Rangers, up 33% and 66% from the original 160 metres. Saved trails use the radius of the Hand who walked them. Where trails overlap, the wider view remains on the family chart.
 
@@ -62,7 +78,7 @@ Dark mist hides unexplored ground, grey shows routes explored by another Hand, a
 
 **Landmarks.** Clearing fog alone grants no XP. A Hand earns 12 XP plus 3 per level on the first approach to each named tower, keep, temple, shrine, monolith, stone circle, lake, peak or volcano. Rangers earn triple. Discovery counts within 55 metres of a structure, within 35 metres of a lake's shore or anywhere on the lake, and on the upper slopes of a mountain. Each Hand can discover the same landmark once.
 
-**Gathering.** Look for the leaf and tree symbols on the minimap. Wayleaf has pale flowers and harvestable alders have two bands of light bark. Both grow beside the north road out of Hollowbrook Camp, near settlements and along roads in greener biomes. Stop, face the plant within 3.5 metres and press **F**. A successful harvest gives 10 XP plus 2 per level and the material. Interrupted attempts and full bags give no XP.
+**Gathering.** Look for the leaf and tree symbols on the minimap. Wayleaf has pale flowers and harvestable alders have two bands of light bark. Both grow just north of each starting camp, near settlements and along roads in greener biomes. Stop, face the plant within 3.5 metres and press **F**. A successful harvest gives 10 XP plus 2 per level and the material. Interrupted attempts and full bags give no XP.
 
 The gray minimap arrow points toward the nearest mailbox on this Hand's chart. Hover for its name or click to open its location map. Toggle **Mailboxes** on the world map to see [mailboxes](mailboxes.md) on uncovered ground, including those nobody has opened. The overlay leaves exploration and escape destinations unchanged.
 

@@ -12,9 +12,9 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigat
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
-    atlasRegions, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
+    atlasZone, atlasRegions, activeLocation, heroLook, quests, worldLimit, createTerrain, terrainWorker, props:a0, enemies:ju, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
     recipes, craftAtStation, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
-    spentPoints, purchaseSkill, resetSkills, levelXp:pl,
+    spentPoints, purchaseSkill, resetSkills, levelXp:pl, combatXp:jp, credit,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
     isSpecialEnemyType, tickHand, handSummary, footSprintSpeed, CharacterSwitcher,
     acquire:(mob,hand)=>ar.prototype.engage.call(mob,hand,false)};
@@ -130,14 +130,14 @@ test("mail directions use the actual post locations, including unvisited distant
   const {api}=fixture();
   const start=api.nearestMailbox(api.terrain.start);
   assert.equal(start.name,"Hollowbrook Camp");
-  assert.deepEqual([start.x,start.z],[5,702]);
+  assert.deepEqual([start.x,start.z],[-4845,-4598]);
   assert.equal(new Set(api.mailboxSites.map(box=>box.key)).size,api.mailboxSites.length);
   for(const site of api.mailboxSites){
     const landmark=api.terrain.landmarks[Number(site.key.split("/")[1])];
     assert.deepEqual([site.x,site.z],[landmark.x+5,landmark.z+2]);
     assert.equal(api.nearestMailbox(site),site);
   }
-  const site=api.nearestMailbox({x:180,z:1250});
+  const site=api.nearestMailbox({x:-4670,z:-4050});
   assert.equal(site.name,"Brackenford");
   const bearing=(x,z)=>api.mailboxBearing({x:site.x-x,z:site.z-z},site,1.8,98);
   assert.equal(bearing(0,-100).angle,0);
@@ -816,9 +816,9 @@ test("charting a route grants no XP, but landmarks reward each Hand once",()=>{
   visit(api.terrain.start);
   visit(api.terrain.start,-200);
   assert.equal(hand.xp,0);
-  const fog=api.surveyFor(game);
-  assert.ok(fog.visible(3,704)&&fog.visible(110,704));
-  assert.ok(!fog.visible(190,890)); // Outside the circular edge, inside its bounding box.
+  const fog=api.surveyFor(game),{x,z}=api.terrain.start;
+  assert.ok(fog.visible(x,z)&&fog.visible(x+107,z));
+  assert.ok(!fog.visible(x+187,z+186)); // Outside the circular edge, inside its bounding box.
   const lake=api.discoverySites.find(s=>s.name==="Mirrormere");
   visit(lake,lake.r+60);
   assert.equal(hand.xp,0);
@@ -829,17 +829,23 @@ test("charting a route grants no XP, but landmarks reward each Hand once",()=>{
   assert.equal(saved.state.discoveries[lake.key],true);
   assert.ok(saved.state.trail.length>=4);
   const soldier=possess(recruit("Oak","soldier"));
-  assert.ok(api.surveyFor(game).visible(3,704));
+  assert.ok(api.surveyFor(game).visible(x,z));
   assert.equal(api.surveyFor(game).personal.size,0);
   visit(lake);
   assert.equal(soldier.xp,27);
   const returned=possess(scout);
   visit(lake);
   assert.equal(returned.xp,81);
-  for(const type of ["peak","watchtower"])visit(api.discoverySites.find(s=>s.type===type));
+  const peak=api.discoverySites.find(s=>s.type==="peak");
+  visit(peak,80); // Upper slope, short of the summit shrine.
+  visit(api.discoverySites.find(s=>s.type==="watchtower"));
   assert.equal(returned.xp,243);
+  visit(peak);
+  assert.equal(returned.xp,324); // The shrine is a distinct discovery.
+  visit(peak);
+  assert.equal(returned.xp,324);
   game.atHome=true;
-  assert.ok(api.surveyFor(game).visible(3,704));
+  assert.ok(api.surveyFor(game).visible(x,z));
 });
 
 test("old family and personal charts survive as rounded visits",()=>{
@@ -917,7 +923,7 @@ test("family terrain does not give a new Hand another Hand's landmarks or mailbo
   assert.ok(survey.visible(camp.x,camp.z));
   assert.ok(!hasCamp(survey));
   assert.equal(api.nearestMailbox(camp,survey.mailboxes()),undefined);
-  next.pos.set(180,0,1250);
+  next.pos.set(-4670,0,-4050);
   api.exploreLocation(game);
   assert.equal(api.nearestMailbox(camp,survey.mailboxes()).name,"Brackenford");
   assert.ok(!hasCamp(survey));
@@ -1055,4 +1061,204 @@ test("hovering a drawn landmark respects exploration and the drawing's raised ce
   api.exploreLocation(game);
   assert.equal(atlas.nearestPin(top),cave);
   assert.equal(atlas.nearestPin({...top,z:cave.z+30*unit}),null);
+});
+
+test("every race can take any backstory, then resume elsewhere without returning to camp",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const starts=api.terrain.starts;
+  assert.equal(Object.keys(starts).length,3);
+  assert.equal(new Set(Object.values(starts).map(start=>start.zone)).size,3);
+  for(const [backstory,start] of Object.entries(starts)){
+    assert.equal(game.gen.zones[api.atlasZone(game.gen,start.x,start.z)].id,start.zone);
+    assert.ok(game.gen.height(start.x,start.z)>game.gen.waterAt(start.x,start.z));
+    assert.equal(api.nearestMailbox(start).name,start.camp);
+    const sizes=new Set();
+    for(const race of ["human","dwarf","elf"]){
+      const record=recruit(backstory+race,"ranger");
+      Object.assign(record.profile,{race,backstory});
+      const hand=possess(record);
+      sizes.add(api.heroLook(record.profile).height);
+      assert.equal(api.activeLocation(record).x,start.x);
+      assert.deepEqual([hand.pos.x,hand.pos.z,hand.yaw],[start.x,start.z,start.yaw]);
+      hand.pos.x+=13;
+      hand.level=60;assert.ok(game.heroSave.write(hand));
+      const restored=possess(record);
+      assert.equal(restored.pos.x,start.x+13);
+      assert.equal(restored.level,60);
+    }
+    assert.equal(sizes.size,3);
+  }
+  assert.ok(Math.max(...Object.values(starts).map(s=>s.z))>4950);
+  assert.equal(api.worldLimit,api.terrain.size/2-50);
+});
+
+test("the three capes have three neighbours each, and the two enclaves stay enclosed",()=>{
+  const {api,game}=fixture(),gen=game.gen;
+  const {zones,size}=api.terrain,step=65;
+  const borders=zones.map(()=>new Set()),area=zones.map(()=>0),row=[];
+  assert.equal(api.atlasZone(gen,-size/2,-size/2),-1);
+  // Measure the real shoreline, including marshes and inland water.
+  for(let z=-size/2;z<size/2;z+=step){
+    let left=-1;
+    for(let x=-size/2,i=0;x<size/2;x+=step,i++){
+      const id=api.atlasZone(gen,x,z);
+      if(id>=0){
+        area[id]+=step**2;
+        for(const other of [left,row[i]])if(other>=0&&other!==id){
+          borders[id].add(zones[other].id);borders[other].add(zones[id].id);
+        }
+      }
+      row[i]=left=id;
+    }
+  }
+  const land=area.reduce((sum,n)=>sum+n,0);
+  // The old island covered ~59 km² across 21 locations.
+  assert.ok(land>70e6);
+  assert.ok(land/zones.length>1.95e6&&land/zones.length<2.5e6);
+  const adjacent=id=>Array.from(borders[gen.zoneIndex[id]]).sort();
+  assert.deepEqual(adjacent("greenhollow"),["brine","goldenreach","millbrook"]);
+  assert.deepEqual(adjacent("frostpeak"),["hrimstead","pinehollow","russet"]);
+  assert.deepEqual(adjacent("saltwind"),["keys","meadows","silk"]);
+  assert.deepEqual(adjacent("bellhaven"),["meadows"]);
+  assert.deepEqual(adjacent("vesper"),["longstrand"]);
+  assert.ok(adjacent("cinder").includes("canopy"));
+  assert.ok(area[gen.zoneIndex.cinder]>3.5e6);
+  const regions=api.atlasRegions(gen,128);
+  assert.ok(regions[gen.zoneIndex.meadows].loops.length>=2);
+  assert.ok(regions[gen.zoneIndex.longstrand].loops.length>=2);
+});
+
+test("all locations have roads, local landmarks, dry waystones and viable encounter packs",()=>{
+  const {api,game}=fixture(),gen=game.gen,world=api.terrain;
+  const roads=new Set(),spawns=new api.Spawns(game);
+  for(const road of world.roads){
+    for(let j=1;j<road.points.length;j++){
+      const [x,z]=road.points[j-1],[u,v]=road.points[j];
+      const steps=Math.ceil(Math.hypot(u-x,v-z)/25);
+      for(let k=0;k<=steps;k++){
+        const a=x+(u-x)*k/steps,b=z+(v-z)*k/steps;
+        const id=api.atlasZone(gen,a,b);
+        assert.ok(id>=0,road.name);
+        roads.add(id);
+        assert.ok(gen.ground(a,b)>=gen.waterAt(a,b)-.5,road.name);
+      }
+    }
+  }
+  for(const [i,zone] of world.zones.entries()){
+    assert.ok(roads.has(i),zone.id);
+    assert.equal(api.atlasZone(gen,...zone.graveyard),i,zone.id);
+    assert.ok(gen.ground(...zone.graveyard)>gen.waterAt(...zone.graveyard),zone.id);
+    assert.ok(world.landmarks.some(s=>s.zone===zone.id),zone.id);
+    assert.ok(world.spawnGroups.some(s=>s.zone===zone.id),zone.id);
+  }
+  for(const site of world.landmarks){
+    assert.equal(gen.zones[api.atlasZone(gen,site.x,site.z)]?.id,site.zone,site.name);
+  }
+  for(const grp of world.spawnGroups)spawns.layout({grp});
+  assert.equal(new Set(spawns.points.map(p=>p.key)).size,spawns.points.length);
+  for(const point of spawns.points){
+    const {x,z,grp,lv}=point;
+    const zone=gen.zones[api.atlasZone(gen,x,z)];
+    assert.equal(zone?.id,grp.zone,point.key);
+    assert.ok(lv[0]>=zone.levels[0]&&lv[1]<=zone.levels[1]&&lv[0]<=lv[1],point.key);
+    assert.ok(gen.height(x,z)>gen.waterAt(x,z),point.key);
+    assert.ok(grp.pool.every(type=>Object.hasOwn(api.enemies,type)),point.key);
+  }
+});
+
+test("old families retain named discoveries, mail, quest credit and a backup after the island moves",()=>{
+  const old=fixture().api.family;
+  delete old.worldVersion;
+  old.hands.push({profile:{id:"Oak",name:"Oak",role:"soldier"},state:{level:12,hp:3,x:0,z:1000,y:500,
+    boxes:{"mail/2":{x:185,z:1252}},trail:[123],discoveries:{"lake/-470,1210":true},glide:{elapsed:.4}}});
+  old.souls["-249,863/0"]={owner:"Oak",type:"grave_reader",level:4};
+  const {api,storage}=fixture(old),hand=api.family.hands[0],state=hand.state;
+  assert.deepEqual(JSON.parse(storage.get("aldmere.family.v1.old-island")),JSON.parse(JSON.stringify(old)));
+  assert.equal(hand.profile.backstory,"farm");assert.equal(hand.profile.race,"human");
+  assert.equal(state.x,api.terrain.start.x);assert.equal(state.z,api.terrain.start.z);
+  assert.equal(state.y,undefined);assert.equal(state.glide,null);assert.equal(state.hp,3);assert.equal(state.level,12);
+  const post=api.mailboxSites.find(p=>p.name==="Brackenford");
+  assert.equal(state.boxes[post.key].z,post.z);
+  assert.ok(state.discoveries[api.discoverySites.find(s=>s.name==="Mirrormere").key]);
+  const reader=api.terrain.spawnGroups.find(s=>s.pool[0]==="grave_reader");
+  assert.equal(api.family.souls[reader.x+","+reader.z+"/0"].owner,"Oak");
+  state.x=1234;
+  assert.equal(fixture(api.family).api.family.hands[0].state.x,1234);
+});
+
+test("the standalone worker generates the same terrain, prop types and map as the game",()=>{
+  const {api,game}=fixture(),messages=[];
+  const script="("+api.terrainWorker+")("+api.createTerrain+","+JSON.stringify(api.terrain)+","+JSON.stringify(api.props)+")";
+  const self={postMessage:m=>messages.push(m)};
+  vm.runInNewContext(script,{self});
+  assert.ok(messages.shift().ready);
+  for(const job of [{kind:"map",S:42},{kind:"chunk",cx:25,cz:41,segs:25},{kind:"props",cx:26,cz:49}]){
+    self.onmessage({data:{id:5,job}});
+    const {res}=messages.shift(),local=game.gen.run(job);
+    assert.equal(res.error,undefined);
+    delete local.transfer;
+    assert.equal(JSON.stringify(res),JSON.stringify(local));
+  }
+});
+
+test("a single Hand can reach 60 from any cape without respawns or crossing a skull-level gap",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const spawns=new api.Spawns(game),encounters=new Map();
+  for(const grp of api.terrain.spawnGroups)spawns.layout({grp});
+  for(const point of spawns.points){
+    if(point.grp.adaptive||point.pool[0]==="ash_warden")continue;
+    const zone=point.grp.zone;
+    if(!encounters.has(zone))encounters.set(zone,[]);
+    spawns.pick(point); // Match the random draws in spawn().
+    encounters.get(zone).push(spawns.rollLevel(point));
+  }
+  game.onLevelUp=()=>{};
+  const routes=[
+    "greenhollow brine goldenreach wreckers cairnmoor whisperwood rift ashfall canopy cinder",
+    "frostpeak russet pinehollow amberleaf copper stonegrave giantsteps rimewatch sulphur obsidian canopy cinder",
+    "saltwind meadows brightwater bellhaven mirefen nightwood quartz obsidian canopy cinder"
+  ];
+  for(const route of routes){
+    const record=recruit(route.split(" ")[0],"soldier");
+    record.state.level=1;
+    const player=possess(record);
+    for(const id of new Set(route.split(" "))){
+      for(const level of encounters.get(id).sort((a,b)=>a-b)){
+        assert.ok(level-player.level<7,id+" level "+level+" vs "+player.level);
+        player.gainXp(api.combatXp(level,player.level));
+      }
+    }
+    assert.equal(player.level,60,route);
+  }
+  assert.equal(api.combatXp(40,45),0);
+  assert.equal(api.combatXp(40,43),api.combatXp(40,40)/2);
+});
+
+test("city encounters follow the current Hand while idle and quests count local opponents",()=>{
+  const {api,game,recruit,possess}=fixture(),hand=possess(recruit("Oak","soldier"));
+  const spawns=new api.Spawns(game);
+  game.addMob=mob=>game.mobs.push(mob);
+  const group=api.terrain.spawnGroups.find(grp=>grp.zone==="millbrook");
+  spawns.update(1,group);
+  const [idle,fighting]=game.mobs;
+  assert.equal(idle.level,hand.level);
+  const damage=idle.dmg;
+  idle.hp=idle.maxHp*.5;fighting.state="combat";
+  hand.level=32;
+  spawns.update(1,group);
+  assert.equal(idle.level,32);
+  assert.equal(idle.hp,idle.maxHp*.5);
+  assert.ok(idle.dmg>damage);
+  assert.equal(fighting.level,5);
+  const quest=api.quests.find(q=>q.id==="guild");
+  api.family.souls.a={owner:"Oak",type:"bandit",zone:"greenhollow"};
+  api.family.souls.b={owner:"Oak",type:"bandit_thug",zone:"millbrook"};
+  assert.equal(api.credit(quest),1);
+  api.releaseSouls("Oak");
+  assert.equal(api.credit(quest),0);
+  for(const q of api.quests){
+    const available=api.terrain.spawnGroups.filter(g=>g.zone===q.zone&&
+      g.pool.every(t=>(q.types??[q.type]).includes(t))).reduce((n,g)=>n+g.n,0);
+    assert.ok(available>=q.goal,q.name);
+  }
 });
