@@ -1,0 +1,297 @@
+{
+  "Briar-Boar": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Briar-Boar/Briar-Boar.blend",
+    "blend": "Brackenford/Briar-Boar/Briar-Boar-LODs.blend",
+    "sourceTriangles": 13316,
+    "nearby": {
+      "file": "Brackenford/Briar-Boar/Briar-Boar-Nearby.glb",
+      "triangles": 4500
+    },
+    "distant": {
+      "file": "Brackenford/Briar-Boar/Briar-Boar-Distant.glb",
+      "triangles": 2198
+    }
+  },
+  "Burrtail-Hare": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Burrtail-Hare/Burrtail-Hare.blend",
+    "blend": "Brackenford/Burrtail-Hare/Burrtail-Hare-LODs.blend",
+    "sourceTriangles": 11330,
+    "nearby": {
+      "file": "Brackenford/Burrtail-Hare/Burrtail-Hare-Nearby.glb",
+      "triangles": 3880
+    },
+    "distant": {
+      "file": "Brackenford/Burrtail-Hare/Burrtail-Hare-Distant.glb",
+      "triangles": 2030
+    }
+  },
+  "Copperbill-Goose": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Copperbill-Goose/Copperbill-Goose.blend",
+    "blend": "Brackenford/Copperbill-Goose/Copperbill-Goose-LODs.blend",
+    "sourceTriangles": 8836,
+    "nearby": {
+      "file": "Brackenford/Copperbill-Goose/Copperbill-Goose-Nearby.glb",
+      "triangles": 3256
+    },
+    "distant": {
+      "file": "Brackenford/Copperbill-Goose/Copperbill-Goose-Distant.glb",
+      "triangles": 1906
+    }
+  },
+  "Gorse-Adder": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Gorse-Adder/Gorse-Adder.blend",
+    "blend": "Brackenford/Gorse-Adder/Gorse-Adder-LODs.blend",
+    "sourceTriangles": 4196,
+    "nearby": {
+      "file": "Brackenford/Gorse-Adder/Gorse-Adder-Nearby.glb",
+      "triangles": 4196
+    },
+    "distant": {
+      "file": "Brackenford/Gorse-Adder/Gorse-Adder-Distant.glb",
+      "triangles": 2018
+    }
+  },
+  "Hedgerow-Moth": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Hedgerow-Moth/Hedgerow-Moth.blend",
+    "blend": "Brackenford/Hedgerow-Moth/Hedgerow-Moth-LODs.blend",
+    "sourceTriangles": 18664,
+    "nearby": {
+      "file": "Brackenford/Hedgerow-Moth/Hedgerow-Moth-Nearby.glb",
+      "triangles": 5828
+    },
+    "distant": {
+      "file": "Brackenford/Hedgerow-Moth/Hedgerow-Moth-Distant.glb",
+      "triangles": 2778
+    }
+  },
+  "Meadow-Moose": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Meadow-Moose/Meadow-Moose.blend",
+    "blend": "Brackenford/Meadow-Moose/Meadow-Moose-LODs.blend",
+    "sourceTriangles": 7070,
+    "nearby": {
+      "file": "Brackenford/Meadow-Moose/Meadow-Moose-Nearby.glb",
+      "triangles": 2910
+    },
+    "distant": {
+      "file": "Brackenford/Meadow-Moose/Meadow-Moose-Distant.glb",
+      "triangles": 1830
+    }
+  },
+  "Old-Mill-Aurochs": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Old-Mill-Aurochs/Old-Mill-Aurochs.blend",
+    "blend": "Brackenford/Old-Mill-Aurochs/Old-Mill-Aurochs-LODs.blend",
+    "sourceTriangles": 11910,
+    "nearby": {
+      "file": "Brackenford/Old-Mill-Aurochs/Old-Mill-Aurochs-Nearby.glb",
+      "triangles": 4302
+    },
+    "distant": {
+      "file": "Brackenford/Old-Mill-Aurochs/Old-Mill-Aurochs-Distant.glb",
+      "triangles": 2234
+    }
+  },
+  "Sallow-Lynx": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Sallow-Lynx/Sallow-Lynx.blend",
+    "blend": "Brackenford/Sallow-Lynx/Sallow-Lynx-LODs.blend",
+    "sourceTriangles": 21092,
+    "nearby": {
+      "file": "Brackenford/Sallow-Lynx/Sallow-Lynx-Nearby.glb",
+      "triangles": 5854
+    },
+    "distant": {
+      "file": "Brackenford/Sallow-Lynx/Sallow-Lynx-Distant.glb",
+      "triangles": 2494
+    }
+  },
+  "Sickle-Weasel": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Sickle-Weasel/Sickle-Weasel.blend",
+    "blend": "Brackenford/Sickle-Weasel/Sickle-Weasel-LODs.blend",
+    "sourceTriangles": 8842,
+    "nearby": {
+      "file": "Brackenford/Sickle-Weasel/Sickle-Weasel-Nearby.glb",
+      "triangles": 3218
+    },
+    "distant": {
+      "file": "Brackenford/Sickle-Weasel/Sickle-Weasel-Distant.glb",
+      "triangles": 1948
+    }
+  },
+  "Thistle-Ram": {
+    "region": "Brackenford",
+    "source": "../Brackenford/Thistle-Ram/Thistle-Ram.blend",
+    "blend": "Brackenford/Thistle-Ram/Thistle-Ram-LODs.blend",
+    "sourceTriangles": 16118,
+    "nearby": {
+      "file": "Brackenford/Thistle-Ram/Thistle-Ram-Nearby.glb",
+      "triangles": 5318
+    },
+    "distant": {
+      "file": "Brackenford/Thistle-Ram/Thistle-Ram-Distant.glb",
+      "triangles": 2760
+    }
+  },
+  "Basalt-Basilisk": {
+    "region": "Understone",
+    "source": "../Understone/Basalt-Basilisk/Basalt-Basilisk.blend",
+    "blend": "Understone/Basalt-Basilisk/Basalt-Basilisk-LODs.blend",
+    "sourceTriangles": 22094,
+    "nearby": {
+      "file": "Understone/Basalt-Basilisk/Basalt-Basilisk-Nearby.glb",
+      "triangles": 5798
+    },
+    "distant": {
+      "file": "Understone/Basalt-Basilisk/Basalt-Basilisk-Distant.glb",
+      "triangles": 2586
+    }
+  },
+  "Copper-Maw": {
+    "region": "Understone",
+    "source": "../Understone/Copper-Maw/Copper-Maw.blend",
+    "blend": "Understone/Copper-Maw/Copper-Maw-LODs.blend",
+    "sourceTriangles": 7678,
+    "nearby": {
+      "file": "Understone/Copper-Maw/Copper-Maw-Nearby.glb",
+      "triangles": 2900
+    },
+    "distant": {
+      "file": "Understone/Copper-Maw/Copper-Maw-Distant.glb",
+      "triangles": 1910
+    }
+  },
+  "Dust-Mole": {
+    "region": "Understone",
+    "source": "../Understone/Dust-Mole/Dust-Mole.blend",
+    "blend": "Understone/Dust-Mole/Dust-Mole-LODs.blend",
+    "sourceTriangles": 9190,
+    "nearby": {
+      "file": "Understone/Dust-Mole/Dust-Mole-Nearby.glb",
+      "triangles": 3328
+    },
+    "distant": {
+      "file": "Understone/Dust-Mole/Dust-Mole-Distant.glb",
+      "triangles": 2020
+    }
+  },
+  "Echo-Mantis": {
+    "region": "Understone",
+    "source": "../Understone/Echo-Mantis/Echo-Mantis.blend",
+    "blend": "Understone/Echo-Mantis/Echo-Mantis-LODs.blend",
+    "sourceTriangles": 10888,
+    "nearby": {
+      "file": "Understone/Echo-Mantis/Echo-Mantis-Nearby.glb",
+      "triangles": 3728
+    },
+    "distant": {
+      "file": "Understone/Echo-Mantis/Echo-Mantis-Distant.glb",
+      "triangles": 2060
+    }
+  },
+  "Faultback-Behemoth": {
+    "region": "Understone",
+    "source": "../Understone/Faultback-Behemoth/Faultback-Behemoth.blend",
+    "blend": "Understone/Faultback-Behemoth/Faultback-Behemoth-LODs.blend",
+    "sourceTriangles": 16650,
+    "nearby": {
+      "file": "Understone/Faultback-Behemoth/Faultback-Behemoth-Nearby.glb",
+      "triangles": 5540
+    },
+    "distant": {
+      "file": "Understone/Faultback-Behemoth/Faultback-Behemoth-Distant.glb",
+      "triangles": 2726
+    }
+  },
+  "Flint-Cricket": {
+    "region": "Understone",
+    "source": "../Understone/Flint-Cricket/Flint-Cricket.blend",
+    "blend": "Understone/Flint-Cricket/Flint-Cricket-LODs.blend",
+    "sourceTriangles": 11444,
+    "nearby": {
+      "file": "Understone/Flint-Cricket/Flint-Cricket-Nearby.glb",
+      "triangles": 3950
+    },
+    "distant": {
+      "file": "Understone/Flint-Cricket/Flint-Cricket-Distant.glb",
+      "triangles": 2108
+    }
+  },
+  "Kiln-Gecko": {
+    "region": "Understone",
+    "source": "../Understone/Kiln-Gecko/Kiln-Gecko.blend",
+    "blend": "Understone/Kiln-Gecko/Kiln-Gecko-LODs.blend",
+    "sourceTriangles": 14174,
+    "nearby": {
+      "file": "Understone/Kiln-Gecko/Kiln-Gecko-Nearby.glb",
+      "triangles": 5008
+    },
+    "distant": {
+      "file": "Understone/Kiln-Gecko/Kiln-Gecko-Distant.glb",
+      "triangles": 2614
+    }
+  },
+  "Lime-Snail": {
+    "region": "Understone",
+    "source": "../Understone/Lime-Snail/Lime-Snail.blend",
+    "blend": "Understone/Lime-Snail/Lime-Snail-LODs.blend",
+    "sourceTriangles": 3846,
+    "nearby": {
+      "file": "Understone/Lime-Snail/Lime-Snail-Nearby.glb",
+      "triangles": 3846
+    },
+    "distant": {
+      "file": "Understone/Lime-Snail/Lime-Snail-Distant.glb",
+      "triangles": 1930
+    }
+  },
+  "Scree-Spider": {
+    "region": "Understone",
+    "source": "../Understone/Scree-Spider/Scree-Spider.blend",
+    "blend": "Understone/Scree-Spider/Scree-Spider-LODs.blend",
+    "sourceTriangles": 16434,
+    "nearby": {
+      "file": "Understone/Scree-Spider/Scree-Spider-Nearby.glb",
+      "triangles": 5460
+    },
+    "distant": {
+      "file": "Understone/Scree-Spider/Scree-Spider-Distant.glb",
+      "triangles": 2420
+    }
+  },
+  "Shard-Centipede": {
+    "region": "Understone",
+    "source": "../Understone/Shard-Centipede/Shard-Centipede.blend",
+    "blend": "Understone/Shard-Centipede/Shard-Centipede-LODs.blend",
+    "sourceTriangles": 12128,
+    "nearby": {
+      "file": "Understone/Shard-Centipede/Shard-Centipede-Nearby.glb",
+      "triangles": 4150
+    },
+    "distant": {
+      "file": "Understone/Shard-Centipede/Shard-Centipede-Distant.glb",
+      "triangles": 2478
+    }
+  },
+  "Toxic-Lime-Snail": {
+    "region": "Understone",
+    "source": "../Understone/Toxic-Lime-Snail/Toxic-Lime-Snail.blend",
+    "blend": "Understone/Toxic-Lime-Snail/Toxic-Lime-Snail-LODs.blend",
+    "sourceTriangles": 10064,
+    "variantOf": "Lime-Snail",
+    "nearby": {
+      "file": "Understone/Toxic-Lime-Snail/Toxic-Lime-Snail-Nearby.glb",
+      "triangles": 3620
+    },
+    "distant": {
+      "file": "Understone/Toxic-Lime-Snail/Toxic-Lime-Snail-Distant.glb",
+      "triangles": 1930
+    }
+  }
+}
