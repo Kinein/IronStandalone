@@ -13,7 +13,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function b
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
     atlasZone, atlasRegions, activeLocation, heroLook, quests, worldLimit, createTerrain, terrainWorker, props:a0, enemies:ju, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
-    recipes, craftAtStation, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
+    recipes, craftAtStation, changeHeldItem, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
     spentPoints, purchaseSkill, resetSkills, levelXp:pl, combatXp:jp, credit,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
     isSpecialEnemyType, tickHand, handSummary, gliderCruise, CharacterSwitcher,
@@ -66,6 +66,27 @@ test("possessing a parked Hand restores health, effects and active time",()=>{
   api.tickHand(game,returned,{},.1);
   assert.equal(returned.wake,Infinity);assert.ok(returned.hp<.45);
   api.tickHand(game,returned,{fwd:true},.1);assert.equal(returned.wake,7.9);
+});
+
+test("replacing a weapon returns both displaced items or leaves a full bag untouched",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Forge Hand","soldier");
+  Object.assign(record.state,{main:"sword",off:"shield"});
+  const hand=possess(record);
+  const greatsword={itemId:"greatsword",quantity:1};
+  hand.inventory.slots.fill({itemId:"trail_boots",quantity:1});
+  hand.inventory.slots[0]=greatsword;
+
+  assert.equal(api.changeHeldItem(game,"Weapon",0),false);
+  assert.equal(hand.inventory.slots[0],greatsword);
+  assert.deepEqual([hand.gear.mh,hand.gear.oh],["sword","shield"]);
+
+  hand.inventory.slots[1]=null;
+  assert.equal(api.changeHeldItem(game,"Weapon",0),true);
+  const reloaded=possess(record);
+  assert.deepEqual([reloaded.gear.mh,reloaded.gear.oh],["greatsword",null]);
+  assert.equal(reloaded.inventory.slots[0].itemId,"sword");
+  assert.equal(reloaded.inventory.slots[1].itemId,"shield");
 });
 
 test("dungeon extraction moves both Hands only after five uninterrupted seconds",()=>{
