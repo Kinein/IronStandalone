@@ -1,6 +1,6 @@
 # Aldmere mailboxes
 
-Press **M** and select **Mailboxes** to see all 52 locations. Hover over an envelope to see its name and coordinates. Gold marks a mailbox opened by someone in the family. Gray marks one that nobody in the family has opened yet.
+Press **M** and select **Mailboxes** to see the mailboxes in your location. Scroll out to the world map to see all 52. Hover over an envelope to see its name and coordinates. Gold marks a mailbox opened by someone in the family. Gray marks one that nobody in the family has opened yet.
 
 The gray arrow on the minimap points toward the nearest mailbox. Click it to open the map with mailboxes visible. The starting mailbox is **Hollowbrook Camp** at **X 5, Z 702**, beside the campfire.
 

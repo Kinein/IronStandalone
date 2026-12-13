@@ -54,15 +54,15 @@ For testing, new and existing families receive a one-time grant of 100,000 coppe
 
 ## Discovery and personal maps
 
-Press **M** to open or close the map. The gray arrow on the minimap points toward the nearest mailbox. Hover for its name. Click the arrow or select **Mailboxes** on the map to see [all mailbox locations](mailboxes.md). This overlay leaves exploration and escape destinations unchanged.
+Press **M** to open or close the map. A Hand starts on the map of their current location. The Operator starts on the world map. Scroll out or select **World map** to see Aldmere's 21 locations. Hover for a biome and level range, then click or scroll in to inspect that location. **My location** returns to the active Hand's chart. Browsing leaves the Hand in place.
 
-| Map appearance | What the active Hand knows | Discovery reward |
-|---|---|---|
-| Black | No Hand has uncovered this territory. | The first Hand to explore it earns personal discovery XP. |
-| Muted grey | Another Hand explored it. The active Hand has never been there. | Visiting earns this Hand its own discovery XP. |
-| Fully revealed | The active Hand has explored it. | Repeat visits grant no further discovery XP to this Hand. |
+The location map and minimap reveal a soft trail as the Hand travels. Dark mist hides unexplored ground, grey shows routes explored by another Hand, and colour shows this Hand's own travels. The Operator sees the combined family chart. The world overview shows the geography for choosing a location.
 
-Every new Hand begins with its own discovery record. The Ranger multiplier applies on first personal discovery in both black and grey areas. A Warrior can scout a route today and a Ranger can still earn the full Ranger discovery reward there tomorrow.
+**Landmarks.** Clearing fog alone grants no XP. A Hand earns 12 XP plus 3 per level on the first approach to each named tower, keep, temple, shrine, monolith, stone circle, lake, peak or volcano. Rangers earn triple. Discovery counts within 55 metres of a structure, within 35 metres of a lake's shore or anywhere on the lake, and on the upper slopes of a mountain. Each Hand can discover the same landmark once.
+
+**Gathering.** Look for the leaf and tree symbols on the minimap. Wayleaf has pale flowers and harvestable alders have two bands of light bark. Both grow beside the north road out of Hollowbrook Camp, near settlements and along roads in greener biomes. Stop, face the plant within 3.5 metres and press **F**. A successful harvest gives 10 XP plus 2 per level and the material. Interrupted attempts and full bags give no XP.
+
+The gray minimap arrow points toward the nearest mailbox. Hover for its name or click to open its location map. Toggle **Mailboxes** on the world map to see [all mailbox locations](mailboxes.md). The overlay leaves exploration and escape destinations unchanged.
 
 ## What survives a death
 
@@ -76,6 +76,8 @@ Every new Hand begins with its own discovery record. The Ranger multiplier appli
 | A level milestone reached for a relic | The family, with each qualifying Hand counted once | The achievement survives. Both qualifying Hands may be dead when the relic is used. |
 
 ## Possession, combat, and waking up
+
+Stand still before calling the horse with **V**, gathering, or starting a timed spell. Moving during a cast interrupts it. Instant spells still work on the move. While riding, press **Space** to jump. Once airborne, press **Space** again and hold it to vault directly into a glide with the horse's momentum. Release **Space** to fold the glider.
 
 Only one Hand acts under player control at a time. Each occupied window shows a still view of that Hand from the front, with their equipment and the landscape at their saved location. Choosing a Hand makes the window glow as the camera moves into it and fades into the field. Returning to the Operator reverses the movement, pulling back from the same window into the hall. Switching directly between Hands in the field uses a flight through clouds to keep unexplored terrain hidden.
 

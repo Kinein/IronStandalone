@@ -11,7 +11,8 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigat
   setupFamilyData();
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
-    mailboxSites, nearestMailbox, mailboxBearing,
+    mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
+    atlasRegions, atlasProjection, atlasPoint, worldFrame,
     recipes, craftAtStation, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
     spentPoints, purchaseSkill, resetSkills, levelXp:pl,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
@@ -539,6 +540,7 @@ test("canceling a horse call restores the rider and the loose horse runs away",(
   advance(30);
   advance(1,{fwd:true});
   assert.ok(!hand.mount && !hand.casting && hand.departingHorse);
+  advance(1); // Stop before starting a new call.
   hand.toggleMount();
   advance(50);
   assert.ok(hand.mount);
@@ -802,4 +804,148 @@ test("low ledges use a short step-up and narrow trim cannot be mounted",()=>{
   box(0,1.05,6,.22);
   advance(20,{fwd:true});
   assert.ok(!hand.mantle && !hand.climb && hand.pos.y===0);
+});
+
+test("charting a route grants no XP, but landmarks reward each Hand once",()=>{
+  const {api,game,recruit,possess,storage}=fixture();
+  const scout=recruit("Scout","ranger"),hand=possess(scout);
+  const visit=(site,dx=0)=>{
+    game.player.pos.set(site.x+dx,0,site.z);
+    api.exploreLocation(game);
+  };
+  visit(api.terrain.start);
+  visit(api.terrain.start,-200);
+  assert.equal(hand.xp,0);
+  const fog=api.surveyFor(game);
+  assert.ok(fog.visible(3,704)&&fog.visible(110,704));
+  assert.ok(!fog.visible(119,820)); // Outside the circular edge, inside its bounding box.
+  const lake=api.discoverySites.find(s=>s.name==="Mirrormere");
+  visit(lake,lake.r+60);
+  assert.equal(hand.xp,0);
+  visit(lake,lake.r+12);
+  visit(lake);
+  assert.equal(hand.xp,81);
+  const saved=JSON.parse(storage.get("aldmere.family.v1")).hands[0];
+  assert.equal(saved.state.discoveries[lake.key],true);
+  assert.ok(saved.state.trail.length>=4);
+  const soldier=possess(recruit("Oak","soldier"));
+  assert.ok(api.surveyFor(game).visible(3,704));
+  assert.equal(api.surveyFor(game).personal.size,0);
+  visit(lake);
+  assert.equal(soldier.xp,27);
+  const returned=possess(scout);
+  visit(lake);
+  assert.equal(returned.xp,81);
+  for(const type of ["peak","watchtower"])visit(api.discoverySites.find(s=>s.type===type));
+  assert.equal(returned.xp,243);
+  game.atHome=true;
+  assert.ok(api.surveyFor(game).visible(3,704));
+});
+
+test("old family and personal charts survive as rounded visits",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Ash","ranger");
+  api.family.known[0]=true;
+  record.state.explored={65:true};
+  possess(record);
+  const survey=api.surveyFor(game);
+  assert.ok(survey.visible(-4922,-4922));
+  assert.ok(survey.visible(-4766,-4766));
+  assert.equal(survey.personal.size,1);
+});
+
+test("camp herbs and timber award XP only after a successful gather",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const hand=possess(recruit("Ash","ranger"));
+  game.familyWorld=api.setupFamilyWorld(game,{});
+  game.familyWorld.refresh();
+  const chats=[];
+  game.chat=line=>chats.push(line);
+  for(const kind of [2,3]){
+    const target=game.interactables.find(item=>item.kind===kind);
+    assert.ok(target);
+    hand.pos.copy(target.position);
+    hand.moving=true;target.interact(hand);assert.ok(!hand.casting);
+    hand.moving=false;
+    const before=hand.xp;
+    const bag=hand.inventory.slots;
+    hand.inventory.slots=bag.map(()=>({itemId:"iron_ore",quantity:8}));
+    target.interact(hand);api.advanceFieldCast(game,hand,hand.casting,2);
+    assert.ok(target.available());assert.equal(hand.xp,before);
+    hand.inventory.slots=bag;
+    target.interact(hand);
+    api.advanceFieldCast(game,hand,hand.casting,.1);
+    assert.equal(hand.xp,before);
+    api.advanceFieldCast(game,hand,hand.casting,2);
+    assert.equal(hand.xp,before+20);
+    assert.ok(!target.available());
+    assert.match(chats.at(-1),/\+20 XP/);
+    target.interact(hand);assert.ok(!hand.casting);
+    assert.ok(hand.inventory.slots.some(slot=>slot?.itemId===(kind===2?"wayleaf":"timber")));
+  }
+});
+
+test("running or pending movement prevents cast starts without stopping the Hand",()=>{
+  const {game,hand,advance}=traversalFixture("wizard");
+  hand.skills=["ward","exchange","nova"];
+  const mana=hand.mana;
+  const blocked=()=>{
+    hand.toggleMount();hand.castSpell("ward");
+    assert.ok(!hand.casting&&!hand.horseModel&&!hand.departingHorse);
+    assert.equal(hand.mana,mana);assert.equal(hand.gcd,0);
+  };
+  for(const input of [{fwd:true},{rmb:true,lmb:true},{strafeR:true},{rmb:true,left:true}]){
+    game.input={state:()=>input};blocked();
+  }
+  game.input={state:()=>({})};
+  hand.autorun=true;blocked();assert.ok(hand.autorun);
+  hand.autorun=false;advance(2,{fwd:true});blocked();
+  advance(1);hand.castSpell("ward");
+  assert.equal(hand.casting.id,"ward");
+});
+
+test("a fresh mid-jump Space vaults straight into a glide, holding the first press does not",()=>{
+  const {hand,advance}=traversalFixture();
+  hand.toggleMount();advance(50);
+  advance(120,{fwd:true});
+  const horse=hand.mount;
+  advance(1,{jump:true,space:true});advance(12,{space:true});
+  assert.ok(horse.jumping&&!hand.grounded&&hand.mount&&!hand.glide);
+  advance(1);
+  const velocity=hand.vel.clone(),vy=hand.vy,stam=hand.stam;
+  advance(1,{jump:true,space:true});
+  assert.ok(hand.glide&&hand.releasePose&&!hand.mount);
+  assert.equal(hand.departingHorse,horse);
+  assert.ok(hand.vel.equals(velocity));assert.equal(hand.vy,vy);
+  assert.ok(hand.stam<stam);
+  advance(5,{space:true});assert.ok(hand.glide);
+  advance(1);assert.equal(hand.glide,null);
+});
+
+test("an exhausted rider stays in the saddle if the glider cannot open",()=>{
+  const {hand,advance}=traversalFixture();
+  hand.toggleMount();advance(50);
+  advance(1,{jump:true,space:true});advance(11);
+  assert.ok(hand.mount.jumping&&!hand.grounded);
+  hand.stam=0;hand.exhausted=true;
+  advance(1,{jump:true,space:true});
+  assert.ok(hand.mount&&!hand.glide&&!hand.departingHorse);
+});
+
+test("every biome has a bounded location chart and map coordinates round trip",()=>{
+  const {api,game}=fixture();
+  const regions=api.atlasRegions(game.gen,96);
+  assert.equal(regions.length,api.terrain.zones.length);
+  assert.equal(regions.flatMap(r=>r.sites).length,api.discoverySites.length);
+  for(const {zone,id,frame,loops} of regions){
+    assert.equal(game.gen.zoneAt(...zone.site),id);
+    assert.ok(loops.length&&frame.span>0&&frame.span<api.worldFrame.span);
+    const project=api.atlasProjection(frame,720);
+    for(const loop of loops){
+      const xy=loop.map(point=>project(...point));
+      assert.ok(xy.every(([x,y])=>x>=0&&x<=720&&y>=0&&y<=720));
+    }
+    const [x,y]=project(...zone.site),world=api.atlasPoint(frame,x/720,y/720);
+    assert.ok(Math.hypot(world.x-zone.site[0],world.z-zone.site[1])<1e-8);
+  }
 });
