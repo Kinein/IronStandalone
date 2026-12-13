@@ -39,13 +39,22 @@ button{font:inherit;color:inherit}
 #hearthTools button:hover,#hearthTools button:focus-visible{color:#fff3ce;filter:drop-shadow(0 0 7px #ffd78a)}
 #hearthTools svg{width:24px;height:24px}
 #hearth svg,.talentView svg{display:block;flex-shrink:0}
-#hearthNav button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;width:clamp(44px,min(9vw,13vh),144px);aspect-ratio:1.45;display:grid;place-items:center;padding:0;border:0;background:none;color:#ffdd91;filter:drop-shadow(0 2px 3px #20150c) drop-shadow(0 0 7px #ffae42a3)}
+#hearthNav button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;width:clamp(44px,min(9vw,13vh),144px);aspect-ratio:1.45;display:grid;place-items:center;padding:0;border:0;background:none;color:white;filter:drop-shadow(0 2px 3px #080f1c)}
 #hearthNav button[hidden]{display:none}
 #hearthNav svg{width:78%;overflow:visible;transition:scale .16s}
 #hearthNav button:first-child svg{transform:scaleX(-1)}
-#hearthNav button:is(:hover,:focus-visible){color:#fff8cc;filter:drop-shadow(0 2px 4px #120e0a) drop-shadow(0 0 12px #ffc660)}
+#hearthNav button:is(:hover,:focus-visible){filter:drop-shadow(0 2px 4px #080f1c) drop-shadow(0 0 10px #d5faff)}
 #hearthNav button:is(:hover,:focus-visible) svg{scale:1.12}
-#stationKeys{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#stationKeys{position:absolute;bottom:max(12px,2.4vh);left:50%;transform:translateX(-50%);pointer-events:auto;width:max-content;max-width:96vw;
+  padding:4px 8px;background:linear-gradient(#252929f7,#0d1218fb);border:1px solid #98774c;box-shadow:0 6px 24px #000b,inset 0 0 0 3px #0e1114;border-radius:4px}
+#stationKeys:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
+#stationKeys button{display:flex;gap:9px;align-items:center;position:relative;padding:11px clamp(12px,1.9vw,32px);max-width:100%;
+  background:none;border:0;font:clamp(15px,1.3vw,20px)/1.2 Marcellus,Georgia,serif;color:#f1e4c9;cursor:pointer}
+#stationKeys button+button:before{content:"";position:absolute;left:0;top:24%;height:52%;width:1px;background:#a78a5c70}
+#stationKeys svg{width:1.19em;height:1.19em;color:#d9af75}
+#stationKeys button span{max-width:15ch;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#stationKeys button:is(:hover,:focus-visible,.aimed,[aria-pressed=true]){color:#fff1b1;background:linear-gradient(transparent,#f3ae4833);box-shadow:inset 0 -2px #f4c578}
+#stationKeys .aimed svg,#stationKeys button[aria-pressed=true] svg{color:#ffdc91;filter:drop-shadow(0 0 5px #ffac47)}
 .game-tip{position:fixed;z-index:16;pointer-events:none;width:max-content;max-width:min(330px,94vw);padding:10px 15px;border:1px solid #bc975e;border-radius:3px;background:linear-gradient(120deg,#262522fa,#0e1216fc);box-shadow:0 6px 23px #000a,inset 0 0 0 2px #0f1114;color:#e3ddcf;font:15px/1.35 'Alegreya Sans',system-ui,sans-serif;overflow-wrap:anywhere}
 .game-tip strong{display:block;font:18px/1.25 Marcellus,Georgia,serif;color:#ffdf9f}
 .game-tip small{display:block;color:#cebf9e;font-size:14px;margin-top:3px}
@@ -85,7 +94,15 @@ button{font:inherit;color:inherit}
   #hearthTools{gap:0}#hearthTools button,#hearthTools .purse{padding:5px}
   #hearthTools svg{width:18px;height:18px}
   #hearthNav button{margin-top:-5px}
+  #stationKeys{bottom:8px;padding:3px}
+  #stationKeys button{font-size:14px;gap:5px;padding:9px}
   #hearth h1{font-size:20px}
+}
+@media(max-width:600px){
+  #stationKeys{width:96vw}
+  #stationKeys button{flex:1 0 47%;justify-content:center;min-width:0;padding:9px 4px}
+  #stationKeys:has(>button:nth-child(5)) button:nth-child(-n+3){flex-basis:32%}
+  #stationKeys button+button:before{display:none}
 }
 .hearth-action.hand-choice{display:grid;gap:4px;text-align:left;overflow-wrap:anywhere;padding:8px 10px}
 .hand-choice .hand-health{display:flex;align-items:center;gap:8px;color:#e0e6d6;font-size:13px;font-variant-numeric:tabular-nums}
@@ -136,7 +153,10 @@ button{font:inherit;color:inherit}
 .tree-balance span:first-child b,.tree-balance span:first-child svg{color:#a7e7ec}
 .tree-field{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0;position:relative;
   background:radial-gradient(ellipse at 50% 100%,#5b222836,transparent 58%),radial-gradient(ellipse at 50% 45%,#202629,#0b0e11 82%)}
-.tree-scroll{position:relative;overflow:clip;cursor:grab;touch-action:none}
+.tree-scroll{position:relative;overflow:clip;cursor:grab;touch-action:none;contain:layout paint}
+.tree-scroll.panning .skillGraph,.tree-scroll.zooming .skillGraph{will-change:transform}
+.talentView .reset-skills{font:600 15px/1.2 'Alegreya Sans',system-ui,sans-serif;white-space:nowrap;color:#f8dba4;border-color:#967646;background:#2c2520}
+.talentView .reset-skills:hover:enabled{background:#463127;border-color:#d6a86e}
 .tree-scroll.panning,.tree-scroll.panning button{cursor:grabbing}
 .tree-scroll.panning .skillGraph{pointer-events:none}
 .tree-zoom{display:flex;align-items:center;gap:4px}
@@ -237,9 +257,12 @@ button{font:inherit;color:inherit}
   .tree-row{flex-direction:column;gap:1px;font-size:13px}.tree-row strong{text-align:center}
   .tree-details .tree-note{margin-top:5px}.tree-key{gap:15px;padding-block:6px}
 }
-@media(max-width:710px){
+@media(max-width:870px){
   #handPanel.talentView h2{flex-direction:column;align-items:flex-start;gap:9px;padding:12px 8px 10px 12px}
-  .tree-balance{font-size:12px;margin:0}.tree-balance b{font-size:16px}.tree-balance svg{width:14px}
+  .talentView .reset-skills{position:absolute;top:10px;right:60px;font-size:13px;padding:5px 8px}
+  .tree-balance{font-size:12px;margin:0;gap:8px;flex-wrap:wrap}.tree-balance b{font-size:16px}.tree-balance svg{width:14px}
+}
+@media(max-width:710px){
   .tree-key{gap:10px;font-size:11px}.tree-zoom{gap:2px}.tree-zoom button{padding:3px 5px}.tree-zoom button:nth-child(2){min-width:42px;font-size:11px}.tree-key span{gap:4px}
 }
 @container (max-width:640px){
@@ -9347,6 +9370,14 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     this.activity?.sample();
     this.messages?.update();
     i.update(e);
+    // Keep the simulation and HUD live. While browsing talents at rest, the
+    // narrow strip of terrain behind the panel needs far fewer shadow passes.
+    const tree=this.handContext;
+    if(tree?.mode==="Skills"&&!t.inCombat&&!t.st.speed&&!t.dead){
+      const now=performance.now();
+      if(now<tree.nextBackdrop)return;
+      tree.nextBackdrop=now+125;
+    }
     if(this.dbg){let d=this.terrain.count(),u=this.renderer.info.render;i.debug(!0,`fps ${this.fps.toFixed(0)}  draw ${u.calls}  tris ${(u.triangles/1e3).toFixed(0)}k
 chunks ${d.chunks}  prop meshes ${d.propMeshes}  queued ${d.queued}${this.pool.fallback?" (main thread)":""}
 mobs ${this.mobs.length}  zone ${this.gen.zones[l].id}`)}else i.debug(!1);this.renderer.render(this.scene,this.camera)}};
@@ -9545,14 +9576,16 @@ class CharacterSwitcher {
     g.ui.loot.close(false);g.ui.inventory.toggle(false);g.ui.togglePanel("arsenal",false);
     if(g.lab.open)g.ui.togglePanel("lab",false);
     g.ui.showDeath(false);g.input.unlock();g.input.keys.clear();
-    const portal=g.atHome?g.room.portalFor(id):null;
+    const returning=record===operatorRecord;
+    if(returning)g.room.refresh();
+    const portal=returning?g.room.portalFor(g.profile.id,true):g.atHome?g.room.portalFor(id):null;
     if(g.atHome)g.hearth.close();
-    this.flight = { record, portal, from: g.camRig.pivot.clone(), elapsed: 0, arrived: false,
+    this.flight = { record, portal, returning, viaHall:returning||g.atHome, from: g.camRig.pivot.clone(), elapsed: 0, arrived: false,
       start: g.camera.position.clone(), startRotation: g.camera.quaternion.clone(),
       reduced: matchMedia("(prefers-reduced-motion: reduce)").matches };
     this.overlay.hidden = false;
     this.overlay.classList.add("flying");
-    this.overlay.classList.toggle("through-window",!!portal);
+    this.overlay.classList.toggle("through-window",this.flight.viaHall);
     this.overlay.style.opacity = "0";
     document.body.classList.add("switching-hero");
   }
@@ -9631,8 +9664,8 @@ class CharacterSwitcher {
     const g = this.game, f = this.flight;
     if (!f) return;
     const ease = x => { x = $s(x, 0, 1); return x * x * (3 - 2 * x); };
-    const rise=f.reduced ? .18 : f.portal ? .95 : .74;
-    const descend=f.reduced ? .18 : f.portal ? .42 : .78;
+    const rise=f.reduced ? .18 : !f.viaHall ? .74 : f.returning ? .42 : .95;
+    const descend=f.reduced ? .18 : !f.viaHall ? .78 : f.returning ? .95 : .42;
     const cam = g.camera;
     g.pool.pump(16);
 
@@ -9641,17 +9674,20 @@ class CharacterSwitcher {
       this.activate(f);
       f.elapsed = 0;
     }
-    const waiting = f.arrived && f.elapsed === 0 && !g.atHome && !g.terrain.readyAround(f.to.x, f.to.z, 80);
+    const waiting = f.arrived && f.elapsed === 0 && (g.atHome
+      ? f.portal&&!f.portal.portrait.visible
+      : !g.terrain.readyAround(f.to.x, f.to.z, 80));
     if (!waiting) f.elapsed += Math.min(dt, .1);
 
-    if(f.portal){
-      if(!f.arrived){
-        const t=$s(f.elapsed/rise,0,1);
+    if(f.viaHall){
+      // Play the same camera path backwards when the Hand yields to the Operator.
+      const progress=$s(f.elapsed/(f.arrived?descend:rise),0,1);
+      const t=f.arrived?1-progress:progress;
+      if(g.atHome&&f.portal){
         g.room.enterPortal(f,ease(t));
         this.overlay.style.opacity=String(ease((t-.58)/.42));
       }else{
-        // Reveal the normal chase camera directly behind the incoming Hand.
-        this.overlay.style.opacity=String(1-ease(f.elapsed/descend));
+        this.overlay.style.opacity=String(ease(t));
       }
     }else{
       const focus = f.arrived ? f.to : f.from;
@@ -9746,6 +9782,11 @@ function setupFamilyData(){
   familyRaw=localStorage.getItem(familyKey);
   family=familyRaw?JSON.parse(familyRaw):{version:1,hands:savedCharacters(),souls:{},turned:[],vault:{},purse:18,nodes:{},garden:0,relic:"dormant"};
   if(family.version!==1||!Array.isArray(family.hands))throw Error("Unrecognized family save.");
+  // Give existing saves the same test budget as a newly created family.
+  if(!family.talentTrialFunded){
+    family.purse+=100000;
+    family.talentTrialFunded=true;
+  }
   for(const record of family.hands)record.state??={};
   family.known??={};family.mail??={};family.robbed??={};family.champions??={};
   if(!persistFamily())return false;
@@ -9860,7 +9901,7 @@ function craftAtStation(g,station,index){
 // Flip the popup at the viewport edges while leaving the pointer unobstructed.
 function placeNear(element,x,y,width=0,height=0){
   const gap=17,w=element.offsetWidth,h=element.offsetHeight;
-  const left=x+width+gap+w>innerWidth-10?x-gap-w:x+width+gap;
+  const left=x+width+gap+w>innerWidth-10||x>innerWidth/2&&x>w+gap+10?x-gap-w:x+width+gap;
   const top=y+height+gap+h>innerHeight-10?y-gap-h:y+height+gap;
   element.style.left=Math.max(10,Math.min(innerWidth-w-10,left))+"px";
   element.style.top=Math.max(10,Math.min(innerHeight-h-10,top))+"px";
@@ -9869,10 +9910,11 @@ function setupStations(g,creator){
   const panel=heroElement("stationPanel"),view=heroElement("stationContent"),nav=heroElement("hearthNav");
   const tools=heroElement("hearthTools"),keys=heroElement("stationKeys"),room=g.room;
   const tip=heroElement("roomTip"),shade=heroElement("stationShade");
-  let current=null,recipeIndex=0,anchor,aimed;
-  function show(name,x,y){
+  const shortcuts=new Map();
+  let current=null,recipeIndex=0,anchor,aimed,selected=null,pinned;
+  function show(name,x,y,target=null){
     if(!g.atHome||g.switcher.flight)return;
-    hover();current=name;recipeIndex=0;
+    selected=target;hover();current=name;recipeIndex=0;
     const expanded=["Journal","Hands","Anvil","Runic"].includes(name)||recipes[name]?.length>1;
     panel.classList.toggle("expanded",expanded);
     panel.style.left=panel.style.top="";
@@ -9882,17 +9924,20 @@ function setupStations(g,creator){
     heroElement("stationClose").focus({preventScroll:true});
   }
   function position(){
-    if(anchor)placeNear(panel,anchor.x,anchor.y);
+    if(!anchor)return;
+    placeNear(panel,anchor.x,anchor.y);
+    const limit=keys.getBoundingClientRect().top-10-panel.offsetHeight;
+    if(panel.offsetTop>limit)panel.style.top=Math.max(10,limit)+"px";
   }
   function close(){
-    current=null;anchor=null;shade.hidden=panel.hidden=true;hover();g.canvas.focus();
+    current=selected=anchor=null;shade.hidden=panel.hidden=true;hover();g.canvas.focus();
   }
   function change(action){
     if(!g.atHome||g.switcher.flight||panel.hidden)return;
     action();if(persistFamily())render();
   }
   function render(){
-    purseCount.textContent=family.purse;
+    purseCount.textContent=family.purse.toLocaleString("en-US");
     const heading=heroElement("stationRoom");
     heading.textContent=current==="Garden"?"Bramble plot":baseRooms[room.index].name;
     if(!anchor)heading.prepend(gameSymbol(hearthSymbols[current]));
@@ -9980,32 +10025,48 @@ function setupStations(g,creator){
     if(!target||!shade.hidden)return close();
     if(target.handId)return g.switcher.choose(target.handId);
     if(target.open){close();return creator();}
-    show(target.station,x,y);
+    show(target.station,x,y,target);
   }
-  function hover(target,x,y){
+  function hover(target,x,y,shortcut=false){
     if(!shade.hidden||g.switcher.flight||g.switcher.open||!heroElement("characterGate").hidden||g.ui.mapOpen)target=null;
-    if(target!==aimed){
-      aimed=target;room.highlight(target);
+    if(target!==aimed||selected!==pinned){
+      aimed=target;pinned=selected;room.highlight(target,selected);
       g.canvas.style.cursor=target?"pointer":"";
-      tip.hidden=!target;
-      if(target){
+      for(const [entry,button] of shortcuts){
+        button.classList.toggle("aimed",entry===target);
+        button.setAttribute("aria-pressed",String(entry===selected));
+      }
+      if(target&&target!==selected){
         tip.replaceChildren(hearthText(target.label??stationNames[target.station]??target.station,"strong"));
         if(target.detail)tip.append(hearthText(target.detail,"small"));
       }
     }
-    if(target)placeNear(tip,x,y);
+    tip.hidden=!target||target===selected||shortcut&&!target.detail;
+    if(!tip.hidden)placeNear(tip,x,y);
   }
   function step(direction){go(room.index+direction);}
   function go(index,instant=false){
     if(!baseRooms[index]||!instant&&(!g.atHome||g.switcher.flight||g.ui.mapOpen||!heroElement("characterGate").hidden))return;
     close();room.move(index,instant);
     heroElement("roomTitle").textContent=baseRooms[index].name;
-    purseCount.textContent=family.purse;
-    keys.replaceChildren();
-    for(const entry of room.stations){
+    purseCount.textContent=family.purse.toLocaleString("en-US");
+    keys.replaceChildren();shortcuts.clear();
+    const entries=[...room.stations].sort((a,b)=>a.point.z-b.point.z||a.point.x-b.point.x);
+    for(const entry of entries){
       const label=entry.label??stationNames[entry.station]??entry.station;
-      const b=hearthButton([label,entry.detail].filter(Boolean).join(" · "),()=>activate(entry,...room.screenPoint(entry.point)));
-      b.onfocus=()=>hover(entry,...room.screenPoint(entry.point));b.onblur=()=>hover();keys.append(b);
+      const b=hearthButton("",()=>{
+        const point=entry.point.clone();
+        // Leave the selected bench visible beside a compact panel.
+        if(entry.station!=="Hands")point.x+=point.x<room.anchor.x?2.25:-2.25;
+        const [x,y]=room.screenPoint(point);
+        activate(entry,x,y);
+      });
+      const icon=entry.role?talentSymbols[entry.role]:entry.station==="Hands"&&!entry.open?hearthSymbols.lock:hearthSymbols[entry.station];
+      b.append(gameSymbol(icon),hearthText(entry.name??label,"span"));
+      b.setAttribute("aria-label",[label,entry.detail].filter(Boolean).join(" · "));
+      b.onpointerenter=b.onfocus=()=>hover(entry,...room.screenPoint(entry.point),true);
+      b.onpointerleave=b.onblur=()=>hover();
+      shortcuts.set(entry,b);keys.append(b);
     }
     for(const [i,b] of [...nav.children].entries()){
       const destination=baseRooms[index+(i?1:-1)];
@@ -10029,7 +10090,7 @@ function setupStations(g,creator){
   }
   for(const direction of [-1,1]){
     const b=document.createElement("button");b.type="button";
-    b.innerHTML='<svg viewBox="0 0 86 60" aria-hidden="true"><path d="M3 30 17 20H48L39 3 82 30 39 57 48 40H17Z" fill="#57351e" stroke="#291608" stroke-width="5"/><path d="M3 30 17 20H48L39 3 82 30 39 57 48 40H17Z" fill="currentColor" stroke="#fff1ba" stroke-width="2"/><path d="M9 30H77L45 51 52 37H19Z" fill="#bc7b32"/><path d="M20 30H60L54 23 68 30 54 37 60 30" fill="#81502a" stroke="#81502a" stroke-width="2"/></svg>';
+    b.innerHTML='<svg viewBox="0 0 86 60" aria-hidden="true"><path d="M3 30 17 20H48L39 3 82 30 39 57 48 40H17Z" fill="currentColor" stroke="#1b222e" stroke-width="3"/><path d="M10 30H76L44 51 51 37H18Z" fill="#d2dee9"/></svg>';
     b.onclick=()=>step(direction);nav.append(b);
   }
   heroElement("stationClose").onclick=shade.onclick=close;
@@ -10071,11 +10132,11 @@ function stationOutline(renderer){
   });
   const quad=new we(new Hn(2,2),material);
   quad.frustumCulled=false;overlay.add(quad);
-  let sources=[],last;
-  return function draw(camera,target,meshes,amount){
-    if(last!==target){
-      last=target;silhouette.clear();
-      sources=meshes.filter(m=>m.userData===target&&!m.material.map);
+  let sources=[],last,pinned;
+  return function draw(camera,target,selected,meshes,amount){
+    if(last!==target||pinned!==selected){
+      last=target;pinned=selected;silhouette.clear();
+      sources=meshes.filter(m=>(m.userData===target||m.userData===selected)&&!m.material.map);
       for(const src of sources){
         const copy=new we(src.geometry,white);copy.matrixAutoUpdate=false;silhouette.add(copy);
       }
@@ -10093,7 +10154,85 @@ function stationOutline(renderer){
   };
 }
 
-function createWindowRoom(g,preview){
+// A window looks out on a small, independent copy of the Hand's surroundings.
+// Request only the nearby terrain so distant Hands don't evict the live world's
+// chunks or change its collision map. No simulation runs in this scene.
+function captureWindow(g,preview,hand,frame,valid,ready){
+  const {profile,state}=hand,{x,y,z,yaw}=activeLocation(hand);
+  const scene=new co(),terrain=new Go(scene,g.gen,g.pool,g.mats,g.terrain.propGeos);
+  const tiles=[];
+  const cx=Math.floor((x+wt)/at),cz=Math.floor((z+wt)/at);
+  for(let i=cx-1;i<=cx+1;i++)for(let j=cz-1;j<=cz+1;j++){
+    const d=terrain.distToChunk(i,j,x,z);
+    if(d<80)tiles.push({cx:i,cz:j,d,pend:0});
+  }
+  let remaining=tiles.length*2;
+  function accept(tile,kind,data){
+    if(!valid())return;
+    tile[kind]=data;
+    if(--remaining)return;
+    for(const tile of tiles){
+      terrain.onChunk(tile,0,tile.chunk);
+      terrain.onProps(tile,tile.scenery);
+    }
+    for(const site of g.landmarks){
+      if(Math.hypot(site.l.x-x,site.l.z-z)>150)continue;
+      if(!site.built)g.buildLandmark(site);
+      const building=site.group.clone();
+      building.visible=true;scene.add(building);
+    }
+    scene.add(g.water.mesh.clone(),...g.water.bodies.map(mesh=>mesh.clone()));
+    scene.background=new me("#b8d7e3");scene.fog=new ho(0xb8d7e3,18,72);
+    const model=preview.model(profile,state.main===undefined?heroClasses[profile.role].weapon:state.main,state.off,state.worn??starterWear);
+    const root=model.rig.root,h=model.rig.meta.H;
+    root.position.set(x,Math.max(g.gen.ground(x,z,y),y??-Infinity),z);
+    root.rotation.y=yaw;scene.add(root);
+    // Keep walls and foliage between the photographer and the Hand out of frame.
+    const camera=new Nt(39,frame.width/frame.height,2.95*h,80);
+    const target=root.position.clone();target.y+=1.07*h;
+    const angle=yaw+.2;
+    camera.position.set(x+Math.sin(angle)*3.65*h,target.y+.25*h,z+Math.cos(angle)*3.65*h);
+    camera.lookAt(target);
+    const sun=new Oa(0xffeed1,2.35);
+    sun.target.position.copy(target);
+    sun.position.copy(camera.position);sun.position.y+=4;sun.position.x-=2.4;
+    sun.castShadow=true;sun.shadow.mapSize.set(512,512);sun.shadow.normalBias=.018;
+    root.traverse(part=>{if(part.isMesh)part.castShadow=true;});
+    scene.add(new Eo(0xe1f2ff,0xb8a282,1.7),sun,sun.target);
+    const previous=g.renderer.getRenderTarget();
+    try{
+      g.renderer.setRenderTarget(frame);g.renderer.render(scene,camera);
+    }finally{
+      g.renderer.setRenderTarget(previous);
+      for(const tile of tiles)terrain.dispose(tile);
+      sun.shadow.dispose();preview.release(model);
+    }
+    ready();
+  }
+  for(const tile of tiles){
+    const {cx,cz}=tile;
+    g.pool.request({kind:"chunk",cx,cz,segs:Fo[0].segs},-600,data=>accept(tile,"chunk",data),valid);
+    g.pool.request({kind:"props",cx,cz},-600,data=>accept(tile,"scenery",data),valid);
+  }
+}
+
+// Fit the picture to the stone arch, including its curved crown.
+function windowPane(){
+  const vertices=[],uv=[],indices=[];
+  function point(x,y){vertices.push(x,y,0);uv.push(x/1.88+.5,(y+1.4)/2.8);}
+  point(0,0);point(-.94,-1.4);point(.94,-1.4);
+  for(let i=0;i<=24;i++){
+    const angle=i*Math.PI/24;
+    point(.94*Math.cos(angle),.46+.94*Math.sin(angle));
+  }
+  const count=vertices.length/3;
+  for(let i=1;i<count;i++)indices.push(0,i,i===count-1?1:i+1);
+  const pane=new Oe();
+  pane.setAttribute("position",new be(vertices,3));pane.setAttribute("uv",new be(uv,2));pane.setIndex(indices);
+  return pane;
+}
+
+function createWindowRoom(g,capture){
   const scene=new co(),anchor=new A(0,0,.8),windows=[],stride=22;
   const rooms=baseRooms.map((_,i)=>({x:i*stride,targets:[],stations:[],lights:[]}));
   scene.background=new me("#101722");
@@ -10292,7 +10431,8 @@ function createWindowRoom(g,preview){
     for(let i=0;i<3;i++)flame(d*(5.65+i*.28),.04,-1.76-i*.1,1.15-i*.16);
   }
   light(0,2.2,-1.4,0x55caff,12);light(0,1.9,2.6,0xffb05d,6);
-  for(const [i,x] of [-3.23,0,3.23].entries()){
+  const paneGeometry=windowPane();
+  for(const x of [-3.23,0,3.23]){
     station("Hands",x,-2.14,target=>{
       const z=-3.24;
       box(iron,x,1.45,z,2.27,2.38,.43);
@@ -10308,10 +10448,9 @@ function createWindowRoom(g,preview){
       box("#c1a477",x,.57,z+.33,2.85,.1,1.1);
       box(brass,x,.36,z+.841,2.49,.045,.02);
       for(const d of sides)flame(x+d*1.08,.64,z+.67,.76);
-      const canvas=document.createElement("canvas");canvas.width=384;canvas.height=512;
-      const texture=new Ta(canvas);texture.colorSpace=jt;
-      const portrait=new we(new Hn(1.7,2.24),new Rt({map:texture,transparent:true,depthWrite:false}));
-      portrait.position.set(x,1.81,z+.63);portrait.rotation.x=-.26;portrait.visible=false;
+      const frame=new qi(384,576,{samples:2});
+      const portrait=new we(paneGeometry,new Rt({map:frame.texture}));
+      portrait.position.set(x,2.01,z+.49);portrait.rotation.x=-.08;portrait.visible=false;
       const glass=new Rt({color:"#26343e",toneMapped:false});
       const pane=new we(new Hn(1.86,1.99),glass),arch=new we(w.sph(20,12),glass);
       pane.position.set(x,1.55,z+.31);arch.position.set(x,2.49,z+.3);arch.scale.set(.93,.93,.051);
@@ -10320,7 +10459,7 @@ function createWindowRoom(g,preview){
       for(const m of [portrait,pane,arch,grille]){m.userData=target;room.targets.push(m);scene.add(m);}
       const glow=pool(x,z+.69,1.9,1.8,1.96,"#57efee");
       glow.material.depthTest=false;glow.renderOrder=2;
-      windows.push({target,glass,grille,portrait,canvas,texture,glow});
+      windows.push({target,glass,grille,portrait,frame,glow});
     });
   }
   station("Relic",4.73,2.32,target=>{
@@ -10434,7 +10573,7 @@ function createWindowRoom(g,preview){
   flush();
   const ray=new Lo(),pointer=new re(),screen=new A(),playerShade=pool(0,.8,1,1,.109);
   let index=0,center=0,from=0,elapsed=0,duration=0,time=0;
-  let highlighted,highlightTime=0,outline;
+  let highlighted,pinned,highlightTime=0,outline;
   function screenPoint(point){
     screen.copy(point).project(g.camera);
     return [(1+screen.x)*innerWidth/2,(1-screen.y)*innerHeight/2];
@@ -10460,22 +10599,20 @@ function createWindowRoom(g,preview){
       for(const [i,portal] of windows.entries()){
         const hand=alive[i],open=!hand&&i===alive.length&&i<handCapacity();
         portal.glass.color.set(hand?"#73abab":open?"#5ee3d7":"#243443");
-        portal.glow.rotation.x=-.97;portal.glow.material.opacity=.38;portal.glow.visible=open;portal.grille.visible=!hand;portal.portrait.visible=!!hand;
-        const key=hand&&JSON.stringify([hand.profile,hand.state?.main,hand.state?.off,hand.state?.worn]);
-        if(hand&&portal.key!==key){
-          const {profile,state}=hand;
-          preview.draw(profile,false,portal.canvas,state.main===undefined?heroClasses[profile.role].weapon:state.main,state.off,state.worn);
-          portal.texture.needsUpdate=true;
+        portal.glow.rotation.set(-.97,0,0);portal.glow.material.opacity=.38;portal.glow.visible=open;portal.grille.visible=!hand;
+        const key=hand&&JSON.stringify([hand.profile,activeLocation(hand),hand.state.main,hand.state.off,hand.state.worn]);
+        if(portal.key!==key){
+          portal.key=key;portal.portrait.visible=false;
+          if(hand)capture(hand,portal.frame,()=>portal.key===key,()=>{portal.portrait.visible=true;});
         }
-        portal.key=key;
-        Object.assign(portal.target,{handId:hand?.profile.id,open,
+        Object.assign(portal.target,{handId:hand?.profile.id,name:hand?.profile.name??(open?"Create a Hand":"Window "+(i+1)),role:hand?.profile.role,open,
           label:hand?"Enter as "+hand.profile.name:open?"Create a Hand":"Window "+(i+1)+" · Locked",
           detail:hand?"Level "+(hand.state.level??1)+" "+heroClasses[hand.profile.role].name:open?null:i===1?"Reach level 5 with a Hand":"Defeat the Ash Warden"});
       }
     },
     move(next,instant){
       if(!rooms[next])return;
-      highlighted=null;index=next;from=center;elapsed=0;aspect=null;
+      highlighted=pinned=null;index=next;from=center;elapsed=0;aspect=null;
       anchor.x=rooms[index].x;
       duration=instant||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?0:.46+Math.abs(anchor.x-from)/stride*.085;
       if(from===anchor.x)duration=0;
@@ -10496,25 +10633,25 @@ function createWindowRoom(g,preview){
         fit();
       }else if(aspect!==g.camera.aspect){aspect=g.camera.aspect;fit();}
     },
-    highlight(target){
-      highlighted=target;highlightTime=time;
+    highlight(target,selected){
+      highlighted=target;pinned=selected;highlightTime=time;
     },
     render(){
       g.renderer.render(scene,g.camera);
-      if(!highlighted||elapsed<duration)return;
+      if((!highlighted&&!pinned)||elapsed<duration)return;
       outline??=stationOutline(g.renderer);
-      outline(g.camera,highlighted,rooms[index].targets,Math.min(1,.24+(time-highlightTime)*6));
+      outline(g.camera,highlighted,pinned,rooms[index].targets,pinned?1:Math.min(1,.24+(time-highlightTime)*6));
     },
-    portalFor(id){
-      if(index===0&&elapsed>=duration)return windows.find(w=>w.target.handId===id);
+    portalFor(id,returning=false){
+      if(returning||index===0&&elapsed>=duration)return windows.find(w=>w.target.handId===id);
     },
     enterPortal(f,t){
       const portal=f.portal,x=portal.portrait.position.x;
-      portal.glow.visible=true;portal.glow.material.opacity=.28+t*.6;
+      portal.glow.visible=t>0;portal.glow.material.opacity=t*.92;
       portal.glass.color.set("#73abab").lerp(new me("#d6ffff"),t);
       if(!f.reduced){
-        const focus=f.from.clone().lerp(new A(x,1.92,-2.61),t);
-        g.camera.position.lerpVectors(f.start,new A(x,2.66,1.22),t);
+        const focus=(f.returning?f.to:f.from).clone().lerp(new A(x,1.98,-2.75),t);
+        g.camera.position.lerpVectors(f.returning?f.end:f.start,new A(x,2.66,1.22),t);
         g.camera.lookAt(focus);
       }
       portal.glow.quaternion.copy(g.camera.quaternion);
@@ -11752,6 +11889,18 @@ function spentPoints(p){return (p.skills??[]).reduce((sum,id)=>sum+(nodeFor(p,id
 // A recruit can buy one opening skill. Existing Hands keep their learned skills.
 function availablePoints(p){return 3+2*(p.level-1)-spentPoints(p);}
 function skillPrice(p,node){return 6*node[2]+2*spentPoints(p);}
+function resetSkills(g){
+  const p=g.player;
+  if(g.atHome||p.dead||!p.skills.length)return false;
+  const points=spentPoints(p);
+  p.interruptCast();p.skills=[];p.stealth=false;p.snare=null;
+  p.ailments.mageArmor=p.ailments.provisions=p.ailments.guard=0;
+  p.inventory.slots=p.inventory.slots.map(slot=>inventoryItems[slot?.itemId]?.bound?null:slot);
+  p.parryUntil=p.ward=p.wardT=0;g.fx.ward(p,false);
+  updateEquipment(g);refreshHandActions(g);
+  g.activity?.add("Reset skills",p,null,{points});
+  return true;
+}
 function purchaseSkill(g,id){
   const p=g.player,node=nodeFor(p,id);
   if(g.atHome||p.dead||!node||knows(p,id)||(node[4]&&!knows(p,node[4])))return false;
@@ -12070,7 +12219,7 @@ function zoomTalents(view,x,y,scale){
   view.x=x-(x-view.x)*ratio;view.y=y-(y-view.y)*ratio;view.scale=next;
 }
 function talentViewport(viewport,graph,key,view,hideTip){
-  let drag=null,suppressClick=false;
+  let drag=null,suppressClick=false,zoomEnd;
   const controls=document.createElement("div");
   controls.className="tree-zoom";key.append(controls);
   function control(label,description,fn){
@@ -12080,16 +12229,25 @@ function talentViewport(viewport,graph,key,view,hideTip){
   control("−","Zoom out",()=>zoom(view.scale/1.2));
   const reset=control("100%","Reset view",()=>{view.scale=1;view.x=view.y=0;paint();});
   control("+","Zoom in",()=>zoom(view.scale*1.2));
+  let width,height,mapWidth,mapHeight;
+  function measure(){
+    width=viewport.clientWidth;height=viewport.clientHeight;
+    mapWidth=graph.offsetWidth;mapHeight=graph.offsetHeight;
+    paint();
+  }
   function paint(){
     // Always keep part of the tree in reach, even when zoomed out.
-    const extraX=Math.min(viewport.clientWidth,graph.offsetWidth*view.scale)*.72;
-    const extraY=Math.min(viewport.clientHeight,graph.offsetHeight*view.scale)*.72;
-    view.x=$s(view.x,extraX-graph.offsetWidth*view.scale,viewport.clientWidth-extraX);
-    view.y=$s(view.y,extraY-graph.offsetHeight*view.scale,viewport.clientHeight-extraY);
+    const extraX=Math.min(width,mapWidth*view.scale)*.72;
+    const extraY=Math.min(height,mapHeight*view.scale)*.72;
+    view.x=$s(view.x,extraX-mapWidth*view.scale,width-extraX);
+    view.y=$s(view.y,extraY-mapHeight*view.scale,height-extraY);
     graph.style.transform="translate("+view.x+"px,"+view.y+"px) scale("+view.scale+")";
-    reset.textContent=Math.round(view.scale*100)+"%";
+    const percent=Math.round(view.scale*100)+"%";
+    if(reset.textContent!==percent)reset.textContent=percent;
   }
-  function zoom(scale,x=viewport.clientWidth/2,y=viewport.clientHeight/2){
+  function zoom(scale,x=width/2,y=height/2){
+    viewport.classList.add("zooming");
+    clearTimeout(zoomEnd);zoomEnd=setTimeout(()=>viewport.classList.remove("zooming"),140);
     hideTip();zoomTalents(view,x,y,scale);paint();
   }
   viewport.addEventListener("wheel",event=>{
@@ -12129,7 +12287,13 @@ function talentViewport(viewport,graph,key,view,hideTip){
       view.y+=clip.top+clip.height/2-box.top-box.height/2;paint();
     }
   }
-  paint();return reveal;
+  measure();
+  const observer=new ResizeObserver(()=>{
+    if(!viewport.isConnected){observer.disconnect();return;}
+    measure();
+  });
+  observer.observe(viewport);
+  return reveal;
 }
 function talentInfo(p,node){
   const [id,name,cost,description,parent]=node;
@@ -12149,7 +12313,7 @@ function drawTalentTree(g,body,selected,button){
   const title=heroElement("handPanelTitle"),funds=hearthText("","span");
   funds.className="tree-balance";
   for(const [icon,amount,label] of [["magic",points,"Talent points"],["coin",p.coins,"Hand"],["coin",family.purse,"Operator"]]){
-    const cell=hearthText("","span");cell.append(gameSymbol(hearthSymbols[icon]),hearthText(amount,"b"),hearthText(label,"span"));
+    const cell=hearthText("","span");cell.append(gameSymbol(hearthSymbols[icon]),hearthText(amount.toLocaleString("en-US"),"b"),hearthText(label,"span"));
     cell.title=label+(icon==="coin"?" · copper":"");funds.append(cell);
   }
   title.append(funds);
@@ -12163,6 +12327,15 @@ function drawTalentTree(g,body,selected,button){
   const aside=el("tree-details",body,"aside");
   aside.setAttribute("aria-live","polite");
   const session=g.handContext;
+  const clear=hearthButton("Reset skills",()=>{
+    const count=spentPoints(p);
+    confirmChange("Reset skills","Forget all learned skills for "+g.profile.name+"?",
+      count+" talent "+(count===1?"point":"points")+" returned","Spent copper will not be refunded.",()=>{
+        if(!resetSkills(g)||!g.heroSave.write(p))return;
+        g.ui.inventory.render();showHandPanel(g,"Skills",null,session.selected);
+      });
+  },!p.skills.length);
+  clear.classList.add("reset-skills");title.append(clear);
   const tip=el("game-tip",body);tip.hidden=true;tip.setAttribute("role","tooltip");
   const hideTip=()=>{tip.hidden=true;};
   const reveal=talentViewport(scroll,graph,key,session.treeView,hideTip);
@@ -12194,16 +12367,23 @@ function drawTalentTree(g,body,selected,button){
   function confirmLearn(node){
     const info=talentInfo(p,node);
     if(info.learned||info.missing)return;
+    confirmChange("Learn "+info.name,info.description,info.priceText,info.payment,()=>buy(info.id));
+  }
+  function confirmChange(action,description,price,payment,apply){
+    hideTip();
     const dialog=el("learn-dialog",body,"dialog");
     dialog.setAttribute("aria-labelledby","learnPrompt");
     el("tree-kicker",dialog,"div",heroClasses[role].name+" · Level "+p.level);
-    el("",dialog,"h3","Learn "+info.name+"?").id="learnPrompt";
-    el("",dialog,"p",info.description);
-    el("learn-price",dialog,"strong",info.priceText);
-    el("",dialog,"small",info.payment);
+    el("",dialog,"h3",action+"?").id="learnPrompt";
+    el("",dialog,"p",description);
+    el("learn-price",dialog,"strong",price);
+    el("",dialog,"small",payment);
     const actions=el("",dialog,"footer");
     const cancel=hearthButton("Cancel",()=>dialog.close());
-    const learn=hearthButton("Learn "+info.name,()=>{dialog.close();buy(info.id);});
+    const learn=hearthButton(action,()=>{
+      dialog.close();
+      if(session===g.handContext&&!g.switcher.flight)apply();
+    });
     learn.classList.add("learn");
     actions.append(cancel,learn);
     session.dialog=dialog;dialog.onclose=()=>{session.dialog=null;dialog.remove();};
@@ -12300,7 +12480,7 @@ function drawTalentTree(g,body,selected,button){
       if(!learned)row("Copper",info.price,info.funds<info.price);
       const learn=hearthButton(learned?"Learned":"Learn "+name,()=>buy(skill),learned||!!info.missing);
       learn.classList.add("learn");aside.append(learn);
-      el("tree-note",aside,"small",learned?"Reset at a mailbox to recover spent points.":info.missing||info.payment);
+      el("tree-note",aside,"small",learned?"Reset skills returns talent points only.":info.missing||info.payment);
     }
     if(role==="soldier")showFieldRepairs(g,button);
   }
@@ -12341,11 +12521,7 @@ function showHandPanel(g,mode,context=null,selected=null){
   if(atBox){
     text(context.name+" · "+p.coins+" carried copper");
     button("Deposit carried money",()=>{g.activity?.add("Deposited money",p,"Family purse",{copper:p.coins});family.purse+=p.coins;p.coins=0;},!p.coins);
-    button("Reset skills · refund "+spentPoints(p)+" points",()=>{
-      g.activity?.add("Reset skills",p,null,{points:spentPoints(p)});
-      p.skills=[];p.stealth=false;p.snare=null;p.ailments.mageArmor=p.ailments.provisions=0;
-      p.inventory.slots=p.inventory.slots.map(slot=>inventoryItems[slot?.itemId]?.bound?null:slot);p.parryUntil=0;p.ailments.guard=0;p.ward=p.wardT=0;g.fx.ward(p,false);p.interruptCast();updateEquipment(g);refreshHandActions(g);
-    },!p.skills.length);
+    button("Reset skills · refund "+spentPoints(p)+" points only",()=>resetSkills(g),!p.skills.length);
     for(const [id,qty] of Object.entries(mailboxFor(record)).filter(([,n])=>n>0))
       button("Collect "+inventoryItems[id].name+" ×"+qty,()=>{const moved=p.inventory.add(id,qty);if(!moved)g.error("Your bag is full.");mailboxFor(record)[id]-=moved;if(moved)g.activity?.add("Collected mail",p,context.name,{item:inventoryItems[id].name,quantity:moved});});
     for(const [id,qty] of Object.entries(family.vault)){
@@ -12418,7 +12594,7 @@ function startFamily(){
   g.heroSave=new HeroSave(operatorRecord);
   heroElement("btnSkills").onclick=()=>showHandPanel(g,"Skills");
   heroElement("handPanelClose").onclick=()=>closeHandPanel(g);
-  g.room=createWindowRoom(g,preview);g.switcher=new CharacterSwitcher(g,preview);
+  g.room=createWindowRoom(g,(...args)=>captureWindow(g,preview,...args));g.switcher=new CharacterSwitcher(g,preview);
   const messagesDb=messageDatabase();
   g.activity=new GameplayLog(g,messagesDb);
   g.messages=new WorldMessages(g,messagesDb);

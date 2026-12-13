@@ -46,11 +46,11 @@ Small circles branch from the abilities they modify. A connecting line shows the
 | Mage · Polymorph | Spend three points and money to polymorph a target for 20 seconds. | One duration node extends it to 30 seconds. A further connected node extends it to 40 seconds. |
 | Warrior · Retaliation | After the Warrior parries an attack, the player can press Retaliation to strike back. | One branch shortens the cooldown. Another temporarily raises parry chance after using Retaliation, with a 10% increase proposed. |
 
-For this trial, a new family starts with 18 copper. A skill costs six copper per point plus two copper per point already spent by this Hand.
+For testing, new and existing families receive a one-time grant of 100,000 copper in the Operator's purse. A new family also has its original 18 copper. A skill costs six copper per point plus two copper per point already spent by this Hand.
 
 **Two balances.** The skill panel always shows the Hand's unspent talent points, the money the Hand carries, and the Operator's available money. Selecting a node shows its point and money price and its prerequisite. Payment automatically uses the Hand's money first and draws the remainder from the Operator, even in the field. For example, a Hand carrying 7 coins with 20 in the Operator's purse can buy a 12-coin skill. The Hand then has 0 and the Operator has 15. If either the points or the combined money are insufficient, both balances and the build stay as they were.
 
-**Rebuilding a Hand.** A full reset is available only at a physical mailbox. It clears every purchased ability, passive, and improvement for that Hand and returns every point spent on them. Basic actions such as auto-attack and ordinary gathering remain available. The player can spend the returned points along different branches, paying the normal purchase price. Only the point refund is specified so far. The treatment of earlier coin payments and any reset fee remain open.
+**Rebuilding a Hand.** Choose **Reset skills** at the top of the talent tree or at a mailbox. The tree asks for confirmation and shows how many points will return. The reset clears all purchased abilities, passives and improvements for the current Hand. Basic actions such as auto-attack and gathering remain available. All spent talent points return, and all copper spent stays spent. The reset is free. Learning skills again costs the normal price.
 
 ## Discovery and personal maps
 
@@ -75,7 +75,7 @@ Every new Hand begins with its own discovery record. The Ranger multiplier appli
 
 ## Possession, combat, and waking up
 
-Only one Hand acts under player control at a time. In the Window Hall, the selected window glows as the camera moves into the portrait and fades into the field. The player can leave a Hand for the Operator or switch to another living Hand. These other transitions use a flight through clouds to keep unexplored terrain hidden.
+Only one Hand acts under player control at a time. Each occupied window shows a still view of that Hand from the front, with their equipment and the landscape at their saved location. Choosing a Hand makes the window glow as the camera moves into it and fades into the field. Returning to the Operator reverses the movement, pulling back from the same window into the hall. Switching directly between Hands in the field uses a flight through clouds to keep unexplored terrain hidden.
 
 **Combat follows actual enemy aggro.** A Hand enters combat while at least one hostile creature is actively pursuing or attacking it. Pets and minions count independently. Combat ends immediately when the last such creature disengages and starts waiting. Lingering damage over time can still hurt the active Hand, but it does not keep the combat flag set. Leaving the body and casting Mage exchange both require the Hand to be out of combat.
 
@@ -93,7 +93,7 @@ The grace period gives the player time to orient and move before enemies acquire
 
 ## Rescue, mail, and the Operator's base
 
-Follow the arrows over the passages to move between adjacent rooms. The left and right arrow keys and a horizontal drag also move the overhead camera. Hover over an object to outline it and see its name. Occupied windows show the Hand's name, level and class. Click the object to use it. Short interactions open beside the pointer. Larger panels such as the journal and the anvil open in the center. Escape closes the panel.
+Follow the white arrows over the passages to move between adjacent rooms. The left and right arrow keys and a horizontal drag also move the overhead camera. The bottom panel lists the room's interactions. Hover over a name or the object itself to outline it in the room. Occupied windows show the Hand's name, level and class. Click either the name or the object to use it. The selected object stays outlined and its tooltip stays hidden until the panel closes. Short interactions open beside the pointer or object. Larger panels such as the journal and the anvil open in the center. Escape closes the panel.
 
 | Room | Interactions |
 |---|---|

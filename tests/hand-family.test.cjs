@@ -12,14 +12,15 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigat
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     recipes, craftAtStation, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
-    spentPoints, purchaseSkill, levelXp:pl,
+    spentPoints, purchaseSkill, resetSkills, levelXp:pl,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
     isSpecialEnemyType, tickHand, handSummary, footSprintSpeed, CharacterSwitcher,
     acquire:(mob,hand)=>ar.prototype.engage.call(mob,hand,false)};
 `);
 
-function fixture() {
+function fixture(savedFamily) {
   const elements = new Map(), storage = new Map();
+  if(savedFamily)storage.set("aldmere.family.v1",JSON.stringify(savedFamily));
   const element = () => ({hidden:true, children:[], dataset:{}, style:{},
     append(...items){this.children.push(...items);}, replaceChildren(){this.children=[];}, focus(){}});
   const document = {createElement:element,querySelectorAll:()=>[],getElementById(id){
@@ -126,8 +127,10 @@ test("a mailbox or Hand directly above the player is out of reach",()=>{
 test("the Operator's physical windows show their current living Hands",()=>{
   const {api,game,recruit}=fixture(),first=recruit("First","soldier"),second=recruit("Second","ranger");
   const draws=[];
-  const room=api.createWindowRoom(game,{draw(profile){draws.push(profile.id);}});
+  const room=api.createWindowRoom(game,({profile},frame,valid,ready)=>{draws.push(profile.id);ready();});
   room.refresh();room.refresh();assert.deepEqual(draws,["First","Second"]);
+  first.state.x=512;room.refresh();room.refresh();
+  assert.deepEqual(draws,["First","Second","First"]);
   first.state.dead=true;room.refresh();assert.equal(draws.at(-1),second.profile.id);
   const portraits=room.scene.children.filter(m=>m.material?.map&&m.userData.station==="Hands"&&m.visible);
   assert.deepEqual(Array.from(portraits,m=>m.userData.handId),["Second"]);
@@ -138,7 +141,7 @@ test("the base camera moves between rooms and picks stations directly on their m
   possess(recruit("Wren","ranger"));
   game.camera=new api.Camera(60,1280/800,.1,6000);
   game.camRig={pivot:new api.Vector()};
-  const room=api.createWindowRoom(game,{draw(){}});
+  const room=api.createWindowRoom(game,()=>{});
   room.refresh();
   const groups=[["Hands","Hands","Hands","Relic","Journal"],["Garden","Cauldron","Sewing","Woodworking"],["Anvil","Jewelry"],["Scribing","Runic"]];
   for(const [index,names] of groups.entries()){
@@ -179,7 +182,7 @@ test("a chosen window lights up as the camera moves directly toward its portrait
   recruit("Ash","wizard");
   game.camera=new api.Camera(60,1280/800,.1,6000);
   game.camRig={pivot:new api.Vector()};
-  const room=api.createWindowRoom(game,{draw(){}});
+  const room=api.createWindowRoom(game,()=>{});
   room.refresh();room.move(0,true);room.camera();
   const portal=room.portalFor("Wren"),position=game.camera.position;
   const flight={portal,start:position.clone(),from:game.camRig.pivot.clone()};
@@ -199,6 +202,13 @@ test("a chosen window lights up as the camera moves directly toward its portrait
   game.camera.updateMatrixWorld();
   const projected=portal.portrait.position.clone().project(game.camera);
   assert.ok(Math.abs(projected.x)<.01&&Math.abs(projected.y)<.2);
+  const returning={portal,returning:true,end:flight.start,to:flight.from};
+  for(const t of [.75,.5,.25,0]){
+    room.enterPortal(returning,t);
+    assert.ok(position.distanceTo(portal.portrait.position)>distance);
+    distance=position.distanceTo(portal.portrait.position);
+  }
+  assert.ok(position.equals(flight.start));assert.ok(!portal.glow.visible);
   room.refresh();assert.ok(!portal.glow.visible);
   room.move(1,true);assert.equal(room.portalFor("Wren"),undefined);
 });
@@ -249,6 +259,7 @@ test("talent zoom keeps the map point under the pointer even at the zoom limits"
 
 test("talent details explain prerequisites and shortages without buying a skill",()=>{
   const {api,game,recruit,possess}=fixture(),record=recruit("Elm","wizard");
+  api.family.purse=18;
   record.state.level=1;
   const hand=possess(record);
   const info=id=>api.talentInfo(hand,api.handGraphs.wizard.find(node=>node[0]===id));
@@ -262,8 +273,39 @@ test("talent details explain prerequisites and shortages without buying a skill"
   assert.equal(info("longHex").missing,"Need 1 more point. Need 12 more copper.");
 });
 
+test("the trial grants copper once to both fresh and existing saves",()=>{
+  const {api}=fixture();
+  assert.equal(api.family.purse,100018);
+  const oldSave={...api.family,purse:24};
+  delete oldSave.talentTrialFunded;
+  const existing=fixture(oldSave).api.family;
+  assert.equal(existing.purse,100024);
+  existing.purse-=18;
+  assert.equal(fixture(existing).api.family.purse,100006);
+});
+
+test("a skill reset returns all points and keeps copper spent after reloading",()=>{
+  const {api,game,recruit,possess}=fixture(),record=recruit("Wren","ranger");
+  const hand=possess(record),points=api.availablePoints(hand);
+  game.fx={ward(){}};
+  hand.coins=7;
+  assert.ok(api.purchaseSkill(game,"stealth"));
+  hand.stealth=true;
+  const purse=api.family.purse;
+  assert.equal(purse,100007);
+  assert.ok(api.resetSkills(game));
+  assert.equal(hand.stealth,false);assert.equal(api.availablePoints(hand),points);
+  assert.equal(api.resetSkills(game),false);
+  assert.ok(game.heroSave.write(hand));
+  const restored=possess(record);
+  assert.equal(api.availablePoints(restored),points);
+  assert.equal(restored.skills.length,0);
+  assert.equal(restored.coins,0);assert.equal(api.family.purse,purse);
+});
+
 test("new Hands can open a branch, earn two points per level and resume the same build",()=>{
   const {api,game,recruit,possess}=fixture(),record=recruit("Elm","wizard");
+  api.family.purse=18;
   record.state.level=1;
   const hand=possess(record);
   game.onLevelUp=()=>{};
