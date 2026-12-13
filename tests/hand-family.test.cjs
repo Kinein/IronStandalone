@@ -10,7 +10,9 @@ const moduleBody = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("if(navigator.locks?.request)")) + `
   setupFamilyData();
   globalThis.api = {family, HeroSave, restoreHero, Player:vl, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
-    withinHandReach, createWindowRoom, placeHand, buildBoarbackDen,
+    withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
+    recipes, craftAtStation, handGraphs, talentMaps, skillRoute, availablePoints,
+    spentPoints, purchaseSkill, levelXp:pl,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
     isSpecialEnemyType, tickHand, handSummary, footSprintSpeed, CharacterSwitcher,
     acquire:(mob,hand)=>ar.prototype.engage.call(mob,hand,false)};
@@ -20,19 +22,19 @@ function fixture() {
   const elements = new Map(), storage = new Map();
   const element = () => ({hidden:true, children:[], dataset:{}, style:{},
     append(...items){this.children.push(...items);}, replaceChildren(){this.children=[];}, focus(){}});
-  const document = {createElement:element, getElementById(id){
+  const document = {createElement:element,querySelectorAll:()=>[],getElementById(id){
     if(!elements.has(id))elements.set(id,element());
     return elements.get(id);
   }};
   const listeners = {};
   const window = {addEventListener(type,handler){listeners[type]=handler;}};
-  const context = vm.createContext({document,window,console,
+  const context = vm.createContext({document,window,console,innerWidth:1280,innerHeight:800,
     localStorage:{length:0,getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)}});
   runtime.runInContext(context);
   const api=context.api;
   const noop=()=>{};
   const game={time:30,gen:new api.Gen(),scene:new api.Group(),switcher:{},atHome:false,mobs:[],interactables:[],
-    canvas:{focus:noop},ui:{inventory:{render:noop},loot:{close:noop}},terrain:{update:noop},familyWorld:{refresh:noop},
+    canvas:{focus:noop},ui:{slots:{},inventory:{render:noop},loot:{close:noop}},terrain:{update:noop},familyWorld:{refresh:noop},
     chat:noop,error:noop,setTarget:noop,requestTile:noop,updateLandmarks:noop};
   function recruit(id,role){
     const record={version:1,profile:{id,name:id,role,color:"Silver",face:"angular",hair:"crop"},state:{level:5}};
@@ -129,6 +131,105 @@ test("the Operator's physical windows show their current living Hands",()=>{
   first.state.dead=true;room.refresh();assert.equal(draws.at(-1),second.profile.id);
   const portraits=room.scene.children.filter(m=>m.material?.map&&m.userData.station==="Hands"&&m.visible);
   assert.deepEqual(Array.from(portraits,m=>m.userData.handId),["Second"]);
+});
+
+test("the base camera moves between station groups and picks the object under each label",()=>{
+  const {api,game,recruit,possess}=fixture();
+  possess(recruit("Wren","ranger"));
+  game.camera=new api.Camera(60,1280/800,.1,6000);
+  game.camRig={pivot:new api.Vector()};
+  const room=api.createWindowRoom(game,{draw(){}});
+  room.refresh();
+  const groups=[["Hands","Hands","Hands","Relic","Journal"],["Garden","Cauldron","Sewing","Woodworking"],["Anvil","Jewelry"],["Scribing","Runic"]];
+  for(const [index,names] of groups.entries()){
+    const from=game.camera.position.x;
+    room.move(index,index===0);
+    room.camera(.15);
+    if(index){
+      assert.ok(game.camera.position.x>from&&game.camera.position.x<room.anchor.x);
+      assert.equal(room.pick(640,400),undefined);
+    }
+    room.camera(1);
+    room.scene.updateMatrixWorld();
+    assert.equal(game.camera.position.x,room.anchor.x);
+    assert.deepEqual(Array.from(room.stations,s=>s.station),names);
+    const check=(x,y,z,station)=>{
+      const screen=new api.Vector(room.anchor.x+x,y,z).project(game.camera);
+      const hit=room.pick((1+screen.x)*640,(1-screen.y)*400);
+      assert.equal(hit?.station,station);
+      return hit;
+    };
+    if(index===0){
+      assert.equal(check(-3.23,1.8,-2.61,"Hands").handId,"Wren");
+      assert.ok(check(0,1.8,-2.61,"Hands").open);
+      assert.equal(check(3.23,1.8,-2.61,"Hands").open,false);
+    }
+    if(index===1)check(4,1.91,-1.87,"Cauldron");
+    if(index===2)check(-3.96,2.13,1,"Anvil");
+    if(index===3)check(-4.21,1.27,.64,"Scribing");
+  }
+});
+
+test("crafting consumes only available materials and sends output straight home",()=>{
+  const {api,game}=fixture(),v=api.family.vault;
+  game.activity={add(){}};
+  Object.assign(v,{timber:2,iron_ore:3,green_essence:1,wayleaf:3,linen_scrap:1});
+  assert.ok(api.craftAtStation(game,"Woodworking",0));
+  assert.equal(v.alder_plank,1);
+  assert.equal(api.craftAtStation(game,"Runic",0),false);
+  assert.equal(v.green_essence,1);
+  assert.ok(api.craftAtStation(game,"Jewelry",0));
+  assert.equal(v.timber,0);
+  assert.ok(api.craftAtStation(game,"Runic",0));
+  assert.equal(v.iron_band,0);
+  assert.equal(v.etched_band,1);
+  assert.ok(api.craftAtStation(game,"Scribing",0));
+  assert.equal(v.escape_scroll,1);
+  assert.equal(api.craftAtStation(game,"Scribing",0),false);
+  assert.ok(!api.recipes.Cauldron.some(([id])=>id==="escape_scroll"));
+});
+
+test("each talent has a map position and each specialization only previews a connected path",()=>{
+  const {api}=fixture();
+  for(const [role,nodes] of Object.entries(api.handGraphs)){
+    const map=api.talentMaps[role],ids=nodes.map(n=>n[0]);
+    assert.deepEqual(Object.keys(map.positions).sort(),Array.from(ids).sort());
+    assert.deepEqual([...new Set(nodes.map(n=>n[2]))].sort(),[1,3]);
+    for(const [specialization,end] of map.paths){
+      assert.ok(!ids.includes(specialization));
+      const path=api.skillRoute({role},end);
+      assert.equal(path.at(-1)[0],end);
+      for(const [i,n] of path.entries())assert.equal(n[4],path[i-1]?.[0]);
+    }
+  }
+});
+
+test("new Hands can open a branch, earn two points per level and resume the same build",()=>{
+  const {api,game,recruit,possess}=fixture(),record=recruit("Elm","wizard");
+  record.state.level=1;
+  const hand=possess(record);
+  game.onLevelUp=()=>{};
+  assert.equal(api.availablePoints(hand),3);
+  assert.equal(api.purchaseSkill(game,"longHex"),false);
+  assert.ok(api.purchaseSkill(game,"polymorph"));
+  assert.equal(api.family.purse,0);
+  assert.equal(api.availablePoints(hand),0);
+  hand.gainXp(api.levelXp(1));
+  assert.equal(api.availablePoints(hand),2);
+  assert.equal(api.purchaseSkill(game,"longHex"),false);
+  hand.coins=7;api.family.purse=50;
+  assert.equal(api.purchaseSkill(game,"ward"),false);
+  assert.ok(api.purchaseSkill(game,"longHex"));
+  assert.equal(hand.coins,0);
+  assert.equal(api.family.purse,45);
+  assert.equal(api.purchaseSkill(game,"longHex"),false);
+  assert.ok(api.purchaseSkill(game,"deepHex"));
+  assert.equal(api.purchaseSkill(game,"Necromancer"),false);
+  const restored=possess(record);
+  assert.equal(restored.role,"wizard");
+  assert.equal(api.spentPoints(restored),5);
+  assert.equal(api.availablePoints(restored),0);
+  assert.deepEqual([...restored.skills],["polymorph","longHex","deepHex"]);
 });
 
 test("gliding preserves launch velocity and banks with the actual flight path",()=>{

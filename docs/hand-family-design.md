@@ -1,6 +1,6 @@
 # Aldmere · The Operator and the Hands
 
-The player starts as the Operator, who stays in a room with windows onto the family's Hands. Through a window, the player takes control of one Hand to explore, fight, gather, and bring things home. The Hands share one world. Clearing a dangerous road with one Hand can make it safe for another. Losing the Hand who cleared it can make the road dangerous again.
+The player starts as the Operator in the Window Hall. Choosing a window gives the player control of one Hand to explore, fight, gather, and bring things home. The Hands share one world. Clearing a dangerous road with one Hand can make it safe for another. Losing the Hand who cleared it can make the road dangerous again.
 
 ## The three starting classes
 
@@ -18,25 +18,33 @@ Every Hand can fight, gather any resource, talk to people, and earn XP from disc
 
 **Mage combat.** Fireball applies a burn. Frostbolt applies a slow. On the same target, the last of these spells to land replaces the previous spell's condition. A Mage can let the burn deal damage until the enemy gets close, then sacrifice the remaining burn for a slow. Frost Nova, Blink, prepared ground runes, and creature summons are candidates for the graph. A stationary-casting passive could increase casting speed, with higher mana cost as a possible tradeoff. Later, the Mage could place portals to travel between chosen locations.
 
-**Later specializations.** The initial game has one graph per starting class. Possible Warrior paths include Berserker, Paladin, Death Knight, and Rogue or Hunter variants. Mage directions include a deeper elemental Mage, Priest, Warlock, Shaman, or a more gear-focused build. A Ranger could become an Assassin for stronger combat, an Explorer for speed and chest detection, or a slower Hoarder who sees hidden resources and additional items nearby. These are future directions. Choosing a starting class is enough for the initial design.
+**Specialization previews.** Select a destination above the tree to trace its prerequisites. Each step opens the corresponding skill. Completing the path lights the destination and leaves the Hand's class unchanged. The prototype uses these routes to try out the layout. Class abilities and final routes are still open.
+
+| Starting class | Preview destinations |
+|---|---|
+| Warrior | Berserker, Death Knight, Paladin |
+| Ranger | Assassin, Hoarder, Explorer |
+| Mage | Elementalist, Necromancer, Conjurer |
+
+**Later specializations.** Other possible Warrior paths include Rogue or Hunter variants. Mage directions include Priest, Warlock, Shaman, or a more gear-focused build. A Ranger could become an Assassin for stronger combat, an Explorer for speed and chest detection, or a slower Hoarder who sees hidden resources and additional items nearby.
 
 ## Talents, skills, and money
 
-A talent purchase is how a Hand learns a skill. Every level-up awards **one talent point** to that Hand. Points can be saved across levels. Open the class graph and buy an eligible node anywhere. Each purchase spends its full point cost and its money price together.
+A talent purchase is how a Hand learns a skill. A level 1 Hand starts with **three talent points**. Each level above the first adds **two points**, including for recruits starting above level 1. Points carry across levels. Press **T** to inspect and learn talents in the field. Each purchase spends its full point cost and its money price together.
 
 | Node | What a purchase grants | Talent-point cost |
 |---|---|---|
-| Large circle | An active ability the player can use | Several points. Two is an initial benchmark, three is the Polymorph example, and five is under consideration for a major ability. |
+| Large circle | An active ability the player can use | Three points, plus money. |
 | Small circle | A passive effect or one specific improvement to a learned ability | Always one point, plus money. Each node is purchased once. |
 
-Small circles branch from the abilities they modify. A connecting line shows the prerequisite. Several distinct nodes can improve the same skill, each describing exactly what changes. Leveling supplies points. Skill improvements come from buying nodes. The graph takes the place of the earlier tiered list. Specific connections and any additional investment gates remain to be designed.
+Small circles branch from the abilities they modify. A connecting line shows the prerequisite. Several distinct nodes can improve the same skill, each describing exactly what changes. Leveling supplies points. Skill improvements come from buying nodes. The graph takes the place of the earlier tiered list. Learned connections turn red. Dashed lines lead to specialization previews.
 
 | Example branch | Large node | Connected one-point nodes |
 |---|---|---|
 | Mage · Polymorph | Spend three points and money to polymorph a target for 20 seconds. | One duration node extends it to 30 seconds. A further connected node extends it to 40 seconds. |
 | Warrior · Retaliation | After the Warrior parries an attack, the player can press Retaliation to strike back. | One branch shortens the cooldown. Another temporarily raises parry chance after using Retaliation, with a 10% increase proposed. |
 
-These are example values for tuning. Money prices increase with talent-point investment. The exact price curve, starting point allowance, and point allocation for recruits who start above level 1 remain open.
+For this trial, a new family starts with 18 copper. A skill costs six copper per point plus two copper per point already spent by this Hand.
 
 **Two balances.** The skill panel always shows the Hand's unspent talent points, the money the Hand carries, and the Operator's available money. Selecting a node shows its point and money price and its prerequisite. Payment automatically uses the Hand's money first and draws the remainder from the Operator, even in the field. For example, a Hand carrying 7 coins with 20 in the Operator's purse can buy a 12-coin skill. The Hand then has 0 and the Operator has 15. If either the points or the combined money are insufficient, both balances and the build stay as they were.
 
@@ -81,13 +89,22 @@ Only one Hand acts under player control at a time. The player can leave a Hand f
 
 The grace period gives the player time to orient and move before enemies acquire the returning Hand. Existing injuries and poison are still part of the Hand's saved condition.
 
-## Rescue, mail, and the Operator's room
+## Rescue, mail, and the Operator's base
 
-The Operator keeps family stores, a cauldron, an anvil, a sewing station, and a garden. Hands bring home ingredients and equipment. The Operator can use stored materials to make supplies for future expeditions.
+Use the room buttons, left and right arrow keys, or a horizontal drag to move the overhead camera. Select a station in the room or click its label. Escape closes the panel.
+
+| Room | Interactions |
+|---|---|
+| Window Hall | Enter a living Hand's window, create a recruit in an open window, check relic progress or read the journal. |
+| Garden | Plant and harvest brambles, use the cauldron, cut planks or sew. |
+| Forge | Smith and repair gear at the anvil. Make rings at the jeweler's bench. |
+| Arcanum | Write scrolls at the scribe's table. Enchant, identify or disenchant items at the runic table. |
+
+Materials mailed to the Operator and finished goods go straight into shared storage. Stations automatically draw from it and show the available quantities. A Hand can collect supplies from home at a mailbox.
 
 - **Mail and deposits.** Physical mailboxes serve as magical tables linking settled or formerly settled places to the Operator. A town or abandoned house can host one. Activating a mailbox after clearing a site is a possible reward. Dungeons have none. A Hand can mail transferable items to another Hand or the Operator for free. The recipient Hand collects mail at a mailbox. One button lets a Hand deposit its carried money with the Operator. Depositing is the player's choice. Switching Hands leaves the carried money and bag with their owner.
 - **Nearby transfer.** At another living Hand's location, the active Hand can see its shadow and place an item into it. Ownership passes directly to the receiving Hand. Sending valuables onward to the Operator still requires reaching a mailbox.
-- **Scroll of Escape.** A proposed Operator-crafted scroll takes the user to the nearest mailbox that Hand has personally touched. Discovering a mailbox with another Hand gives the family a destination to seek out.
+- **Scroll of Escape.** A scroll made at the scribe's table takes the user to the nearest mailbox that Hand has personally touched. Discovering a mailbox with another Hand gives the family a destination to seek out.
 - **Ranger.** A Ranger can find rare medicinal herbs and use them to heal or cure poison. Helping a parked Hand requires bringing the Ranger to its body.
 - **Warrior.** A Warrior can support another Hand with buffs. Healing is outside that role.
 - **Mage.** A Mage can shield and can cast a five-second exchange with another living Hand. The cast requires five seconds out of combat. Exchange swaps their locations, including across a dungeon entrance. Each keeps its own inventory and condition. The Mage arrives under player control, and the displaced Hand waits in stasis.
@@ -146,7 +163,7 @@ The atlas supports pins, drawn borders, and voice notes tied to exact world coor
 
 | Topic | What remains to decide |
 |---|---|
-| Living roster capacity | The local prototype opens two additional windows when a Hand reaches level 5. An earlier prototype description opened the second there and the third after the first relic victory. Choose the intended slot schedule. |
+| Living roster capacity | The prototype opens the second window at level 5 and the third after the first relic victory. The final schedule is open. |
 | Later progression | Set later relic thresholds and rewards, and decide whether an increased recruit floor can also raise an existing low-level Hand. |
 | High-level enemies | Set the crashing damage multiplier and any level-based dodge or block modifiers. Crash chances and level colors are specified above. |
 | Gray special loot | Identify the item drops that count as the special high-quality reward, so ordinary drops remain available. |
