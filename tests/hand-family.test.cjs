@@ -14,7 +14,8 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function b
     trailsNear, footRunSpeed, Terrain:Go, trailModel, chunkSize:at,
     mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
     atlasZone, atlasRegions, activeLocation, heroLook, quests, worldLimit, createTerrain, terrainWorker, props:a0, enemies:ju, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
-    recipes, craftAtStation, changeHeldItem, handGraphs, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
+    recipes, craftAtStation, changeHeldItem, get handGraphs(){return handGraphs;}, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
+    abilityProblem,applyAbilities,
     spentPoints, purchaseSkill, resetSkills, levelXp:pl, combatXp:jp, credit,
     castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
     isSpecialEnemyType, tickHand, handSummary, gliderCruise, CharacterSwitcher,
@@ -299,16 +300,137 @@ test("crafting consumes only available materials and sends output straight home"
 test("each talent has a map position and each specialization only previews a connected path",()=>{
   const {api}=fixture();
   for(const [role,nodes] of Object.entries(api.handGraphs)){
-    const map=api.talentMaps[role],ids=nodes.map(n=>n[0]);
-    assert.deepEqual(Object.keys(map.positions).sort(),Array.from(ids).sort());
-    assert.deepEqual([...new Set(nodes.map(n=>n[2]))].sort(),[1,3]);
-    for(const [specialization,end] of map.paths){
+    const ids=nodes.map(n=>n.id);
+    assert.deepEqual([...new Set(nodes.map(n=>n.points))].sort(),[1,3]);
+    for(const n of nodes)assert.ok(n.x>0&&n.x<1000&&n.y>0&&n.y<640);
+    for(const [specialization,end] of api.talentMaps[role]){
       assert.ok(!ids.includes(specialization));
       const path=api.skillRoute({role},end);
-      assert.equal(path.at(-1)[0],end);
-      for(const [i,n] of path.entries())assert.equal(n[4],path[i-1]?.[0]);
+      assert.equal(path.at(-1).id,end);
+      const seen=new Set();
+      for(const node of path){
+        assert.ok(!seen.has(node.id));
+        assert.ok(node.parents.every(key=>seen.has(key)));
+        seen.add(node.id);
+      }
     }
   }
+});
+
+test("each class can learn both distant starters in either order without advancing the other road",()=>{
+  for(const role of ["soldier","ranger","wizard"])for(const reverse of [false,true]){
+    const {api,game,recruit,possess}=fixture();
+    const record=recruit("Willow",role),p=possess(record),nodes=api.handGraphs[role];
+    const starts=nodes.filter(n=>n.start);
+    assert.equal(starts.length,2);
+    if(reverse)starts.reverse();
+    const [a,b]=starts;
+    assert.ok(Math.abs(a.x-b.x)>700);
+    assert.deepEqual(nodes.filter(n=>!api.talentInfo(p,n).locked),nodes.filter(n=>n.start));
+    assert.ok(api.purchaseSkill(game,a.id));
+    const other=nodes.filter(n=>n.parents.includes(b.id));
+    assert.ok(other.length&&other.every(n=>api.talentInfo(p,n).locked&&!api.purchaseSkill(game,n.id)));
+    assert.ok(api.purchaseSkill(game,b.id));
+    assert.ok(other.some(n=>!api.talentInfo(p,n).locked));
+    assert.deepEqual([...possess(record).skills],[a.id,b.id]);
+  }
+});
+
+test("any parent opens Charge, but Exchange needs all three distinct parents in any order",()=>{
+  for(const parent of ["edge","whirl"]){
+    const {api,game,recruit,possess}=fixture(),p=possess(recruit("Oak","soldier"));
+    assert.ok(api.purchaseSkill(game,"strike"));
+    assert.ok(!api.purchaseSkill(game,"charge"));
+    assert.ok(api.purchaseSkill(game,parent)&&api.purchaseSkill(game,"charge"));
+    assert.ok(p.skills.includes("charge"));
+  }
+  for(const last of ["deepHex","conjure","armor"]){
+    const {api,game,recruit,possess}=fixture(),record=recruit("Ash","wizard");
+    record.state.level=15;
+    const p=possess(record),exchange=api.handGraphs.wizard.find(n=>n.id==="exchange");
+    for(const id of ["polymorph","longHex","ward",...exchange.parents.filter(x=>x!==last)])
+      assert.ok(api.purchaseSkill(game,id));
+    const before=[api.family.purse,p.coins,api.spentPoints(p)];
+    assert.ok(api.talentInfo(p,exchange).locked);
+    assert.ok(!api.purchaseSkill(game,"exchange"));
+    assert.deepEqual([api.family.purse,p.coins,api.spentPoints(p)],before);
+    assert.ok(api.purchaseSkill(game,last));
+    assert.ok(!api.talentInfo(p,exchange).locked);
+    assert.ok(api.purchaseSkill(game,"exchange"));
+  }
+});
+
+test("class projects change prices and links, survive reload and keep custom progress when unloaded",()=>{
+  const {api,game,recruit,possess,storage}=fixture(),record=recruit("Fir","soldier");
+  const trees=structuredClone(api.handGraphs),start=trees.soldier.find(n=>n.id==="strike");
+  start.price=0;
+  const extra={...start,id:"custom-first",name:"First watch",description:"Open the pass.",points:1,price:7,
+    start:false,parents:["strike"],x:300,y:210};
+  trees.soldier.push(extra);
+  const charge=trees.soldier.find(n=>n.id==="charge");
+  charge.all=true;charge.parents=["edge",extra.id];
+  assert.ok(api.applyAbilities({format:"aldmere-abilities",version:1,trees}));
+  const p=possess(record);
+  p.coins=4;api.family.purse=50;
+  assert.ok(api.purchaseSkill(game,"strike"));
+  assert.equal(p.coins,4);
+  assert.equal(api.talentInfo(p,extra).price,7);
+  assert.ok(api.purchaseSkill(game,extra.id));
+  assert.equal(p.coins,0);assert.equal(api.family.purse,47);
+  assert.ok(!api.purchaseSkill(game,"charge"));
+  assert.equal(api.talentInfo(p,charge).price,26);
+  assert.ok(api.purchaseSkill(game,"edge"));
+  assert.ok(api.purchaseSkill(game,"charge"));
+  const restored=fixture(JSON.parse(storage.get("aldmere.family.v1")));
+  const saved=restored.api.family.hands[0],project=restored.api.family.abilities;
+  assert.equal(restored.api.spentPoints(restored.possess(saved)),8);
+  assert.equal(restored.api.handGraphs.soldier.at(-1).description,extra.description);
+  assert.ok(restored.api.applyAbilities());
+  const original=restored.possess(saved);
+  assert.equal(restored.api.spentPoints(original),7);
+  assert.ok(restored.game.heroSave.write(original));
+  assert.ok(restored.api.applyAbilities(project));
+  assert.ok(restored.api.talentInfo(restored.possess(saved),extra).learned);
+});
+
+test("a draft can be rewired but invalid ability imports never replace a playable tree",()=>{
+  const {api,storage}=fixture(),before=storage.get("aldmere.family.v1");
+  const original=api.handGraphs;
+  for(const [mutate,draftOK=false] of [
+    [a=>a[0].start=false,true],
+    [a=>a[1].parents=[],true],
+    [a=>a[1].name="  ",true],
+    [a=>a[0].parents=["edge"]],
+    [a=>a[0].all=true],
+    [a=>a[1].parents=["charge"]],
+    [a=>a[1].parents=["edge"]],
+    [a=>a[1].parents=["trail"]],
+    [a=>a[1].parents=["strike","strike"]],
+    [a=>a[1].id="strike"],
+    [a=>a.pop()],
+    [a=>a[1].points=0],
+    [a=>a[1].price=-1],
+    [a=>a[1].price=2.5],
+    [a=>a[1].x=1001]
+  ]){
+    const project={format:"aldmere-abilities",version:1,trees:structuredClone(original)};
+    mutate(project.trees.soldier);
+    assert.equal(!api.abilityProblem(project,true),draftOK);
+    assert.throws(()=>api.applyAbilities(project));
+    assert.equal(api.handGraphs,original);
+    assert.equal(storage.get("aldmere.family.v1"),before);
+  }
+  assert.throws(()=>api.applyAbilities(null));
+});
+
+test("legacy learned skills keep their effects when new prerequisites are added",()=>{
+  const {api,recruit,possess}=fixture(),record=recruit("Ash","wizard");
+  record.state.skills=["ward","exchange"];
+  const p=possess(record);
+  assert.deepEqual([...p.skills],["ward","exchange"]);
+  const info=api.talentInfo(p,api.handGraphs.wizard.find(n=>n.id==="exchange"));
+  assert.ok(info.learned&&!info.unavailable);
+  assert.equal(api.spentPoints(p),6);
 });
 
 test("talent zoom keeps the map point under the pointer even at the zoom limits",()=>{
@@ -326,7 +448,7 @@ test("talent details explain prerequisites and shortages without buying a skill"
   api.family.purse=18;
   record.state.level=1;
   const hand=possess(record);
-  const info=id=>api.talentInfo(hand,api.handGraphs.wizard.find(node=>node[0]===id));
+  const info=id=>api.talentInfo(hand,api.handGraphs.wizard.find(node=>node.id===id));
   assert.equal(info("longHex").requires,"Polymorph");
   assert.ok(info("longHex").locked&&info("longHex").unavailable);
   assert.equal(info("polymorph").unavailable,false);
@@ -525,7 +647,7 @@ function traversalFixture(role="soldier"){
 test("Trail runner is a three-rank starting passive that survives save, reload and reset",()=>{
   const {api,game,recruit,possess}=fixture(),record=recruit("Scout","ranger");
   record.state.level=1;
-  const p=possess(record),trail=api.handGraphs.ranger.find(n=>n[0]==="trail");
+  const p=possess(record),trail=api.handGraphs.ranger.find(n=>n.id==="trail");
   game.fx={ward(){}};
   assert.ok(!api.purchaseSkill(game,"stride"));
   for(let rank=1;rank<=3;rank++){

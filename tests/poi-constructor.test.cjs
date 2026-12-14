@@ -1,5 +1,6 @@
 const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
+const { execFileSync } = require("node:child_process");
 const { join } = require("node:path");
 const test = require("node:test");
 
@@ -32,6 +33,33 @@ test("the offline draft keeps every original named landmark and road", () => {
   assert.deepEqual(draft.roads.filter(r => r.kind === "highway").map(r => r.points),
     base.roads.map(r => r.points));
   for (const kind of ["path", "road"]) assert.ok(draft.roads.some(r => r.kind === kind));
+});
+
+test("the offline ability editor shares the game's rules, defaults and symbols",()=>{
+  execFileSync(process.execPath,[join(__dirname,"../tools/ability-trees.cjs"),"--check"]);
+  const {defaultAbilities,abilityProblem,abilityReady,abilityPrice,talentSymbols}=Function(
+    section("// BEGIN CLASS ABILITIES","// END CLASS ABILITIES")+
+    "return {defaultAbilities,abilityProblem,abilityReady,abilityPrice,talentSymbols};"
+  )();
+  const project={format:"aldmere-abilities",version:1,trees:defaultAbilities};
+  assert.equal(abilityProblem(JSON.parse(JSON.stringify(project))),"");
+  for(const nodes of Object.values(defaultAbilities)){
+    assert.ok(nodes.every(n=>talentSymbols[n.id]));
+    const starts=nodes.filter(n=>n.start);
+    const roads=starts.map(start=>{
+      const learned=new Set([start.id]);
+      for(let i=0;i<nodes.length;i++){
+        for(const n of nodes)if(!n.start&&abilityReady(n,key=>learned.has(key)))learned.add(n.id);
+      }
+      return learned;
+    });
+    assert.equal(roads.length,2);
+    assert.ok(roads.every(road=>road.size>1));
+    for(const n of nodes)assert.equal(roads.filter(road=>road.has(n.id)).length,1,n.id);
+  }
+  const trail=defaultAbilities.ranger.find(n=>n.id==="trail");
+  assert.equal(abilityPrice(trail,1),8);
+  assert.equal(abilityPrice({...trail,price:0},1),0);
 });
 
 test("regions have two private story paragraphs and different attraction hierarchies", () => {

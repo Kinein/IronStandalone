@@ -48,6 +48,16 @@ Every Hand can fight, gather any resource, talk to people, and earn XP from disc
 
 A talent purchase is how a Hand learns a skill. A level 1 Hand starts with **three talent points**. Each level above the first adds **two points**, including for recruits starting above level 1. Points carry across levels. Press **T** to inspect and learn talents in the field. Each purchase spends its full point cost and its money price together.
 
+Each class has two starting skills at opposite ends of its tree. A Hand can learn both in either order. The paths share a budget. Each path advances only through its own connections.
+
+| Class | Left start | Right start |
+|---|---|---|
+| Warrior | Cleave | Retaliation |
+| Ranger | Stealth | Trail runner |
+| Mage | Fireball | Polymorph |
+
+Arrows point from a prerequisite to the skill it opens. Normally, learning **any one** incoming skill is enough. For example, either Whirlwind or Honed edge opens Charge. A padlock requires **all** incoming skills. Exchange needs Deep enchantment, Mage Armor and Conjure provisions. The inspector shows which skills are missing. One rank counts as learning a prerequisite, and extra ranks never count as additional connections.
+
 Drag anywhere on the talent map with the left mouse button to pan, including over a node. Scroll to zoom around the pointer. The percentage button resets the view. Hover over a talent to see its effect, price and unmet requirements. Clicking an available talent asks for confirmation. Escape cancels the purchase and keeps the tree open. Learning a talent preserves the current zoom and position.
 
 | Node | What a purchase grants | Talent-point cost |
@@ -62,11 +72,21 @@ Small circles branch from the abilities they modify. A connecting line shows the
 | Mage · Polymorph | Spend three points and money to polymorph a target for 20 seconds. | One duration node extends it to 30 seconds. A further connected node extends it to 40 seconds. |
 | Warrior · Retaliation | After the Warrior parries an attack, the player can press Retaliation to strike back. | One branch shortens the cooldown. Another temporarily raises parry chance after using Retaliation, with a 10% increase proposed. |
 
-For testing, new and existing families receive a one-time grant of 100,000 copper in the Operator's purse. A new family also has its original 18 copper. A skill costs six copper per point plus two copper per point already spent by this Hand.
+For testing, new and existing families receive a one-time grant of 100,000 copper in the Operator's purse. A new family also has its original 18 copper. Automatic pricing charges six copper per point plus two copper per point already spent by this Hand. A fixed price replaces this calculation for that skill.
 
 **Two balances.** The skill panel always shows the Hand's unspent talent points, the money the Hand carries, and the Operator's available money. Selecting a node shows its point and money price and its prerequisite. Payment automatically uses the Hand's money first and draws the remainder from the Operator, even in the field. For example, a Hand carrying 7 coins with 20 in the Operator's purse can buy a 12-coin skill. The Hand then has 0 and the Operator has 15. If either the points or the combined money are insufficient, both balances and the build stay as they were.
 
 **Rebuilding a Hand.** Face a mailbox, press **F** and choose **Reset skills**. This option is available only at mailboxes. It clears all purchased abilities, passives and improvements for the current Hand. Basic actions such as auto-attack and gathering remain available. All spent talent points return, and all copper spent stays spent. The reset is free. Learning skills again costs the normal price.
+
+### Editing class abilities
+
+1. Open [the constructor](../poi-constructor.html), choose **Class abilities** and pick a class. The map and abilities have separate local drafts, undo histories and JSON files.
+2. Select a skill to change its name, description, point cost and copper pricing. Drag to move it. **Add skill** creates a skill connected to the selection. New skills can be learned and unlock other skills. Only the built-in abilities have scripted combat or movement effects.
+3. Use **Connect** and select a destination, or edit the lists under **Requires** and **Unlocks**. The lock checkbox requires every incoming skill. Marking a starting point clears its incoming arrows. Each class needs exactly two starts and a path to every other skill. The editor prevents loops.
+4. Choose **Test tree** to try purchases with an unlimited budget. **Restart** clears the test. **Export** saves all three classes. You can reopen an unfinished draft in the constructor.
+5. At the Operator, press **Esc** in the game and choose **Settings → Class abilities → Load abilities JSON**. The trees apply to this family and its simulations. **Use defaults** restores the original trees. Previously learned ranks stay learned. The current tree determines point costs. Custom skills absent from the current tree remain dormant until you load them again or reset skills.
+
+Both HTML files run offline. After editing the shared ability definitions in `index.html`, run `node tools/ability-trees.cjs` to refresh the constructor. Use `--check` to verify the two copies match.
 
 ## Discovery and personal maps
 
