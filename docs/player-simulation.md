@@ -14,9 +14,14 @@ Open **Player simulation** to pause field play. Watch one player in 3D or run on
 
 Choose a class and starting camp for each player. Camps start at level 1. In the field, **Current location** starts a fresh player at the Hand’s position and level, up to level 59. This lets you compare three classes at the same spot. Simulation never imports God mode or writes to the family save.
 
+Choose **Easy**, **Medium**, or **Hard** for each bot. Hard bots use available class abilities at the first opportunity. Medium bots check for them every 0.3 simulated seconds and Easy bots every 0.8 seconds. The strategy selector uses short codes. **Standard (STD)** uses the existing combat plan and talent order for each class.
+
 The player seeks nearby creatures worth XP, fights attackers, loots reachable corpses, eats available food when hurt and buys class skills. Combat, drops, skill costs and exploration XP use the game’s rules. The player knows where packs spawn. It can step through blocked terrain after three seconds without progress. The test world uses terrain and prop collisions and omits building interiors, quests and town services. A full bag can leave items behind.
 
-By default a run ends at the first death. **Continue after death** records each death, waits five simulated seconds and revives the player at the last safe spot with progress intact. Runs also stop at level 60 or after 15 simulated minutes without XP.
+- **Leveling test** keeps the bot at 1 HP when it takes lethal damage. After the fight, it stays put and recovers to full health using normal regeneration and any food it eats while low on health. It starts the next fight once it is fully healed.
+- **Difficulty test** ends the run when the bot dies.
+
+Runs also stop at level 60 or after 15 simulated minutes without XP.
 
 ## Reading the results
 
@@ -26,4 +31,4 @@ Select a player to view their path. Select a milestone to zoom to a death, level
 
 - A **Level** event records the level reached and kills since the previous level. Discovery XP can reduce that count. `levelKills` counts kills toward the next level.
 - **Kill** events include the creature, enemy level and XP. **Loot** events list each item or copper amount taken. **Bag full** records incomplete transfers.
-- **Died** records the cause and coordinates. **Recovered** marks a restart. **Assisted crossing** identifies movement through an obstruction.
+- **Died** records the cause and coordinates. **Recovering** and **Recovered** mark the start of a rest and the return to full health. **Assisted crossing** identifies movement through an obstruction.

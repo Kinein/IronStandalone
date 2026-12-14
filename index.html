@@ -469,7 +469,7 @@ button{font:inherit;color:inherit}
 #trials::backdrop{background:#070b0de0}
 #trials [hidden]{display:none}
 #trials.running{width:min(1020px,96vw)}
-#trials header,#trials footer,#trialsTabs,#trialsPlayers>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#trials header,#trials footer,#trialsTabs,#trialsModes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #trials h2,#trials h3{margin:0;color:#ffe7a8;font:400 23px/1.2 Marcellus,Georgia,serif}
 #trials h3{font-size:19px;margin-bottom:6px}
 #trials header{border-bottom:1px solid var(--edge2);padding-bottom:12px}
@@ -477,9 +477,12 @@ button{font:inherit;color:inherit}
 #trialsClose,#trialsExport{margin-left:auto}
 #trials p,#trialsKey,#trialsSkills{color:#c3bca9}
 #trials select{font:inherit;color:var(--ink);background:#101618;border:1px solid #756442;border-radius:5px;padding:6px}
-#trialsMode{margin-left:10px}
-#trialsPlayers{display:grid;gap:8px;margin:17px 0}
-#trialsPlayers select:last-child{flex:1}
+#trialsModes label{display:flex;align-items:center;gap:8px}
+#trialsPlayers{display:grid;gap:12px;margin:17px 0}
+#trialsPlayers>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 8px}
+#trialsPlayers strong{grid-column:1/-1}
+#trialsPlayers label{display:grid;gap:4px;min-width:0;font-size:14px}
+#trialsPlayers select{width:100%;min-width:0}
 #trialsTabs{margin:12px 0}
 #trialsTabs button{flex:1;text-align:left;white-space:pre-line;line-height:1.45}
 #trialsTabs button[aria-pressed=true]{border-color:#90cfb0;background:#253e37;color:#d2f3dd}
@@ -501,6 +504,9 @@ button{font:inherit;color:inherit}
   #trials{padding:12px}
   #trialsBody{grid-template-columns:1fr}
   #trialsTabs button{flex-basis:100%}
+}
+@media(max-width:520px){
+  #trialsPlayers>div{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 #mapTip::first-line{color:#ffdc95;font-weight:bold}
 #mapTip{position:absolute;pointer-events:none;padding:6px 10px;font-size:14px;display:none;white-space:pre;line-height:1.35}
@@ -1014,17 +1020,25 @@ button{font:inherit;color:inherit}
   </header>
   <div id="trialsSetup">
     <p>Your game pauses here. Each player gets a fresh world and starter gear, independent of God mode and your family save. Camps start at level 1.</p>
-    <label>Run mode
-      <select id="trialsMode">
-        <option value="watch">Watch in 3D · 1 player</option>
-        <option value="1">Headless · 1 player</option>
-        <option value="2">Headless · 2 players</option>
-        <option value="3">Headless · 3 players</option>
-      </select>
-    </label>
+    <div id="trialsModes">
+      <label>Test type
+        <select id="trialsTest">
+          <option value="leveling">Leveling test</option>
+          <option value="difficulty" selected>Difficulty test</option>
+        </select>
+      </label>
+      <label>Run mode
+        <select id="trialsMode">
+          <option value="watch">Watch in 3D · 1 player</option>
+          <option value="1">Headless · 1 player</option>
+          <option value="2">Headless · 2 players</option>
+          <option value="3">Headless · 3 players</option>
+        </select>
+      </label>
+    </div>
+    <p id="trialsRules"></p>
     <div id="trialsPlayers"></div>
-    <label><input id="trialsRecover" type="checkbox"> Continue after death</label>
-    <p>Recovery keeps experience and loot and returns the player to the last safe spot. Blocked players get a short step through terrain. Runs stop at level 60 or after 15 simulated minutes without XP.</p>
+    <p>Blocked players get a short step through terrain. Runs stop at level 60 or after 15 simulated minutes without XP.</p>
     <button id="trialsStart" class="go">Start simulation</button>
   </div>
   <div id="trialsResults" hidden>
@@ -1033,7 +1047,7 @@ button{font:inherit;color:inherit}
       <section>
         <div id="trialsView"></div>
         <canvas id="trialsRoute" width="1000" height="500" aria-label="Travel route, level markers and deaths"></canvas>
-        <div id="trialsKey">● Position &nbsp; ◆ Level up &nbsp; <b>✕ Death</b> &nbsp; ··· Recovery
+        <div id="trialsKey">● Position &nbsp; ◆ Level up &nbsp; <b>✕ Death</b> &nbsp; + Full health
           <button id="trialsResetView" class="sbtn" hidden>Full route</button>
         </div>
       </section>
@@ -1115,7 +1129,7 @@ button{font:inherit;color:inherit}
       <dt>Space · Shift</dt><dd>Jump · roll in your movement direction</dd>
       <dt>V</dt><dd>Stand still to call your horse. Move, press V again or Esc to cancel. Press V while riding to dismount with your momentum.</dd>
       <dt>Riding</dt><dd>Hold W to reach a gallop. Release W to coast to a stop. S brakes, A/D or holding right click steers, and Space jumps.</dd>
-      <dt>Glide</dt><dd>Press and hold Space again in midair to glide. During a horse jump this vaults you out of the saddle and opens the glider.</dd>
+      <dt>Glide</dt><dd>Press and hold Space in midair to glide, or to vault out of the saddle and glide. A jump still registers for a moment after stepping off a ledge.</dd>
       <dt>Ranger climbing</dt><dd>Hold W against a wall to catch it and pull over the rim · A/D traverse · S descends · X drops · Space kicks into a glide. Hanging still saves stamina.</dd>
       <dt>M · R · Wheel</dt><dd>Map · autorun · zoom. Keep moving with the map open. Right click to zoom out, then again to close.</dd>
     </dl>
@@ -8015,6 +8029,7 @@ function up(bridge,mats,world) {
 }
 
 const rideCruise = 16, rideMaximum = 22, rideGallopSeconds = 8, rideJumpGravity = 34;
+const ledgeJumpGrace = .14;
 
 // Elliptical sections from tail to nose, in the horse's local coordinates.
 function horseProfile(rings) {
@@ -8203,14 +8218,14 @@ class RidingHorse {
     this.windup = this.windupDuration;
   }
 
-  updateJump(player, dt) {
+  updateJump(player, dt, coyoteJump) {
     this.landing = Math.max(0,this.landing-dt);
     if (!this.windup) return;
-    if (!player.grounded || this.braking) {
+    if ((!player.grounded && !coyoteJump) || this.braking) {
       this.windup = 0;
       return;
     }
-    this.windup = Math.max(0,this.windup-dt);
+    this.windup = coyoteJump ? 0 : Math.max(0,this.windup-dt);
     if (this.windup > 0) return;
 
     const pace = Gp(1,rideMaximum,this.speed);
@@ -8220,6 +8235,7 @@ class RidingHorse {
     player.vy = this.launchSpeed;
     player.airT = 0;
     player.grounded = false;
+    player.ledgeFall = false;
     player.vel.set(Math.sin(player.yaw),0,Math.cos(player.yaw)).multiplyScalar(this.jumpSpeed*player.travelMultiplier);
     player.kickDust(.52+.28*pace,8);
   }
@@ -8971,6 +8987,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
 
   dismount(carryMotion = false) {
     if (!this.mount) return;
+    this.ledgeFall = false;
     if (carryMotion && this.isMovingDismount()) {
       // Switch from horse hooves to the rider's foot origin without moving the hips in world space.
       const pelvis = this.rig.bones[this.rig.B.pelvis];
@@ -9120,6 +9137,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     }
   }placeAt(e,t,i){this.pos.set(e,this.game.gen.ground(e,t),t),i!==void 0&&(this.yaw=i),this.vel.set(0,0,0),this.vy=0,this.grounded=!0,this.swimming=!1,this.resetTraversal()}resetTraversal(){this.releasePose=null;this.strideTime=this.stridePause=0;
     this.gripDelay=this.pushT=this.steepT=0;
+    this.ledgeFall=false;
     if(this.anim.full?.name==="mantle") this.anim.clearFull();
     this.dismount();if(this.casting?.id==="mount")this.cancelMountCall();
     this.departingHorse?.dispose();
@@ -9238,6 +9256,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
       holds:climbLimbs.map(([,,,offset])=>({x:0,y:climbHold(offset)}))};
     this.grounded=this.jumped=this.autorun=false;
     this.vy=this.airT=this.pushT=this.steepT=this.ikW=0;
+    this.ledgeFall=false;
     this.vel.set(0,0,0);
     this.glide=null;
     if (this.casting) this.interruptCast();
@@ -9355,6 +9374,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     this.climb=this.glide=null;
     this.grounded=this.jumped=this.autorun=false;
     this.vy=this.airT=this.pushT=this.ikW=0;
+    this.ledgeFall=false;
     this.vel.set(0,0,0);
     if (this.casting) this.interruptCast();
     this.anim.stopAction();
@@ -9412,8 +9432,9 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     }else if(this.rollT>=0)this.rollT+=e,m=dl(10.5,4.5,Tt(this.rollT/.62,0,1)),g=this.rollDir.x,v=this.rollDir.z,this.rollT>=.62&&(this.rollT=-1);else if(l||h){g=d*l+f*h,v=u*l+p*h;let q=Math.hypot(g,v);g/=q,v/=q,m=l<0?4.5:this.exhausted?4.6:this.swimming?7:footRunSpeed,m*=this.swimming ? .68 : this.footSpeedScale(running)*this.travelMultiplier,this.whirlT>=0&&(m*=.5);let j=Math.atan2(h,l);y=Math.abs(j)>1.75,x=y?Tt(Si(j-Math.sign(j)*Math.PI)*.8,-1.1,1.1):Tt(j*.8,-1.15,1.15)}
     // Sample launch velocity before applying air resistance.
     const wasGliding = !!this.glide;
-    if (t.jump && t.space && !this.grounded && !this.swimming && !wasGliding &&
-        (this.mount?.jumping || !this.mount && this.airT > .1)) {
+    const coyoteJump = this.ledgeFall && this.airT <= ledgeJumpGrace;
+    if (t.jump && t.space && !this.grounded && !this.swimming && !wasGliding && !coyoteJump &&
+        (this.mount?.jumping || this.airT > .1)) {
       if (this.exhausted || this.stam <= 0) i.error("You are too tired to glide.",true);
       else if (this.mount) {
         this.exitSaddle();
@@ -9437,10 +9458,20 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
       this.vel.z += (v*m-this.vel.z)*Math.min(1,e*.8);
     }
     if (this.mount) {
-      if (t.jump && this.grounded) this.mount.requestJump();
-      this.mount.updateJump(this,e);
+      if (t.jump && (this.grounded || coyoteJump)) this.mount.requestJump();
+      this.mount.updateJump(this,e,coyoteJump);
+    } else if (t.jump && (this.grounded || coyoteJump) && !this.swimming && this.rollT < 0 && this.whirlT < 0) {
+      this.vy = 8.4;
+      this.grounded = this.ledgeFall = false;
+      this.jumped = true;
+      this.airT = 0;
+      this.jumpMove = Tt(this.speed/6.5,0,1);
+      this.jumpLead = this.anim.phase < .5 ? -1 : 1;
+      this.jumpPhase = this.anim.phase;
+      this.jumpStyle = Math.random() < .5 ? 0 : 1;
+      this.kickDust(.35+.4*this.jumpMove,5);
+      if (this.casting) this.interruptCast();
     }
-    if(!this.mount&&t.jump&&this.grounded&&!this.swimming&&this.rollT<0&&this.whirlT<0)this.vy=8.4,this.grounded=!1,this.jumped=!0,this.airT=0,this.jumpMove=Tt(this.speed/6.5,0,1),this.jumpLead=this.anim.phase<.5?-1:1,this.jumpPhase=this.anim.phase,this.jumpStyle=Math.random()<.5?0:1,this.kickDust(.35+.4*this.jumpMove,5),this.casting&&this.interruptCast();
     const startX=this.pos.x, startZ=this.pos.z;
     let C=startX+this.vel.x*e,I=startZ+this.vel.z*e,U=!1;if(this.grounded&&!this.swimming){let q=this.pos.y,j=this.groundAt(this.pos.x,this.pos.z,q),$=this.groundAt(C,I,q),ee=Math.hypot(C-this.pos.x,I-this.pos.z);if(ee>1e-5&&($-j)/ee>1.3){U=!0;let ue=this.groundAt(C,this.pos.z,q),he=this.groundAt(this.pos.x,I,q);Math.abs(C-this.pos.x)>1e-5&&(ue-j)/Math.abs(C-this.pos.x)<=1.3?this.pos.x=C:Math.abs(I-this.pos.z)>1e-5&&(he-j)/Math.abs(I-this.pos.z)<=1.3&&(this.pos.z=I)}else this.pos.x=C,this.pos.z=I}else this.pos.x=C,this.pos.z=I;this.steepT=U&&l>0?this.steepT+e:0,i.terrain.collide(this.pos,this.radius,!0),this.pushOut(),this.pos.x=Tt(this.pos.x,-worldLimit,worldLimit),this.pos.z=Tt(this.pos.z,-worldLimit,worldLimit);
     if (this.mount && e > 0) {
@@ -9464,7 +9495,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     } else if (depth > 1.4 && (this.grounded || this.pos.y < water-.9)) {
       this.dismount();
       this.swimming = true;
-      this.grounded = false;
+      this.grounded = this.ledgeFall = false;
       this.vy = 0;
       this.rollT = -1;
       this.glide = null;
@@ -9479,6 +9510,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     if (!this.swimming) {
       if (this.grounded && this.pos.y-floor > .7) {
         this.grounded = this.jumped = false;
+        this.ledgeFall = true;
         this.vy = this.airT = 0;
         this.jumpMove = Tt(this.speed/6.5,0,1);
         this.jumpLead = this.anim.phase < .5 ? -1 : 1;
@@ -9517,7 +9549,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
           this.pos.y = floor;
           this.grounded = true;
           this.vy = 0;
-          this.jumped = false;
+          this.jumped = this.ledgeFall = false;
           this.glide = null;
         }
       }
@@ -9534,7 +9566,8 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     }
     M.combat=this.autoAttack&&_&&!_.dead||n&&this.combatT<5,M.back=y,M.lowerYaw=this.rollT>=0?0:x,M.guard=this.prof.guard,M.carry=this.prof.carry;let T=this.anim.action&&!/^equip/.test(this.anim.action.name);this.mount||this.climb||this.glide||this.mantle||this.eating||this.looting||this.updateSheath(e,M.combat||n||this.autoAttack||T||!!this.labOverride||this.casting&&this.prof.ranged==="wand"),M.lookYaw=0,!S&&!this.mantle&&_&&!_.dead&&Ti(this.pos,_.pos)<34&&(M.lookYaw=Si(Math.atan2(_.pos.x-this.pos.x,_.pos.z-this.pos.z)-this.yaw)),this.applyKnockback(e),this.trackTurn(e),a&&Object.assign(M,a.st),this.anim.update(e,M),this.syncRoot(),this.mount?this.mount.pose(this,e):(this.blendReleasePose(e),this.ground(e,!S&&!this.mantle&&(!this.grounded||!i.solids.live.length||
       this.pos.y-i.gen.height(this.pos.x,this.pos.z)<.1)),this.footfalls()),this.afterAnim(),this.updateFlash(e)}syncRoot(){let e=this.climb&&this.climb.kind==="terrain"?this.climb.pitch:0;this.pitch+=(e-this.pitch)*Math.min(1,this._dt*10),this.root.position.copy(this.pos),this.root.rotation.order="YXZ",this.root.rotation.set(this.pitch,(this.glide?.heading??this.yaw)+this.spinYaw,0)}onHit(e,t,i){this.flash=1,this.react(e,i),this.combatPing(),this.casting?.id==="mount"?this.interruptCast():this.casting&&Math.random()<.35&&(this.casting.dur+=.35)}stagger(e,t){if(this.dead||this.rollT>=0||this.climb||this.glide||this.mantle||this.whirlT>=0||!this.grounded||this.swimming)return;this.eating&&(this.eating=null,this.dropApple()),this.looting=null,this.casting&&this.interruptCast();let i=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)-this.yaw;this.anim.stopAction(),this.anim.playFull("stagger",{fb:Math.cos(i)>=0?1:-1,dir:Math.sign(Math.sin(i))||1,amt:t.heavy?1:.8}),this.busyT=Math.max(this.busyT,t.heavy?.5:.35),this.autorun=!1}afterAnim(){super.afterAnim();let e=this.game,t=this.gear;t&&!t.stowable&&(this.mount||this.casting?.horse||this.climb||this.glide||this.mantle||this.eating)&&t.setHidden(!0);this.updateGlider();this.whirlT>.15&&this.whirlT<Di-.2&&(t.main&&t.main.userData.tip&&e.fx.trails.add(t.main),t.off&&t.off.userData.tip&&e.fx.trails.add(t.off)),this.updateCore(this._dt)}die(killer){if(this.game.godMode)return;(this.climb||this.glide||this.mantle)&&(this.climb=null,this.glide=null,this.mantle=null),this.resetTraversal(),this.dead=!0,this.hp=0,this.autoAttack=!1,this.casting=null,this.rollT=-1,this.ward=0,this.wardT=0,this.game.fx.ward(this,!1),this.anim.stopAction();let e=er[Math.floor(Math.random()*er.length)];this.anim.playFull(e,{dir:Math.random()<.5?1:-1,side:Math.random()<.5?1:-1}),this.gear.setHidden(true),this.game.onPlayerDeath(killer)}revive(e,t){this.dead=!1,this.anim.clearFull(),this.recalc(!1),this.hp=Math.round(this.maxHp*.7),this.mana=this.maxMana*.7,this.equip(this.gear.mh,this.gear.oh),this.placeAt(e,t),this.combatT=99}},F1=70,B1=9,ar=class extends gl{constructor(e,t,i,n,a,r){super(e);let o=ju[t];this.isMob=!0,this.T=o,this.typeId=t,this.name=o.name,this.family=o.family,this.spawn=n,setEnemyLevel(this,i),this.atkSpeed=o.atkSpeed,this.crit=.05,this.material=y0();let l=o.rig==="quad";this.rig=l?rp(o.look,this.material):x0(o.look,this.material),this.anim=new ja(this.rig,l?_0:gn),this.root=this.rig.root;let h=o.scale||1;if(this.root.scale.setScalar(h),this.height=this.rig.meta.height*h,this.radius=(l?Math.max(this.rig.meta.girth*1.1,this.rig.meta.len*.42):.38*(o.look.bulk||1)*(o.look.height||1)+.05)*h,!l){this.gear=new Ka(this);let c=o.gear,d=c?c[Math.floor(Math.random()*c.length)]:[];this.equip(d[0]||null,d[1]||null),this.gear.setDrawn(!1)}this.home=new A(a,0,r),this.pos.set(a,e.gen.height(a,r),r),this.yaw=Math.random()*Oi,this.state="idle",this.wanderTo=null,this.wanderT=Math.random()*6,this.swingTimer=0,this.fleeT=0,this.fled=!1,this.deadT=0,this.curSpeed=0,this.attacks=0,this.castT=0,this.aggressive=o.aggro>0,this.st={speed:0,grounded:!0,combat:!1,lookYaw:0,pant:l&&(o.look.ears==="pointy"||o.look.ears==="big"),animScale:1/h},this.prof&&(this.st.guard=this.prof.guard,this.st.carry=this.prof.carry),this.syncRoot()}rollDamage(){return this.dmg*(.85+Math.random()*.3)}aggroRange(e){return Tt(this.T.aggro+(this.level-e.level)*1.2,5,this.prof&&this.prof.ranged?34:30)}engage(e,t=!0,reason="proximity"){
-    if(e.isPlayer&&(e.wake>0||this.game.atHome))return;
+    if(e.isPlayer&&(e.wake>0||this.game.atHome||
+        this.game.playerHealthFloor&&e.hp<e.maxHp&&!e.inCombat))return;
     if(this.dead||this.state==="evade"||this.state==="combat"&&this.target===e)return;
     this.game.activity?.add("Aggro",this,e,{reason});
     if((this.state="combat",this.target=e,(e.casting?.id==="exchange"||e.casting?.id==="gather")&&e.interruptCast(),this.wanderTo=null,this.unreachT=0,this.swingTimer=Math.max(this.swingTimer,.6),t&&this.T.social))for(let i of this.game.mobs)i!==this&&!i.dead&&i.state==="idle"&&i.spawn&&this.spawn&&i.spawn.grp===this.spawn.grp&&Ti(i.pos,this.pos)<12&&i.engage(e,!1,"social pull")}
@@ -9586,7 +9619,8 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
       if(t.isMob&&t.state==="idle"&&!n.periodic)t.engage(e,true,"attacked");
       return;
     }
-    t.hp-=i;let r=t.isPlayer?"in":n.school==="phys"?"out":n.school;a.fct(t,crush>1?"Crushing "+i:String(i),crush>1?"crushing":r,n.crit);
+    t.hp=Math.max(t.isPlayer?(a.playerHealthFloor??0):0,t.hp-i);
+    let r=t.isPlayer?"in":n.school==="phys"?"out":n.school;a.fct(t,crush>1?"Crushing "+i:String(i),crush>1?"crushing":r,n.crit);
     if(t.isPlayer&&crush>1&&t.hp>0&&Math.random()<(n.heavy?.22:.06))t.ailments.fracture=900;
     const soldier=e.isPlayer?e:t.isPlayer?t:null;
     if(soldier?.role==="soldier")soldier.mana=Math.min(100,soldier.mana+(soldier===e?8:5));let o=t.pos,l=o.y+t.height*.6,h={fire:[1,.55,.15],frost:[.6,.9,1],arcane:[.85,.55,1],shadow:[.6,.3,.95]}[n.school]||(t.isPlayer?[1,.25,.2]:[1,.9,.7]),c=Math.hypot(o.x-e.pos.x,o.z-e.pos.z)||1;if(a.fx.parts.burst({x:o.x,y:l,z:o.z},n.crit||n.heavy?26:12,h,{speed:n.heavy?6:4,size:.2,life:.42,dir:[(o.x-e.pos.x)/c,.25,(o.z-e.pos.z)/c]}),n.melee){let d=n.heavy?.11:n.crit?.08:.045;e.anim.hitStop(e.moving?d*.4:d),t.anim.hitStop(d)}(e.isPlayer||t.isPlayer)&&a.player.combatPing(),t.hp<=0?(t.hp=0,t.die(e)):t.onHit(e,i,n),(n.heavy||n.crit)&&a.shake(t.isPlayer?.25:.15)}};var G1=(s,e,t)=>s<e?e:s>t?t:s;function F0(s,e=Pi){return new Vt({uniforms:{uScale:s},transparent:!0,depthWrite:!1,blending:e,vertexShader:`attribute float size; attribute vec4 pcol; varying vec4 vC; uniform float uScale;
@@ -15376,7 +15410,7 @@ function tickHand(g,p,input,dt){
   if(Number.isFinite(p.wake))p.wake=Math.max(0,p.wake-dt);
   if(!g.godMode&&p.ailments.poison>0){
     const previous=p.hp;
-    p.hp=Math.max(0,p.hp-Math.min(dt,p.ailments.poison)*.75);
+    p.hp=Math.max(g.playerHealthFloor??0,p.hp-Math.min(dt,p.ailments.poison)*.75);
     g.activity?.vital("Poison damage",p,previous-p.hp,"Poison");
     if(!p.hp){p.die(p);return;}
   }
@@ -15956,10 +15990,17 @@ function showFieldRepairs(g,button){
 // The same standalone module boots once per simulated Hand in a dedicated worker.
 // Never swap the live family into a trial, even for a single rendered frame.
 const trialStep=.05,trialSpeed=10;
-const trialTalents={
-  soldier:["strike","edge","charge","whirl","retaliate","riposte","guard"],
-  ranger:["stealth","strike","trail","trap","stride","climber","steal","trail","trail"],
-  wizard:["bolt","shard","polymorph","ward","armor","nova","conjure","longHex","deepHex","exchange"]
+const trialSkills={
+  easy:{name:"Easy",reactionTime:.8},
+  medium:{name:"Medium",reactionTime:.3},
+  hard:{name:"Hard",reactionTime:0}
+};
+const trialStrategies={
+  STD:{name:"Standard",talents:{
+    soldier:["strike","edge","charge","whirl","retaliate","riposte","guard"],
+    ranger:["stealth","strike","trail","trap","stride","climber","steal","trail","trail"],
+    wizard:["bolt","shard","polymorph","ward","armor","nova","conjure","longHex","deepHex","exchange"]
+  }}
 };
 function trialWorld(trial,profile,canvas,start){
   if(typeof document!=="undefined")throw Error("Trials need a dedicated worker.");
@@ -15973,6 +16014,7 @@ function trialWorld(trial,profile,canvas,start){
   // storage or HUD. Animation callbacks still time damage in headless mode.
   const g=Object.assign(Object.create(W0.prototype),{
     trial,profile,scene,gen:new Oo(),time:0,frameNo:0,entered:true,mobs:[],solids:new Rl(),
+    playerHealthFloor:trial.testType==="leveling"?1:0,
     heroSave:{record,write:()=>true},switcher:{},ui:{inventory:{render:noop},loot},
     camera:new Nt(49,16/9,.1,110),frustum:new un(),_pv:new Re(),
     fx:{proj:new Ml(scene,particles),parts:particles,dust:particles,trails:{add:noop},muzzle:noop,nova:noop,ward:noop},
@@ -16029,8 +16071,9 @@ function trialView(g,canvas){
 }
 
 class PlayerTrial{
-  constructor({role,backstory,canvas,recover=false,start}){
-    this.recover=recover;this.deaths=0;this.avoid=new Map();
+  constructor({role,backstory,canvas,testType="difficulty",skill="medium",strategy="STD",start}){
+    this.testType=testType;this.reactionTime=trialSkills[skill].reactionTime;this.strategy=trialStrategies[strategy];
+    this.deaths=0;this.recovering=false;
     this.events=[];this.path=[];this.kills=this.previousKills=this.looted=this.assists=0;
     this.status="Running";this.action="Scouting";this.lastXp=0;
     const g=trialWorld(this,{...operatorRecord.profile,id:"trial",name:heroClasses[role].name,role,backstory},canvas,start);
@@ -16042,7 +16085,6 @@ class PlayerTrial{
       family.souls[point.key]={type,level,owner:null};
     }
     this.graves=Qe.spawnGroups.find(group=>group.pool[0]==="grave_reader");
-    this.safe=g.player.pos.clone();
     this.sample();this.learn();
   }
   location(){
@@ -16054,9 +16096,8 @@ class PlayerTrial{
     if(data.xp>0)this.lastXp=this.g.time;
     this.events.push({...this.location(),event,...data});
   }
-  sample(recovery=false){
+  sample(){
     const point=this.location(),prev=this.lastPoint;
-    if(recovery)point.recovery=true;
     if(!prev||prev.zone!==point.zone)this.log("Region");
     if(!prev||point.x!==prev.x||point.z!==prev.z)this.path.push(point);
     this.lastPoint=point;
@@ -16064,20 +16105,7 @@ class PlayerTrial{
   died(killer){
     this.deaths++;
     const cause={name:killer===this.g.player?"Poison":killer?.name,enemyLevel:killer?.level};
-    if(!this.recover)return this.finish("Died",cause);
-    this.sample();this.log("Died",cause);
-    this.action="Recovering";
-    this.reviveAt=this.g.time+5;
-    for(const mob of this.g.mobs)if(mob.target===this.g.player){
-      if(mob.spawn)this.avoid.set(mob.spawn.grp,this.g.time+180);
-      mob.evade();
-    }
-  }
-  revive(){
-    const g=this.g,p=g.player;
-    p.revive(this.safe.x,this.safe.z);p.hp=p.maxHp;p.wake=Infinity;p.ailments.poison=0;
-    this.goal=this.progress=this.detour=null;g.setTarget(null);
-    this.log("Recovered");this.sample(true);
+    this.finish("Died",cause);
   }
   finish(status,data){
     if(this.status!=="Running")return;
@@ -16092,7 +16120,7 @@ class PlayerTrial{
   }
   learn(){
     const p=this.g.player;
-    const plan=trialTalents[p.role];
+    const plan=this.strategy.talents[p.role];
     if(handGraphs===defaultAbilities){
       for(const id of plan)purchaseSkill(this.g,id);
       return;
@@ -16129,31 +16157,10 @@ class PlayerTrial{
       if(gap<-4)continue;
       const distance=Ti(p.pos,mob?.pos??point);
       const cost=distance+Math.abs(gap)*65+Math.max(0,gap-1)*500+(gap<-2?600:0)+
-        (this.avoid.get(point.grp)>this.g.time?4000:0)+(point.grp.adaptive?650:0)+(isSpecialEnemyType(soul.type)||mob?.champion?450:0);
+        (point.grp.adaptive?650:0)+(isSpecialEnemyType(soul.type)||mob?.champion?450:0);
       if(cost<score){score=cost;best=point;}
     }
     return best;
-  }
-  waypoint(goal){
-    const pos=this.g.player.pos;
-    if(this.detour&&Ti(pos,this.detour)>3)return this.detour;
-    this.detour=null;
-    // A dangerous pack may lie between the recovery spot and an unrelated
-    // destination. Sidestep the pack on the way back instead of pulling it again.
-    const d=Ti(pos,goal);
-    if(d<20)return goal;
-    const dx=(goal.x-pos.x)/d,dz=(goal.z-pos.z)/d;
-    for(const [group,until] of this.avoid){
-      if(until<=this.g.time){this.avoid.delete(group);continue;}
-      const x=group.x-pos.x,z=group.z-pos.z,along=x*dx+z*dz,side=x*dz-z*dx;
-      const clearance=group.r+45;
-      if(along<0||along>d||along>clearance+100||Math.abs(side)>clearance||group===goal.grp)continue;
-      const offset=(side>0?-1:1)*clearance*1.6;
-      this.progress=null;
-      this.detour={x:$s(group.x+dz*offset,-worldLimit,worldLimit),z:$s(group.z-dx*offset,-worldLimit,worldLimit)};
-      return this.detour;
-    }
-    return goal;
   }
   walk(goal){
     const g=this.g,p=g.player,pos=p.pos,dx=goal.x-pos.x,dz=goal.z-pos.z,d=Math.hypot(dx,dz);
@@ -16172,7 +16179,12 @@ class PlayerTrial{
     const g=this.g,p=g.player,d=Ti(p.pos,target.pos);
     this.action="Fighting "+target.name;
     p.yaw=Math.atan2(target.pos.x-p.pos.x,target.pos.z-p.pos.z);
-    const ready=id=>knows(p,id)&&!p.cd[id]&&!p.gcd&&!p.casting&&!p.busyT;
+    if(this.tacticsTarget!==target){
+      this.tacticsTarget=target;this.nextTacticAt=g.time+this.reactionTime;
+    }
+    const useTactics=g.time>=this.nextTacticAt;
+    if(useTactics)this.nextTacticAt=g.time+this.reactionTime;
+    const ready=id=>useTactics&&knows(p,id)&&!p.cd[id]&&!p.gcd&&!p.casting&&!p.busyT;
     if(ready("charge")&&d>5&&d<=16){castHandAction(g,"charge");return {};}
     if(d>p.attackRange(target)-.25||p.swimming||!p.prof.ranged&&Math.abs(target.pos.y-p.pos.y)>2){
       return this.walk(target.pos);
@@ -16194,11 +16206,21 @@ class PlayerTrial{
     const threat=nearest(g.mobs.filter(m=>!m.dead&&m.target===p&&m.state==="combat"));
     if(threat){
       if(p.target!==threat){this.progress=null;g.setTarget(threat);}
-      this.goal=this.detour=null;
+      this.goal=null;
       return this.fight(threat);
     }
     if(p.eating)return {};
-    const corpse=nearest(g.mobs.filter(m=>m.dead&&m.lootable&&!m.looted&&!m.tried&&Ti(p.pos,m.pos)<55));
+    const needsRecovery=this.testType==="leveling"&&p.hp<p.maxHp;
+    if(needsRecovery&&!this.recovering){
+      this.recovering=true;
+      this.goal=this.progress=null;
+      g.setTarget(null);p.autoAttack=false;
+      this.log("Recovering");
+    }else if(!needsRecovery&&this.recovering){
+      this.recovering=false;
+      this.log("Recovered");
+    }
+    const corpse=!needsRecovery&&nearest(g.mobs.filter(m=>m.dead&&m.lootable&&!m.looted&&!m.tried&&Ti(p.pos,m.pos)<55));
     if(corpse){
       this.action="Looting "+corpse.name;
       if(!g.canReachCorpse(corpse)||p.swimming)return this.walk(corpse.pos);
@@ -16219,21 +16241,21 @@ class PlayerTrial{
       });
       if(food>=0){this.action="Eating";p.useEat(food);return {};}
     }
+    if(needsRecovery){this.action="Recovering health";return {};}
     if(!this.goal||family.souls[this.goal.key].owner||this.goal.mob?.state==="evade"){
-      this.goal=this.choose();this.progress=this.detour=null;
+      this.goal=this.choose();this.progress=null;
     }
     if(!this.goal){this.finish("No targets");return {};}
-    const mob=this.goal.mob,waypoint=this.waypoint(this.goal);
-    if(mob&&waypoint===this.goal){g.setTarget(mob);return this.fight(mob);}
+    const mob=this.goal.mob;
+    if(mob){g.setTarget(mob);return this.fight(mob);}
     g.setTarget(null);
     this.action="Running to "+g.gen.zones[g.gen.zoneIndex[this.goal.grp.zone]].name;
-    return this.walk(waypoint);
+    return this.walk(this.goal);
   }
   step(){
+    if(this.status!=="Running")return;
     const g=this.g,p=g.player;
-    if(p.dead&&g.time>=this.reviveAt)this.revive();
     if(!p.dead&&g.frameNo%10===0){
-      if(p.grounded&&!p.inCombat&&g.mobs.every(m=>m.dead||Ti(m.pos,p.pos)>40))this.safe.copy(p.pos);
       this.streamTerrain();this.sample();this.learn();
       const site=this.graves;
       p.cursed=!family.souls[site.x+","+site.z+"/0"]?.owner&&g.gen.zoneAt(p.pos.x,p.pos.z)===g.gen.zoneIndex[site.zone]&&Ti(p.pos,site)<850;
@@ -16297,17 +16319,32 @@ function trialCount(n,name){
 class TrialPanel{
   constructor(g){
     this.g=g;this.dialog=heroElement("trials");this.mode=heroElement("trialsMode");
+    this.test=heroElement("trialsTest");
+    this.test.onchange=()=>{
+      heroElement("trialsRules").textContent=this.test.value==="leveling"?
+        "Bots stay alive at 1 HP and must return to full health before the next fight.":
+        "Each bot's run ends at its first death.";
+    };
+    this.test.onchange();
     this.runs=[];this.players=[];
     const fields=heroElement("trialsPlayers");
     for(const [role,start] of [["soldier","farm"],["ranger","beach"],["wizard","snow"]]){
-      const row=document.createElement("div"),name="Player "+(this.players.length+1);
+      const row=document.createElement("div"),name="Bot "+(this.players.length+1);
       const job=document.createElement("select"),site=document.createElement("select");
-      job.setAttribute("aria-label",name+" class");site.setAttribute("aria-label",name+" start");
+      const skill=document.createElement("select"),strategy=document.createElement("select");
       for(const [key,data] of Object.entries(heroClasses))job.add(new Option(data.name,key));
       for(const [key,data] of Object.entries(Qe.starts))site.add(new Option(data.camp,key));
+      for(const [key,data] of Object.entries(trialSkills))skill.add(new Option(data.name,key));
+      for(const [key,data] of Object.entries(trialStrategies))strategy.add(new Option(data.name+" ("+key+")",key));
       const here=new Option("Current location","here");
-      site.add(here);job.value=role;site.value=start;
-      row.append(name,job,site);fields.append(row);this.players.push({row,job,site,here,start});
+      site.add(here);job.value=role;site.value=start;skill.value="medium";
+      row.append(hearthText(name,"strong"));
+      for(const [label,control] of [["Class",job],["Start",site],["Bot skill",skill],["Strategy",strategy]]){
+        const field=hearthText(label,"label");
+        control.setAttribute("aria-label",name+" "+label.toLowerCase());
+        field.append(control);row.append(field);
+      }
+      fields.append(row);this.players.push({row,job,site,skill,strategy,here,start});
     }
     if(!HTMLCanvasElement.prototype.transferControlToOffscreen){
       this.mode.options[0].disabled=true;this.mode.value="1";
@@ -16358,10 +16395,10 @@ class TrialPanel{
       const source=document.querySelector('script[type="module"]').textContent;
       this.url=URL.createObjectURL(new Blob(['"use strict";(()=>{\n',source,'\n})();'],{type:"text/javascript"}));
     }
-    for(const {row,job,site} of this.players){
+    for(const {row,job,site,skill,strategy} of this.players){
       if(row.hidden)continue;
       const index=this.runs.length,config={role:job.value,backstory:site.value,
-        recover:heroElement("trialsRecover").checked,rendered:this.mode.value==="watch"};
+        testType:this.test.value,skill:skill.value,strategy:strategy.value,rendered:this.mode.value==="watch"};
       if(site.value==="here"){
         const {pos,level}=this.g.player;
         config.start={x:pos.x,z:pos.z,level};
@@ -16403,7 +16440,8 @@ class TrialPanel{
     this.runs.forEach((run,i)=>{
       const state=run.worker&&this.paused?"Paused":run.status;
       run.button.setAttribute("aria-pressed",String(i===this.index));
-      run.button.textContent=(i+1)+" · "+heroClasses[run.config.role].name+" · "+state+
+      run.button.textContent=(i+1)+" · "+heroClasses[run.config.role].name+" · "+
+        trialSkills[run.config.skill].name+" · "+run.config.strategy+" · "+state+
         (run.zone?"\nLv "+run.level+" · "+trialCount(run.kills,"kill")+" · "+trialCount(run.deaths,"death")+" · "+trialTime(run.time):"");
     });
     const run=this.runs[this.index];
@@ -16418,7 +16456,7 @@ class TrialPanel{
     }
     const atTop=list.scrollTop===0;
     for(const entry of run.events.slice(this.count)){
-      if(!["Region","Level","Died","Recovered","Skill","Discovery","Bag full"].includes(entry.event))continue;
+      if(!["Region","Level","Died","Recovering","Recovered","Skill","Discovery","Bag full"].includes(entry.event))continue;
       const row=document.createElement("button");
       row.dataset.event=entry.event;
       const label=entry.event==="Died"?"Killed by "+entry.name+" · "+entry.zone+" ("+entry.x+", "+entry.z+")":
@@ -16486,10 +16524,7 @@ class TrialPanel{
     this.backdrop(ctx,cx,cz,span,project);
     ctx.lineJoin="round";ctx.lineCap="round";
     ctx.beginPath();
-    for(const p of run.path){
-      if(p.recovery)ctx.moveTo(...project(p));
-      else ctx.lineTo(...project(p));
-    }
+    for(const p of run.path)ctx.lineTo(...project(p));
     ctx.lineTo(...project(run));
     ctx.strokeStyle="#142227";ctx.lineWidth=9;ctx.stroke();
     ctx.strokeStyle="#a5ffda";ctx.lineWidth=4;ctx.stroke();
@@ -16498,7 +16533,7 @@ class TrialPanel{
       if(!["Level","Died","Recovered"].includes(event.event))continue;
       const [x,y]=project(event);
       ctx.strokeStyle="#17222a";ctx.fillStyle=event.event==="Died"?"#ff8072":"#ffdc84";
-      const text=event.event==="Level"?"◆"+event.level:event.event==="Died"?"✕":"···";
+      const text=event.event==="Level"?"◆"+event.level:event.event==="Died"?"✕":"+";
       ctx.strokeText(text,x,y-14);ctx.fillText(text,x,y-14);
     }
     if(this.focus){

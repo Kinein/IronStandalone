@@ -1347,6 +1347,45 @@ test("an exhausted rider stays in the saddle if the glider cannot open",()=>{
   assert.ok(hand.mount&&!hand.glide&&!hand.departingHorse);
 });
 
+function walkOffLedge(mounted){
+  const {game,hand,advance}=traversalFixture();
+  if(mounted){hand.toggleMount();advance(50);assert.ok(hand.mount);}
+  const edge=hand.pos.z+1;
+  game.gen.ground=game.gen.height=(x,z)=>z>edge?-10:0;
+  game.gen.waterAt=()=>-20;
+  for(let i=0;i<60&&hand.grounded;i++)advance(1,{fwd:true});
+  assert.ok(!hand.grounded&&hand.pos.y<0&&hand.vy<0);
+  return {hand,advance};
+}
+
+test("a ledge fall starts immediately and still accepts a jump on foot and in the saddle",()=>{
+  for(const mounted of [false,true]){
+    const {hand,advance}=walkOffLedge(mounted);
+    const firstHeight=hand.pos.y,firstVelocity=hand.vy;
+    advance(4,{fwd:true});
+    assert.ok(hand.pos.y<firstHeight&&hand.vy<firstVelocity);
+    advance(1,{fwd:true,jump:true,space:true});
+    assert.ok(!hand.grounded&&!hand.glide&&hand.vy>0);
+    assert.ok(mounted?hand.mount.jumping:hand.jumped);
+  }
+});
+
+test("Space after the ledge grace opens the glider on foot or vaults from a falling horse",()=>{
+  for(const mounted of [false,true]){
+    const {hand,advance}=walkOffLedge(mounted);
+    const horse=hand.mount;
+    advance(8,{fwd:true});
+    const velocity=hand.vel.clone(),vy=hand.vy;
+    assert.ok(vy<0&&!horse?.jumping);
+    advance(1,{jump:true,space:true});
+    assert.ok(hand.glide&&!hand.mount);
+    assert.ok(hand.vel.equals(velocity));assert.equal(hand.vy,vy);
+    if(mounted)assert.equal(hand.departingHorse,horse);
+    advance(3,{space:true});assert.ok(hand.glide);
+    advance(1);assert.equal(hand.glide,null);
+  }
+});
+
 test("trail sites cover the island and all roads at base running speed",()=>{
   // Rebuild against the live height field, including the land between stops.
   require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"../tools/trail-sites.cjs"),"--check"]);
@@ -1724,7 +1763,7 @@ function simulatedWorker(){
 test("three headless players run independently at 10×, learn, fight, loot, pause and report",()=>{
   const workers=[["soldier","farm"],["ranger","beach"],["wizard","snow"]].map(([role,backstory])=>{
     const worker=simulatedWorker();
-    worker.send("start",{role,backstory,recover:true});
+    worker.send("start",{role,backstory,testType:"difficulty",skill:"hard",strategy:"STD"});
     return worker;
   });
   assert.equal(new Set(workers.map(w=>w.reports[0].zone)).size,3);
@@ -1750,7 +1789,7 @@ test("three headless players run independently at 10×, learn, fight, loot, paus
   assert.ok(workers[0].reports.at(-1).level>=2);
 });
 
-test("a field start takes only coordinates and level and detours around a recent killer",()=>{
+test("a field start takes only coordinates and level",()=>{
   const {Trial}=simulatedWorker();
   const start={x:-4850,z:-4600,level:6,coins:9000,hp:1};
   const trial=new Trial({role:"wizard",backstory:"here",start});
@@ -1758,30 +1797,70 @@ test("a field start takes only coordinates and level and detours around a recent
   assert.equal(p.pos.x,start.x);assert.equal(p.pos.z,start.z);
   assert.equal(p.level,start.level);assert.equal(p.hp,p.maxHp);
   assert.equal(p.coins,0);assert.ok(p.skills.length>=3);
-  const goal={x:p.pos.x+300,z:p.pos.z};
-  trial.avoid.set({x:p.pos.x+75,z:p.pos.z,r:15},180);
-  assert.notEqual(trial.waypoint(goal).z,p.pos.z);
 });
 
-test("trial death reports the attacker and coordinates, with opt-in recovery and obstacle assistance",()=>{
-  for(const recover of [false,true]){
+test("bot skill controls reaction time without changing the selected strategy's talent plan",()=>{
+  for(const [skill,delay] of [["easy",.8],["medium",.3],["hard",0]]){
     const {Trial}=simulatedWorker();
-    const trial=new Trial({role:"soldier",backstory:"farm",recover});
-    trial.step();
-    const {player,mobs}=trial.g,mob=mobs[0];
-    const x=Math.round(player.pos.x),z=Math.round(player.pos.z);
-    const point={x:player.pos.x+45,z:player.pos.z};
-    trial.walk(point);trial.progress.time-=4;trial.walk(point);
-    assert.equal(trial.assists,1);assert.equal(Math.round(player.pos.x),x+9);
-    player.die(mob);
-    const death=trial.events.find(e=>e.event==="Died");
-    assert.equal(death.name,mob.name);assert.equal(death.x,x+9);assert.equal(death.z,z);
-    assert.equal(trial.status,recover?"Running":"Died");
-    if(recover){
-      for(let i=0;i<105;i++)trial.step();
-      assert.equal(player.dead,false);assert.equal(trial.deaths,1);
-      assert.ok(trial.path.some(p=>p.recovery));
-      assert.ok(trial.events.some(e=>e.event==="Recovered"));
+    const trial=new Trial({role:"soldier",backstory:"farm",skill,strategy:"STD"});
+    const p=trial.g.player;
+    assert.ok(p.skills.includes("strike"));
+    const target={name:"Target",pos:p.pos.clone()};
+    let strikes=0;
+    p.attackRange=()=>3;p.useStrike=()=>strikes++;p.mana=30;
+    trial.fight(target);
+    if(delay){
+      assert.equal(strikes,0);
+      trial.g.time=delay-.05;trial.fight(target);assert.equal(strikes,0);
+      trial.g.time=delay;trial.fight(target);
     }
+    assert.equal(strikes,1);
   }
+});
+
+test("leveling bots survive combat and poison at 1 HP and heal in place before another battle",()=>{
+  const {Trial}=simulatedWorker();
+  const trial=new Trial({role:"soldier",backstory:"farm",testType:"leveling"});
+  trial.step();
+  const {player:p,mobs,combat}=trial.g;
+  const [enemy,nextEnemy]=mobs;
+  p.wake=0;enemy.engage(p);
+  combat.damage(enemy,p,p.maxHp*10,{school:"fire"});
+  assert.equal(p.hp,1);assert.equal(p.dead,false);
+  p.ailments.poison=1;trial.step();
+  assert.equal(p.hp,1);assert.equal(trial.deaths,0);
+  assert.match(trial.action,/^Fighting /);
+
+  for(const mob of mobs)if(mob.target===p)mob.evade();
+  p.inventory.slots.fill(null);
+  trial.decide();
+  const restPosition=p.pos.clone();
+  assert.equal(trial.action,"Recovering health");
+  nextEnemy.state="idle";nextEnemy.engage(p);
+  assert.equal(p.inCombat,false);assert.equal(p.target,null);
+  p.ailments.poison=0;p.hp=p.maxHp-.005;
+  trial.step();
+  assert.equal(p.hp,p.maxHp);assert.ok(p.pos.equals(restPosition));
+  trial.decide();
+  assert.ok(trial.events.some(e=>e.event==="Recovered"));
+  assert.equal(trial.status,"Running");
+  nextEnemy.engage(p);assert.equal(p.inCombat,true);
+});
+
+test("difficulty ends at the first death and reports the attacker, coordinates and obstacle assistance",()=>{
+  const {Trial}=simulatedWorker();
+  const trial=new Trial({role:"soldier",backstory:"farm",testType:"difficulty"});
+  trial.step();
+  const {player,mobs,combat}=trial.g,mob=mobs[0];
+  const x=Math.round(player.pos.x),z=Math.round(player.pos.z);
+  const point={x:player.pos.x+45,z:player.pos.z};
+  trial.walk(point);trial.progress.time-=4;trial.walk(point);
+  assert.equal(trial.assists,1);assert.equal(Math.round(player.pos.x),x+9);
+  player.wake=0;combat.damage(mob,player,player.maxHp*10,{school:"fire"});
+  const death=trial.events.find(e=>e.event==="Died");
+  assert.equal(death.name,mob.name);assert.equal(death.x,x+9);assert.equal(death.z,z);
+  assert.equal(trial.status,"Died");assert.equal(trial.deaths,1);
+  for(let i=0;i<105;i++)trial.step();
+  assert.equal(player.dead,true);assert.equal(player.hp,0);
+  assert.ok(!trial.events.some(e=>e.event==="Recovered"));
 });
