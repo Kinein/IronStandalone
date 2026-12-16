@@ -31,14 +31,14 @@
     "region": "Brackenford",
     "source": "../Brackenford/Copperbill-Goose/Copperbill-Goose.blend",
     "blend": "Brackenford/Copperbill-Goose/Copperbill-Goose-LODs.blend",
-    "sourceTriangles": 8836,
+    "sourceTriangles": 7658,
     "nearby": {
       "file": "Brackenford/Copperbill-Goose/Copperbill-Goose-Nearby.glb",
-      "triangles": 3256
+      "triangles": 4064
     },
     "distant": {
       "file": "Brackenford/Copperbill-Goose/Copperbill-Goose-Distant.glb",
-      "triangles": 1906
+      "triangles": 2446
     }
   },
   "Gorse-Adder": {
