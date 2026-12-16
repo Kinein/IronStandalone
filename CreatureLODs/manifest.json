@@ -199,14 +199,14 @@
     "region": "Understone",
     "source": "../Understone/Faultback-Behemoth/Faultback-Behemoth.blend",
     "blend": "Understone/Faultback-Behemoth/Faultback-Behemoth-LODs.blend",
-    "sourceTriangles": 17636,
+    "sourceTriangles": 17768,
     "nearby": {
       "file": "Understone/Faultback-Behemoth/Faultback-Behemoth-Nearby.glb",
-      "triangles": 5838
+      "triangles": 5940
     },
     "distant": {
       "file": "Understone/Faultback-Behemoth/Faultback-Behemoth-Distant.glb",
-      "triangles": 2900
+      "triangles": 2940
     }
   },
   "Flint-Cricket": {
