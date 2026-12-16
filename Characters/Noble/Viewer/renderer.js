@@ -35,10 +35,12 @@ const Noble = (() => {
   }
 
   async function model(key) {
-    const {count, triangles, texture, data} = await source(key);
+    const {count, triangles, texture, skin, data} = await source(key);
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const [image, buffer] = await Promise.all([picture(texture), new Response(stream).arrayBuffer()]);
+    const [image, skinMap, buffer] = await Promise.all([
+      picture(texture), skin ? picture(skin) : null, new Response(stream).arrayBuffer()
+    ]);
     if (buffer.byteLength !== count*29 + triangles*12) throw Error('Incomplete model ' + key);
     let offset = 0;
     function lanes(Type, n, width) {
@@ -70,7 +72,7 @@ const Noble = (() => {
       vertex.set(ao[p],18*count);
       return {indices, vertex};
     });
-    return {poses, image, count, triangles};
+    return {poses, image, skinMap, count, triangles};
   }
 
   const vs = `#version 300 es
@@ -105,7 +107,7 @@ const Noble = (() => {
     in vec2 tex;
     in float weight, ao;
     flat in int mat;
-    uniform sampler2D silk;
+    uniform sampler2D silk, skin;
     uniform bool clay;
     out vec4 pixel;
     vec3 linearColor(vec3 c) { return pow(max(c,vec3(0)), vec3(2.2)); }
@@ -113,7 +115,9 @@ const Noble = (() => {
       vec4 pattern = texture(silk,tex);
       vec3 base = linearColor(vColor);
       float cloth = 0.;
-      if (mat==1) {
+      if (mat==8 && tex.x>0.) {
+        base = linearColor(texture(skin,tex).rgb);
+      } else if (mat==1) {
         cloth = pattern.a;
         base = mix(base,linearColor(pattern.rgb),cloth);
       } else if (mat==2) {
@@ -139,6 +143,8 @@ const Noble = (() => {
       float rim = max(dot(n,normalize(vec3(.85,.55,-.48))),0.);
       float shade = (.36 + .05*n.y + .655*keyLight + .20*bounce);
       if(clay) shade = .21 + .69*keyLight + .19*bounce + .105*n.y;
+      // The baked skin carries the shadow planes from the painted material.
+      if(mat==8 && !clay) shade=mix(shade,1.,.28);
       vec3 light = vec3(shade) + vec3(.08,.11,.15)*rim;
       vec3 shaded = base*light*(1.-edge*.35);
       float spec = pow(max(0.,dot(n,normalize(key+vec3(0,0,1)))),32.);
@@ -147,7 +153,8 @@ const Noble = (() => {
         float glint = pow(max(0.,dot(n,normalize(vec3(-.19,.25,1)))),340.);
         shaded = base*(.88+.23*keyLight) + vec3(glint);
       }
-      shaded *= 1.-min(ao,.98)*vec3(.67,.74,.83);
+      float contact = (mat==8 && !clay) ? .73 : 1.;
+      shaded *= 1.-min(ao,.98)*contact*vec3(.67,.74,.83);
       pixel = vec4(pow(max(shaded,vec3(0)),vec3(1./2.2)),1.);
     }`;
 
@@ -171,12 +178,16 @@ const Noble = (() => {
       gl.enable(gl.DEPTH_TEST);
       gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
-      gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
-      if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      for (const [unit, sampler] of ['silk','skin'].entries()) {
+        gl.activeTexture(gl.TEXTURE0+unit);
+        gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+        gl.uniform1i(gl.getUniformLocation(program,sampler),unit);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+        if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      }
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
       this.u = Object.fromEntries(['orbit','projection','pan','clay'].map(k=>[k,gl.getUniformLocation(program,k)]));
     }
@@ -184,6 +195,14 @@ const Noble = (() => {
       const {gl}=this;
       this.mesh=asset;
       this.pose=-1;
+      gl.activeTexture(gl.TEXTURE1);
+      if (asset.skinMap) {
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,asset.skinMap);
+      } else {
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      }
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.activeTexture(gl.TEXTURE0);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,asset.image);
       gl.generateMipmap(gl.TEXTURE_2D);
     }

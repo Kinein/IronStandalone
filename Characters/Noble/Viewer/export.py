@@ -96,6 +96,58 @@ def surface(m, loops, female):
     return colors
 
 
+def bake_skin(body, scene, key):
+    """Sample Blender's painted layers per texel so small landmarks survive export."""
+    context = bpy.context
+    scene.frame_set(1)
+    mesh = body.data
+    source = read(mesh.uv_layers['UVMap'].data, 'uv', 2)
+    tile = np.floor(source).astype(int)
+    ids = tile[:, 0] + tile[:, 1]*10
+    # Reserve four cells each for the two halves of the head. The existing
+    # overlapping fingertip islands retain their per-vertex hand color.
+    cells = {0: (0, 0, 2), 20: (2, 0, 2)}
+    free = [(x, y, 1) for y in range(5) for x in range(6) if y >= 2 or x >= 4]
+    remaining = sorted(set(ids) - {0, 20, 39})
+    assert len(remaining) == len(free)
+    cells.update(zip(remaining, free))
+    coords = np.zeros_like(source)
+    for code, (x, y, size) in cells.items():
+        take = ids == code
+        coords[take] = ((source[take] - tile[take])*(size - .04) + [x+.02, y+.02]) / [6, 5]
+    layer = mesh.uv_layers.new(name='Viewer', do_init=False)
+    layer.data.foreach_set('uv', coords.ravel())
+    mesh.uv_layers.active = layer
+    layer.active_render = True
+    image = bpy.data.images.new('Skin bake', width=3072, height=2560, alpha=False)
+    for mat in mesh.materials:
+        tree = mat.node_tree
+        nodes = tree.nodes
+        output = next(n for n in nodes if n.type == 'OUTPUT_MATERIAL')
+        bsdf = output.inputs['Surface'].links[0].from_node
+        color = bsdf.inputs['Base Color'].links[0].from_socket
+        unlit = nodes.new('ShaderNodeEmission')
+        tree.links.new(color, unlit.inputs['Color'])
+        tree.links.new(unlit.outputs[0], output.inputs['Surface'])
+        dest = nodes.new('ShaderNodeTexImage')
+        dest.image = image
+        nodes.active = dest
+    bpy.ops.object.select_all(action='DESELECT')
+    body.select_set(True)
+    context.view_layer.objects.active = body
+    scene.render.engine = 'CYCLES'
+    scene.cycles.samples = 1
+    scene.cycles.device = 'CPU'
+    context.view_layer.update()
+    result = bpy.ops.object.bake(type='EMIT', margin=6, margin_type='EXTEND', uv_layer=layer.name)
+    if 'FINISHED' not in result:
+        raise RuntimeError(f'Skin bake failed for {key}')
+    image.pack()
+    name = 'skin-' + key
+    image_asset(image, name)
+    return name
+
+
 def unpack_mesh(obj, key, appearance):
     m = obj.data
     loop = read(m.loops, 'vertex_index', 1, 'i').ravel()
@@ -107,6 +159,9 @@ def unpack_mesh(obj, key, appearance):
         if 'Silk' in m.uv_layers:
             kind = 1
             uv = read(m.uv_layers['Silk'].data, 'uv', 2)
+        elif 'Viewer' in m.uv_layers:
+            kind = 8
+            uv = read(m.uv_layers['Viewer'].data, 'uv', 2)
         elif key == 'mB2':
             kind = 7
     elif obj.name.startswith(('Royal', 'Crown', 'Ribbon')):
@@ -192,6 +247,7 @@ def export(key, path):
     assert sum(o.name.startswith('01') for o in objs) == 1
     body = next(o for o in objs if o.name.startswith('01'))
     baked = 'Silk' in body.data.uv_layers
+    skin = bake_skin(body, sc, key) if key == 'mB8' else None
     first = 1 if key in ('m1', 'm2', 'mB', 'mB2') else 17
     p, n, tri, colors, uv = pose(sc, objs, key, first, True)
     q, normal, standing = pose(sc, objs, key, 41, False)
@@ -219,7 +275,10 @@ def export(key, path):
     name = 'silk-' + hashlib.sha256(img.packed_file.data).hexdigest()[:10]
     image_asset(img, name)
     packed = gzip.compress(raw, 6, mtime=0)
-    register(key, dict(count=len(p), triangles=len(tri), texture=name, data=b64encode(packed).decode()))
+    asset = dict(count=len(p), triangles=len(tri), texture=name, data=b64encode(packed).decode())
+    if skin:
+        asset['skin'] = skin
+    register(key, asset)
     print(key, len(p), len(tri), name, len(packed), flush=True)
 
 
@@ -229,7 +288,7 @@ def build():
         first = Path(tmp)/'first.blend'
         paths = {'m1': first, 'm2': CHARACTERS/'Noble-Male/Noble-Male.blend'}
         for sex, versions in [('Female', [f'{v:02}' for v in range(1, 12)]),
-                              ('Male', ['B'] + [f'B{v}' for v in range(2, 8)])]:
+                              ('Male', ['B'] + [f'B{v}' for v in range(2, 9)])]:
             for v in versions:
                 paths[sex[0].lower()+v] = CHARACTERS/f'Noble-{sex}/Iteration-{v}/Noble-{sex}-{v}.blend'
         if requested - paths.keys():

@@ -26,7 +26,7 @@ const paths = {
 const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
 const all = {
   f: Array.from({length:11},(_,i)=>'f'+String(i+1).padStart(2,'0')),
-  m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7']
+  m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8']
 };
 const gender = {f:'Female',m:'Male'};
 const title = id => gender[id[0]]+' '+id.slice(1).replace(/^([12])$/, '0$1');
@@ -240,7 +240,7 @@ function paintArt(){
   $('#art-choice').textContent=isAuto ? 'Auto · '+view : drawing.selectedOptions[0].text;
   const img=artImage, full=view==='sheet'||view==='face';
   const ranges=sex==='f'?{front:[0,861,419],side:[861,1194,1025],back:[1194,2061,1636]}:
-                         {front:[0,872,430],side:[872,1182,1025],back:[1182,2061,1630]};
+                         {front:[0,872,432.4],side:[872,1182,1025],back:[1182,2061,1630]};
   const [start,end,center]=full?[0,img.width,img.width/2]:ranges[view];
   const pixels=sex==='f'?727:716;
   let k=Math.min(w/(end-start), (h-55)/img.height);
@@ -253,7 +253,7 @@ function paintArt(){
   const x=w/2+artX+(isAuto?cam.x*pixels/1.88*k:0);
   const offset = cam.y+cam.anchor*(Math.cos(cam.pitch)-1);
   const y=h/2+artY-(isAuto?offset*pixels/1.88*k:0);
-  const middle=full?img.height/2:sex==='f'?390:370;
+  const middle=full?img.height/2:sex==='f'?390:371;
   ctx.translate(x,y);
   ctx.scale(mirror?-k:k,k);
   ctx.drawImage(img,start,0,end-start,img.height,start-center,-middle,end-start,img.height);
@@ -471,4 +471,4 @@ const resize = new ResizeObserver(()=>{
 for(const p of panes)resize.observe(p.canvas);
 resize.observe($('canvas',art));
 layout();
-panes.forEach((p,i)=>choose(p,all.f.at(i-2)));
+panes.forEach((p,i)=>choose(p,all.m.at(i-2)));
