@@ -22,7 +22,7 @@ Counts include all visible creature geometry and exclude the studio and rig cont
 | --- | ---: | ---: | ---: |
 | [Briar Boar](Brackenford/Briar-Boar/Briar-Boar-LODs.blend) | 13,316 | [4,500](Brackenford/Briar-Boar/Briar-Boar-Nearby.glb) | [2,198](Brackenford/Briar-Boar/Briar-Boar-Distant.glb) |
 | [Burrtail Hare](Brackenford/Burrtail-Hare/Burrtail-Hare-LODs.blend) | 11,330 | [3,880](Brackenford/Burrtail-Hare/Burrtail-Hare-Nearby.glb) | [2,030](Brackenford/Burrtail-Hare/Burrtail-Hare-Distant.glb) |
-| [Copperbill Goose](Brackenford/Copperbill-Goose/Copperbill-Goose-LODs.blend) | 8,836 | [3,256](Brackenford/Copperbill-Goose/Copperbill-Goose-Nearby.glb) | [1,906](Brackenford/Copperbill-Goose/Copperbill-Goose-Distant.glb) |
+| [Copperbill Goose](Brackenford/Copperbill-Goose/Copperbill-Goose-LODs.blend) | 7,658 | [4,064](Brackenford/Copperbill-Goose/Copperbill-Goose-Nearby.glb) | [2,446](Brackenford/Copperbill-Goose/Copperbill-Goose-Distant.glb) |
 | [Gorse Adder](Brackenford/Gorse-Adder/Gorse-Adder-LODs.blend) | 4,196 | [4,196](Brackenford/Gorse-Adder/Gorse-Adder-Nearby.glb) | [2,018](Brackenford/Gorse-Adder/Gorse-Adder-Distant.glb) |
 | [Hedgerow Moth](Brackenford/Hedgerow-Moth/Hedgerow-Moth-LODs.blend) | 18,664 | [5,828](Brackenford/Hedgerow-Moth/Hedgerow-Moth-Nearby.glb) | [2,778](Brackenford/Hedgerow-Moth/Hedgerow-Moth-Distant.glb) |
 | [Meadow Moose](Brackenford/Meadow-Moose/Meadow-Moose-LODs.blend) | 7,070 | [2,910](Brackenford/Meadow-Moose/Meadow-Moose-Nearby.glb) | [1,830](Brackenford/Meadow-Moose/Meadow-Moose-Distant.glb) |
