@@ -39,7 +39,7 @@ Counts include all visible creature geometry and exclude the studio and rig cont
 | [Copper Maw](Understone/Copper-Maw/Copper-Maw-LODs.blend) | 7,678 | [2,900](Understone/Copper-Maw/Copper-Maw-Nearby.glb) | [1,910](Understone/Copper-Maw/Copper-Maw-Distant.glb) |
 | [Dust Mole](Understone/Dust-Mole/Dust-Mole-LODs.blend) | 9,190 | [3,328](Understone/Dust-Mole/Dust-Mole-Nearby.glb) | [2,020](Understone/Dust-Mole/Dust-Mole-Distant.glb) |
 | [Echo Mantis](Understone/Echo-Mantis/Echo-Mantis-LODs.blend) | 10,888 | [3,728](Understone/Echo-Mantis/Echo-Mantis-Nearby.glb) | [2,060](Understone/Echo-Mantis/Echo-Mantis-Distant.glb) |
-| [Faultback Behemoth](Understone/Faultback-Behemoth/Faultback-Behemoth-LODs.blend) | 17,768 | [5,940](Understone/Faultback-Behemoth/Faultback-Behemoth-Nearby.glb) | [2,940](Understone/Faultback-Behemoth/Faultback-Behemoth-Distant.glb) |
+| [Faultback Behemoth](Understone/Faultback-Behemoth/Faultback-Behemoth-LODs.blend) | 16,484 | [5,784](Understone/Faultback-Behemoth/Faultback-Behemoth-Nearby.glb) | [2,984](Understone/Faultback-Behemoth/Faultback-Behemoth-Distant.glb) |
 | [Flint Cricket](Understone/Flint-Cricket/Flint-Cricket-LODs.blend) | 11,444 | [3,950](Understone/Flint-Cricket/Flint-Cricket-Nearby.glb) | [2,108](Understone/Flint-Cricket/Flint-Cricket-Distant.glb) |
 | [Kiln Gecko](Understone/Kiln-Gecko/Kiln-Gecko-LODs.blend) | 14,174 | [5,008](Understone/Kiln-Gecko/Kiln-Gecko-Nearby.glb) | [2,614](Understone/Kiln-Gecko/Kiln-Gecko-Distant.glb) |
 | [Lime Snail](Understone/Lime-Snail/Lime-Snail-LODs.blend) | 3,846 | [3,846](Understone/Lime-Snail/Lime-Snail-Nearby.glb) | [1,930](Understone/Lime-Snail/Lime-Snail-Distant.glb) |
