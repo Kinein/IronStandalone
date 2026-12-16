@@ -287,7 +287,7 @@ def build():
     with tempfile.TemporaryDirectory() as tmp:
         first = Path(tmp)/'first.blend'
         paths = {'m1': first, 'm2': CHARACTERS/'Noble-Male/Noble-Male.blend'}
-        for sex, versions in [('Female', [f'{v:02}' for v in range(1, 12)]),
+        for sex, versions in [('Female', [f'{v:02}' for v in range(1, 13)]),
                               ('Male', ['B'] + [f'B{v}' for v in range(2, 13)])]:
             for v in versions:
                 paths[sex[0].lower()+v] = CHARACTERS/f'Noble-{sex}/Iteration-{v}/Noble-{sex}-{v}.blend'
