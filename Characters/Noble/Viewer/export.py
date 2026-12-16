@@ -190,7 +190,8 @@ def export(key, path):
             o.parent.type == 'ARMATURE' and not o.hide_render and
             not any(c.hide_render for c in o.users_collection)]
     assert sum(o.name.startswith('01') for o in objs) == 1
-    assert any(o.name.startswith('Royal') for o in objs) or key in ('f09', 'f10')
+    body = next(o for o in objs if o.name.startswith('01'))
+    baked = 'Silk' in body.data.uv_layers
     first = 1 if key in ('m1', 'm2', 'mB', 'mB2') else 17
     p, n, tri, colors, uv = pose(sc, objs, key, first, True)
     q, normal, standing = pose(sc, objs, key, 41, False)
@@ -211,8 +212,7 @@ def export(key, path):
         image_asset(next(i for i in bpy.data.images if 'approved v8' in i.name), 'art-'+key[0])
         if key == 'f10':
             image_asset(next(i for i in bpy.data.images if 'portrait study' in i.name), 'portrait-f')
-    garment = next(o for o in objs if o.name.startswith('Royal') or
-                   (key in ('f09', 'f10') and o.name.startswith('01')))
+    garment = body if baked else next(o for o in objs if o.name.startswith('Royal'))
     img = next(node.image for node in garment.data.materials[0].node_tree.nodes
                if node.type == 'TEX_IMAGE' and ('Silk' not in garment.data.uv_layers or 'Court silk' in node.image.name))
     import hashlib
@@ -228,7 +228,7 @@ def build():
     with tempfile.TemporaryDirectory() as tmp:
         first = Path(tmp)/'first.blend'
         paths = {'m1': first, 'm2': CHARACTERS/'Noble-Male/Noble-Male.blend'}
-        for sex, versions in [('Female', [f'{v:02}' for v in range(1, 11)]),
+        for sex, versions in [('Female', [f'{v:02}' for v in range(1, 12)]),
                               ('Male', ['B'] + [f'B{v}' for v in range(2, 8)])]:
             for v in versions:
                 paths[sex[0].lower()+v] = CHARACTERS/f'Noble-{sex}/Iteration-{v}/Noble-{sex}-{v}.blend'

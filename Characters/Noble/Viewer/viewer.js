@@ -25,7 +25,7 @@ const paths = {
 };
 const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
 const all = {
-  f: Array.from({length:10},(_,i)=>'f'+String(i+1).padStart(2,'0')),
+  f: Array.from({length:11},(_,i)=>'f'+String(i+1).padStart(2,'0')),
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7']
 };
 const gender = {f:'Female',m:'Male'};
@@ -142,7 +142,7 @@ function focus(p,name){
   const c=p.cam;
   const [height,width,y,x=0]={
     body:[2.03,pose?2.03:.81,0],head:[.405,.52,.814],
-    torso:[.86,.8,.405],hips:[.64,.72,.03],legs:[1.34,.66,-.337],
+    chest:[.408,.507,.58],torso:[.86,.8,.405],hips:[.64,.72,.03],legs:[1.34,.66,-.337],
     feet:[.39,.78,-.815],hand:pose?[.36,.42,.535,.811]:[.4,.4,-.085,.282]
   }[name];
   c.anchor=y;
@@ -471,4 +471,4 @@ const resize = new ResizeObserver(()=>{
 for(const p of panes)resize.observe(p.canvas);
 resize.observe($('canvas',art));
 layout();
-choose(panes[0],'f09');choose(panes[1],'f10');
+panes.forEach((p,i)=>choose(p,all.f.at(i-2)));
