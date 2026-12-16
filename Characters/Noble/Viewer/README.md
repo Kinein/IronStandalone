@@ -2,9 +2,9 @@
 
 Open [index.html](index.html) directly in a browser with WebGL 2 and gzip decompression support. Keep the files in this folder together. Everything runs locally.
 
-The viewer opens with female 12 and 13 side by side. To compare 11 with 13, click the left arrow above the first model once. **Male** loads B11 and B12. Use the menu above either model to compare any pair, including a male and a female. The arrows step through versions in the same series. The middle button swaps the two panes.
+The viewer opens with Female 13 and 14 side by side. **Male** loads B11 and B12. Use the menu above either model to compare any pair, including a male and a female. The arrows step through versions in the same series. The middle button swaps the two panes.
 
-Female 13 adds angled highlights and shadows to Female 12's unchanged mesh. **Clay** hides that layer, so 12 and 13 will look identical with matching cameras and poses. See [Female 13](../../Noble-Female/Iteration-13/) to adjust the shading strength in Blender.
+[Female 14](../../Noble-Female/Iteration-14/) brings the chin and lips back, refines the nose and softens dark patches in the angled shading. Choose **Face** and **Side** to compare the profiles. **Clay** hides the shading layer. Select Female 12 and 13 for a comparison of the original shading pass on identical geometry.
 
 - Drag to rotate, scroll to zoom, and Shift-drag or right-drag to pan. Double-click to fit. On touchscreens, use two fingers to pan and pinch.
 - **Linked** moves both cameras together. Turn it off to move one camera at a time. The angle and framing controls then apply to the last model you touched.
@@ -15,11 +15,11 @@ Keyboard shortcuts include **C** for concept art, **L** for camera linking, **S*
 
 ## Source and regeneration
 
-The 27 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. B8 through B12 use baked skin color from Blender. Earlier versions retain their original viewer shading, so use **Clay** to compare the shapes separately from the paint. Use the original Blender files for rig controls, animations and material editing.
+The 28 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. B8 through B12 use baked skin color from Blender. Earlier versions retain their original viewer shading, so use **Clay** to compare the shapes separately from the paint. Use the original Blender files for rig controls, animations and material editing.
 
 | Series | Source |
 | --- | --- |
-| Female 01–13 | [Female iterations](../../Noble-Female/) |
+| Female 01–14 | [Female iterations](../../Noble-Female/) |
 | Male 01 | Original file from Git commit `d10b1e64ec46` |
 | Male 02 | [Second sculpt](../../Noble-Male/Noble-Male.blend) |
 | Male B and B2–B12 | [Male iterations](../../Noble-Male/) |
@@ -29,7 +29,7 @@ The concept sheets and female portrait are packed in the latest Blender files. T
 Run these commands from the repository root to regenerate selected assets and then build a portable HTML copy. Omit the IDs after `--` to export everything, including the historical male version. Exporting reads the Blender files without saving changes to them.
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 6 -P Characters/Noble/Viewer/export.py -- f12 f13 mB11 mB12
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 6 -P Characters/Noble/Viewer/export.py -- f13 f14 mB11 mB12
 mkdir -p local-specs
 python3 Characters/Noble/Viewer/pack.py local-specs/noble-model-viewer.html
 ```
