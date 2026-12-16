@@ -1,0 +1,35 @@
+# Noble model viewer
+
+Open [index.html](index.html) directly in a browser with WebGL 2 and gzip decompression support. Keep the files in this folder together. Everything runs locally.
+
+The viewer opens with female 09 and 10 side by side. **Male** loads B6 and B7. Use the menu above either model to compare any pair, including a male and a female. The arrows step through versions in the same series. The middle button swaps the two panes.
+
+- Drag to rotate, scroll to zoom, and Shift-drag or right-drag to pan. Double-click to fit. On touchscreens, use two fingers to pan and pinch.
+- **Linked** moves both cameras together. Turn it off to move one camera at a time. The angle and framing controls then apply to the last model you touched.
+- Choose **T-pose** for comparison with the drawing. **Concept art** opens the reference alongside both models. Auto follows the active camera. You can also pin a front, side or back drawing, inspect the whole sheet or view the female portrait. Drag or zoom the drawing separately to adjust alignment.
+- Choose a region from **Full body** for a close-up. Use the expand button in a model pane for a single model beside its reference. **Clay** simplifies the materials to help compare shape.
+
+Keyboard shortcuts include **C** for concept art, **L** for camera linking, **S** to swap models, **G** for clay and **R** to reset the cameras. When a model has focus, use the arrow keys to rotate and Shift with the arrow keys to pan.
+
+## Source and regeneration
+
+The 19 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. Use the original Blender files for rig controls, animations and material editing.
+
+| Series | Source |
+| --- | --- |
+| Female 01–10 | [Female iterations](../../Noble-Female/) |
+| Male 01 | Original file from Git commit `d10b1e64ec46` |
+| Male 02 | [Second sculpt](../../Noble-Male/Noble-Male.blend) |
+| Male B and B2–B7 | [Male iterations](../../Noble-Male/) |
+
+The concept sheets and female portrait are packed in the latest Blender files. The B series and female models derive from *Body Male – Realistic* in *Human Base Meshes 1.4.1* by Blender Studio and community contributors, CC0.
+
+Run these commands from the repository root to regenerate selected assets and then build a portable HTML copy. Omit the IDs after `--` to export everything, including the historical male version. Exporting reads the Blender files without saving changes to them.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 6 -P Characters/Noble/Viewer/export.py -- f09 f10 mB7
+mkdir -p local-specs
+python3 Characters/Noble/Viewer/pack.py local-specs/noble-model-viewer.html
+```
+
+The portable copy embeds all assets. Rebuild it after changing the viewer or exporting new geometry.

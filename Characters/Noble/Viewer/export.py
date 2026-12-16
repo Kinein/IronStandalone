@@ -1,0 +1,245 @@
+"""Rebuild file:// compatible viewer snapshots using Blender's bundled Python."""
+from pathlib import Path
+from base64 import b64encode
+import gzip
+import json
+import subprocess
+import sys
+import tempfile
+
+import bpy
+import numpy as np
+from mathutils.bvhtree import BVHTree
+
+HERE = Path(__file__).resolve().parent
+CHARACTERS = HERE.parents[1]
+OUT = HERE / 'assets'
+OUT.mkdir(exist_ok=True)
+
+
+def read(data, key, width, dtype='f'):
+    a = np.empty((len(data), width), dtype)
+    data.foreach_get(key, a.ravel())
+    return a
+
+
+def register(key, data):
+    # Classic scripts also work in Safari and Chrome with no local web server.
+    path = OUT / (key + '.js')
+    path.write_text('Noble.load(' + json.dumps(key) + ',' +
+                    json.dumps(data, separators=(',', ':')) + ')\n')
+
+
+def image_asset(img, name):
+    data = img.packed_file.data
+    assert data.startswith(b'\x89PNG')
+    register(name, 'data:image/png;base64,' + b64encode(data).decode())
+
+
+def attribute(m, key):
+    return read(m.attributes[key].data, 'vector', 3)
+
+
+def sample(image, uv):
+    w, h = image.size
+    pixels = np.empty((h, w, 4), 'f')
+    image.pixels.foreach_get(pixels.ravel())
+    x, y = np.clip(uv[:, :2], 0, .999999).T
+    t = pixels[(y*h).astype(int), (x*w).astype(int)]
+    if image.colorspace_settings.name == 'sRGB':
+        t[:, :3] = ((t[:, :3] + .055) / 1.055)**2.4
+    return t
+
+
+def surface(m, loops, female):
+    """Approximate the painted layers in rest coordinates before orbit lighting."""
+    colors = read(m.color_attributes['Color'].data, 'color', 4)[:, :3]
+    if 'Plane color' in m.color_attributes:
+        corner = read(m.color_attributes['Plane color'].data, 'color', 4)
+        counts = np.maximum(1, np.bincount(loops, minlength=len(colors)))
+        colors = np.stack([np.bincount(loops, weights=v, minlength=len(colors))
+                           / counts for v in corner[:, :3].T], axis=1)
+    if female:
+        artwork = next(i for i in bpy.data.images if 'approved v8' in i.name)
+        for tag in ('Coral   /   figure', 'Coral   /   profile'):
+            coords = attribute(m, tag)
+            tone = sample(artwork, coords)
+            keep = np.clip((tone[:, 0] - tone[:, 1] - .25) * 7.8, 0, 1)
+            colors += (tone[:, :3] - colors) * (coords[:, 2] * keep)[:, None]
+        face = next(i for i in bpy.data.images if 'portrait study' in i.name)
+        coords = attribute(m, 'Ivory   /   features')
+        paint = sample(face, coords)[:, :3]
+        if 'Ivory   /   reflected' in m.attributes:
+            uv = attribute(m, 'Ivory   /   reflected')
+            paint += (sample(face, uv)[:, :3] - paint) * uv[:, 2:]
+        colors += (paint - colors) * coords[:, 2:]
+        mouths = read(m.polygons, 'material_index', 1, 'i').ravel() == 1
+        if mouths.any():
+            colors[np.unique([i for f in np.flatnonzero(mouths) for i in m.polygons[int(f)].vertices])] = [.055, .007, .01]
+    else:
+        # Projected colors recur on both the hand and body slots. Apply once.
+        used = set()
+        for mat in m.materials:
+            for node in mat.node_tree.nodes:
+                if node.type != 'TEX_IMAGE' or not node.inputs[0].is_linked:
+                    continue
+                tag = node.inputs[0].links[0].from_node.attribute_name
+                if tag in used or node.image.colorspace_settings.name != 'sRGB':
+                    continue
+                used.add(tag)
+                coords = attribute(m, tag)
+                paint = sample(node.image, coords)
+                colors += (paint[:, :3] - colors) * np.clip(paint[:, 3:] * coords[:, 2:], 0, 1)
+        if 'Pectoral coordinates' in m.attributes:
+            distance = np.linalg.norm(attribute(m, 'Pectoral coordinates'), axis=1)
+            colors *= 1 - .41 * np.clip((1.06 - distance[:, None])*5, 0, 1)
+    return colors
+
+
+def unpack_mesh(obj, key, appearance):
+    m = obj.data
+    loop = read(m.loops, 'vertex_index', 1, 'i').ravel()
+    triangles = read(m.loop_triangles, 'loops', 3, 'i')
+    uv = np.zeros((len(loop), 2), 'f')
+    strength = np.zeros(len(m.vertices))
+    kind = 0
+    if obj.name.startswith('01'):
+        if 'Silk' in m.uv_layers:
+            kind = 1
+            uv = read(m.uv_layers['Silk'].data, 'uv', 2)
+        elif key == 'mB2':
+            kind = 7
+    elif obj.name.startswith(('Royal', 'Crown', 'Ribbon')):
+        if key.startswith('f'):
+            kind = 2
+            crest = attribute(m, 'Silk   /   crest')
+            uv = crest[loop, :2]
+            strength = crest[:, 2]
+        else:
+            kind = 3 if key in ['m1', 'm2', 'mB', 'mB2'] else 4 if key == 'mB3' else 5
+            uv = read(m.uv_layers['Tailoring'].data, 'uv', 2)
+    elif obj.name.startswith('Eye.'):
+        kind = 6
+
+    uv = np.rint(uv.clip(0, 1) * 65535).astype('<u2')
+    codes = (loop.astype('uint64') << 32) + (uv[:, 0].astype('uint64') << 16) + uv[:, 1]
+    _, first, indices = np.unique(codes, return_index=True, return_inverse=True)
+    split = loop[first]
+    tris = indices[triangles]
+    matrix = np.array(obj.matrix_world)
+    pos = read(m.vertices, 'co', 3) @ matrix[:3, :3].T + matrix[:3, 3]
+    normal = read(m.vertices, 'normal', 3) @ np.linalg.inv(matrix[:3, :3])
+    normal /= np.maximum(1e-10, np.linalg.norm(normal, axis=1))[:, None]
+
+    def swizzle(v):
+        return v[:, [0, 2, 1]] * [1, 1, -1]
+    p = swizzle(pos[split]) - [0, .94, 0]
+    n = swizzle(normal[split])
+    if not appearance:
+        return p, n, tris
+
+    colors = (surface(m, loop, key.startswith('f')) if obj.name.startswith('01')
+              else read(m.color_attributes['Color'].data, 'color', 4)[:, :3])
+    color_bytes = np.rint(np.clip(colors[split], 0, 1)**(1/2.2)*255).astype('u1')
+    extra = np.column_stack((color_bytes, np.full(len(split), kind, 'B'),
+                             np.rint(strength[split].clip(0, 1)*255).astype('B')))
+    return p, n, tris, extra, uv[first]
+
+
+def pose(scene, objects, key, frame, appearance):
+    scene.frame_set(frame)
+    dg = bpy.context.evaluated_depsgraph_get()
+    dg.update()
+    rows = []
+    offset = 0
+    for ob in objects:
+        p, n, tri, *other = unpack_mesh(ob.evaluated_get(dg), key, appearance)
+        rows.append((p, n, tri+offset, *other))
+        offset += len(p)
+    return tuple(np.concatenate(field) for field in zip(*rows))
+
+
+def occlusion(p, n, faces):
+    """Sample short-range contact shadows around joints, eyelids and fingers."""
+    tree = BVHTree.FromPolygons(p.tolist(), faces.tolist(), all_triangles=True)
+    points = (p+n*.00032).tolist()
+    amount = np.zeros(len(n))
+    count = 24
+    for j in range(count):
+        theta = j*2.39996323
+        z = (j+.5)*2/count-1
+        r = (1-z*z)**.5
+        direction = [r*np.cos(theta), r*np.sin(theta), z]
+        cosine = n @ direction
+        for i in np.flatnonzero(cosine > .01):
+            d = tree.ray_cast(points[i], direction, .075)[3]
+            if d is not None:
+                amount[i] += cosine[i]*(1-d/.075)**2
+    v = np.clip(amount*4/count, 0, 1)
+    a = faces.ravel()
+    b = faces[:, [1, 2, 0]].ravel()
+    for _ in range(2):
+        v = .48*v+.52*np.bincount(a, weights=v[b], minlength=len(p))/np.maximum(1, np.bincount(a, minlength=len(p)))
+    return np.rint(v*255).astype('u1')
+
+
+def export(key, path):
+    bpy.ops.wm.open_mainfile(filepath=str(path), load_ui=False, use_scripts=False)
+    sc = bpy.context.scene
+    objs = [o for o in sc.objects if o.type == 'MESH' and o.parent and
+            o.parent.type == 'ARMATURE' and not o.hide_render and
+            not any(c.hide_render for c in o.users_collection)]
+    assert sum(o.name.startswith('01') for o in objs) == 1
+    assert any(o.name.startswith('Royal') for o in objs) or key in ('f09', 'f10')
+    first = 1 if key in ('m1', 'm2', 'mB', 'mB2') else 17
+    p, n, tri, colors, uv = pose(sc, objs, key, first, True)
+    q, normal, standing = pose(sc, objs, key, 41, False)
+    assert q.shape == p.shape and standing.shape == tri.shape and len(p) < 65535
+    assert np.ptp(p[:, 0]) > 1.6 and np.ptp(q[:, 0]) < .9
+    ao = occlusion(q, normal, standing)
+    ao_t = occlusion(p, n, tri)
+    # Column-major lanes help gzip. Each pose has its own evaluated triangulation.
+    fields = [np.rint(a*29000).astype('<i2') for a in (q, p)]
+    assert max(np.abs(p).max(), np.abs(q).max()) < 32767/29000
+    fields += [uv, np.rint(normal*127).astype('i1'), np.rint(n*127).astype('i1'),
+               colors, ao, ao_t]
+    for f in (standing, tri):
+        fields.append(np.diff(f.ravel(), prepend=0).astype('<u2'))
+    raw = b''.join(a.T.tobytes() for a in fields)
+    assert len(raw) == 29*len(p) + 12*len(tri)
+    if key in ('f10', 'mB7'):
+        image_asset(next(i for i in bpy.data.images if 'approved v8' in i.name), 'art-'+key[0])
+        if key == 'f10':
+            image_asset(next(i for i in bpy.data.images if 'portrait study' in i.name), 'portrait-f')
+    garment = next(o for o in objs if o.name.startswith('Royal') or
+                   (key in ('f09', 'f10') and o.name.startswith('01')))
+    img = next(node.image for node in garment.data.materials[0].node_tree.nodes
+               if node.type == 'TEX_IMAGE' and ('Silk' not in garment.data.uv_layers or 'Court silk' in node.image.name))
+    import hashlib
+    name = 'silk-' + hashlib.sha256(img.packed_file.data).hexdigest()[:10]
+    image_asset(img, name)
+    packed = gzip.compress(raw, 6, mtime=0)
+    register(key, dict(count=len(p), triangles=len(tri), texture=name, data=b64encode(packed).decode()))
+    print(key, len(p), len(tri), name, len(packed), flush=True)
+
+
+def build():
+    requested = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else set()
+    with tempfile.TemporaryDirectory() as tmp:
+        first = Path(tmp)/'first.blend'
+        paths = {'m1': first, 'm2': CHARACTERS/'Noble-Male/Noble-Male.blend'}
+        for sex, versions in [('Female', [f'{v:02}' for v in range(1, 11)]),
+                              ('Male', ['B'] + [f'B{v}' for v in range(2, 8)])]:
+            for v in versions:
+                paths[sex[0].lower()+v] = CHARACTERS/f'Noble-{sex}/Iteration-{v}/Noble-{sex}-{v}.blend'
+        if requested - paths.keys():
+            raise ValueError(requested - paths.keys())
+        for key in (sorted(requested) if requested else paths):
+            if key == 'm1':
+                first.write_bytes(subprocess.check_output(
+                    ['git', 'show', 'd10b1e64ec46:Characters/Noble-Male/Noble-Male.blend'], cwd=CHARACTERS))
+            export(key, paths[key])
+
+
+if __name__ == '__main__':
+    build()
