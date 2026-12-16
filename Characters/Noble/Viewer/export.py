@@ -247,7 +247,7 @@ def export(key, path):
     assert sum(o.name.startswith('01') for o in objs) == 1
     body = next(o for o in objs if o.name.startswith('01'))
     baked = 'Silk' in body.data.uv_layers
-    skin = bake_skin(body, sc, key) if key in {'mB8', 'mB9'} else None
+    skin = bake_skin(body, sc, key) if key in {'mB8', 'mB9', 'mB10'} else None
     first = 1 if key in ('m1', 'm2', 'mB', 'mB2') else 17
     p, n, tri, colors, uv = pose(sc, objs, key, first, True)
     q, normal, standing = pose(sc, objs, key, 41, False)
@@ -288,7 +288,7 @@ def build():
         first = Path(tmp)/'first.blend'
         paths = {'m1': first, 'm2': CHARACTERS/'Noble-Male/Noble-Male.blend'}
         for sex, versions in [('Female', [f'{v:02}' for v in range(1, 12)]),
-                              ('Male', ['B'] + [f'B{v}' for v in range(2, 10)])]:
+                              ('Male', ['B'] + [f'B{v}' for v in range(2, 11)])]:
             for v in versions:
                 paths[sex[0].lower()+v] = CHARACTERS/f'Noble-{sex}/Iteration-{v}/Noble-{sex}-{v}.blend'
         if requested - paths.keys():
