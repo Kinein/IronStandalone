@@ -4,6 +4,8 @@ Open [index.html](index.html) directly in a browser with WebGL 2 and gzip decomp
 
 The viewer opens with female 12 and 13 side by side. To compare 11 with 13, click the left arrow above the first model once. **Male** loads B11 and B12. Use the menu above either model to compare any pair, including a male and a female. The arrows step through versions in the same series. The middle button swaps the two panes.
 
+Female 13 adds angled highlights and shadows to Female 12's unchanged mesh. **Clay** hides that layer, so 12 and 13 will look identical with matching cameras and poses. See [Female 13](../../Noble-Female/Iteration-13/) to adjust the shading strength in Blender.
+
 - Drag to rotate, scroll to zoom, and Shift-drag or right-drag to pan. Double-click to fit. On touchscreens, use two fingers to pan and pinch.
 - **Linked** moves both cameras together. Turn it off to move one camera at a time. The angle and framing controls then apply to the last model you touched.
 - Choose **T-pose** for comparison with the drawing. **Concept art** opens the reference alongside both models. Auto follows the active camera. You can also pin a front, side or back drawing, inspect the whole sheet or view the female portrait. Drag or zoom the drawing separately to adjust alignment.

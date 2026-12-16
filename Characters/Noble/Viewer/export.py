@@ -148,7 +148,7 @@ def bake_skin(body, scene, key):
     return name
 
 
-def unpack_mesh(obj, key, appearance):
+def unpack_mesh(obj, key, appearance, planes):
     m = obj.data
     loop = read(m.loops, 'vertex_index', 1, 'i').ravel()
     triangles = read(m.loop_triangles, 'loops', 3, 'i')
@@ -198,17 +198,26 @@ def unpack_mesh(obj, key, appearance):
     color_bytes = np.rint(np.clip(colors[split], 0, 1)**(1/2.2)*255).astype('u1')
     extra = np.column_stack((color_bytes, np.full(len(split), kind, 'B'),
                              np.rint(strength[split].clip(0, 1)*255).astype('B')))
+    if planes:
+        # Carry rest-space projections across both poses. Eyes, lashes and brows
+        # share the buffer but have no contribution from the skin material.
+        coords = np.zeros((len(split), 3), '<u2')
+        weights = np.zeros((len(split), 3), 'u1')
+        if kind == 1:
+            coords[:] = np.rint(attribute(m, 'Plane coordinates')[split].clip(0, 1)*65535)
+            weights[:] = np.rint(attribute(m, 'Plane weights')[split].clip(0, 1)*255)
+        return p, n, tris, extra, uv[first], coords, weights
     return p, n, tris, extra, uv[first]
 
 
-def pose(scene, objects, key, frame, appearance):
+def pose(scene, objects, key, frame, appearance, planes=False):
     scene.frame_set(frame)
     dg = bpy.context.evaluated_depsgraph_get()
     dg.update()
     rows = []
     offset = 0
     for ob in objects:
-        p, n, tri, *other = unpack_mesh(ob.evaluated_get(dg), key, appearance)
+        p, n, tri, *other = unpack_mesh(ob.evaluated_get(dg), key, appearance, planes)
         rows.append((p, n, tri+offset, *other))
         offset += len(p)
     return tuple(np.concatenate(field) for field in zip(*rows))
@@ -249,7 +258,8 @@ def export(key, path):
     baked = 'Silk' in body.data.uv_layers
     skin = bake_skin(body, sc, key) if key in {'mB8', 'mB9', 'mB10', 'mB11', 'mB12'} else None
     first = 1 if key in ('m1', 'm2', 'mB', 'mB2') else 17
-    p, n, tri, colors, uv = pose(sc, objs, key, first, True)
+    planes = 'Plane coordinates' in body.data.attributes
+    p, n, tri, colors, uv, *projection = pose(sc, objs, key, first, True, planes)
     q, normal, standing = pose(sc, objs, key, 41, False)
     assert q.shape == p.shape and standing.shape == tri.shape and len(p) < 65535
     assert np.ptp(p[:, 0]) > 1.6 and np.ptp(q[:, 0]) < .9
@@ -260,10 +270,11 @@ def export(key, path):
     assert max(np.abs(p).max(), np.abs(q).max()) < 32767/29000
     fields += [uv, np.rint(normal*127).astype('i1'), np.rint(n*127).astype('i1'),
                colors, ao, ao_t]
+    fields.extend(projection)
     for f in (standing, tri):
         fields.append(np.diff(f.ravel(), prepend=0).astype('<u2'))
     raw = b''.join(a.T.tobytes() for a in fields)
-    assert len(raw) == 29*len(p) + 12*len(tri)
+    assert len(raw) == (38 if planes else 29)*len(p) + 12*len(tri)
     if key in ('f10', 'mB7'):
         image_asset(next(i for i in bpy.data.images if 'approved v8' in i.name), 'art-'+key[0])
         if key == 'f10':
@@ -276,6 +287,12 @@ def export(key, path):
     image_asset(img, name)
     packed = gzip.compress(raw, 6, mtime=0)
     asset = dict(count=len(p), triangles=len(tri), texture=name, data=b64encode(packed).decode())
+    if planes:
+        assert baked and not skin
+        skin = 'planes-' + key
+        nodes = body.data.materials[0].node_tree.nodes
+        image_asset(nodes['Front and back'].image, skin)
+        asset['planes'] = nodes['Plane strength'].inputs[0].default_value
     if skin:
         asset['skin'] = skin
     register(key, asset)

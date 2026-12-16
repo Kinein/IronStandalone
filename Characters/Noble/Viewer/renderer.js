@@ -35,13 +35,14 @@ const Noble = (() => {
   }
 
   async function model(key) {
-    const {count, triangles, texture, skin, data} = await source(key);
+    const {count, triangles, texture, skin, data, planes} = await source(key);
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const [image, skinMap, buffer] = await Promise.all([
       picture(texture), skin ? picture(skin) : null, new Response(stream).arrayBuffer()
     ]);
-    if (buffer.byteLength !== count*29 + triangles*12) throw Error('Incomplete model ' + key);
+    const hasPlanes = planes !== undefined;
+    if (buffer.byteLength !== count*(hasPlanes ? 38 : 29) + triangles*12) throw Error('Incomplete model ' + key);
     let offset = 0;
     function lanes(Type, n, width) {
       const out = new Type(n*width);
@@ -56,6 +57,10 @@ const Noble = (() => {
     const normal = [lanes(Int8Array,count,3), lanes(Int8Array,count,3)];
     const color = lanes(Uint8Array,count,5);
     const ao = [lanes(Uint8Array,count,1),lanes(Uint8Array,count,1)];
+    // Keep the optional unsigned shorts aligned even for an odd vertex count.
+    const planeOffset = hasPlanes ? 19*count + count%2 : 0;
+    const coords = hasPlanes && lanes(Uint16Array,count,3);
+    const weights = hasPlanes && lanes(Uint8Array,count,3);
     const poses = position.map((xyz,p) => {
       const indices = lanes(Uint16Array,triangles*3,1);
       let index = 0;
@@ -64,15 +69,19 @@ const Noble = (() => {
         if (index >= count) throw Error('Invalid triangle in ' + key);
         indices[i] = index;
       }
-      const vertex = new Uint8Array(count*19);
+      const vertex = new Uint8Array(hasPlanes ? planeOffset + count*9 : count*19);
       new Int16Array(vertex.buffer,0,3*count).set(xyz);
       new Uint16Array(vertex.buffer,6*count,2*count).set(uv);
       new Int8Array(vertex.buffer,10*count).set(normal[p]);
       vertex.set(color,13*count);
       vertex.set(ao[p],18*count);
+      if (hasPlanes) {
+        new Uint16Array(vertex.buffer,planeOffset,3*count).set(coords);
+        vertex.set(weights,planeOffset + count*6);
+      }
       return {indices, vertex};
     });
-    return {poses, image, skinMap, count, triangles};
+    return {poses, image, skinMap, count, triangles, planeOffset, planes};
   }
 
   const vs = `#version 300 es
@@ -84,9 +93,12 @@ const Noble = (() => {
     layout(location=4) in float kind;
     layout(location=5) in float coverage;
     layout(location=6) in float occlusion;
+    layout(location=7) in vec3 planeCoords;
+    layout(location=8) in vec3 planeWeights;
     uniform mat3 orbit;
     uniform vec2 projection, pan;
     out vec3 vNormal, vPosition, vColor;
+    out vec3 planeUV, planeMix;
     out vec2 tex;
     out float weight, ao;
     flat out int mat;
@@ -98,16 +110,20 @@ const Noble = (() => {
       mat = int(kind + .5);
       weight = coverage;
       tex = vec2(coords.x, 1.-coords.y);
+      planeUV = vec3(planeCoords.x, 1.-planeCoords.y, planeCoords.z);
+      planeMix = planeWeights;
       ao = occlusion;
     }`;
 
   const fs = `#version 300 es
     precision highp float;
     in vec3 vNormal, vPosition, vColor;
+    in vec3 planeUV, planeMix;
     in vec2 tex;
     in float weight, ao;
     flat in int mat;
     uniform sampler2D silk, skin;
+    uniform float planeStrength;
     uniform bool clay;
     out vec4 pixel;
     vec3 linearColor(vec3 c) { return pow(max(c,vec3(0)), vec3(2.2)); }
@@ -120,6 +136,11 @@ const Noble = (() => {
       } else if (mat==1) {
         cloth = pattern.a;
         base = mix(base,linearColor(pattern.rgb),cloth);
+        if (planeStrength > 0.) {
+          // Blender stores front, back and profile in R, G and B, with neutral gray at .5.
+          vec3 tone = vec3(texture(skin,planeUV.xy).rg,texture(skin,planeUV.zy).b);
+          base *= 1. + planeStrength * dot(planeMix, 2.*tone - 1.);
+        }
       } else if (mat==2) {
         cloth = 1.;
         base = mix(base,linearColor(pattern.rgb),weight);
@@ -189,12 +210,13 @@ const Noble = (() => {
         if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       }
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-      this.u = Object.fromEntries(['orbit','projection','pan','clay'].map(k=>[k,gl.getUniformLocation(program,k)]));
+      this.u = Object.fromEntries(['orbit','projection','pan','clay','planeStrength'].map(k=>[k,gl.getUniformLocation(program,k)]));
     }
     set(asset) {
       const {gl}=this;
       this.mesh=asset;
       this.pose=-1;
+      gl.uniform1f(this.u.planeStrength,asset.planes ?? 0);
       gl.activeTexture(gl.TEXTURE1);
       if (asset.skinMap) {
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,asset.skinMap);
@@ -234,6 +256,13 @@ const Noble = (() => {
         attr(4,1,gl.UNSIGNED_BYTE,false,5,13*N+3);
         attr(5,1,gl.UNSIGNED_BYTE,true,5,13*N+4);
         attr(6,1,gl.UNSIGNED_BYTE,true,0,18*N);
+        if(mesh.planeOffset) {
+          attr(7,3,gl.UNSIGNED_SHORT,true,0,mesh.planeOffset);
+          attr(8,3,gl.UNSIGNED_BYTE,true,0,mesh.planeOffset+6*N);
+        } else {
+          gl.disableVertexAttribArray(7);
+          gl.disableVertexAttribArray(8);
+        }
         this.pose=pose;
       }
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);

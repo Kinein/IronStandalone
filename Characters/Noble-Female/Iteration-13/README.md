@@ -1,9 +1,9 @@
 # Noble · Female · 13
 
-[Open in Blender](Noble-Female-13.blend) · [Front views of 11, 12 and 13](Changes.png) · [Three angles of 12 and 13](Head.png) · [Open the viewer](../../Noble/Viewer/index.html)
+[Open in Blender](Noble-Female-13.blend) · [Full body](Changes.png) · [Three-quarter view](Upper.png) · [Face from three angles](Head.png) · [Open the viewer](../../Noble/Viewer/index.html)
 
-Female 13 carries the male Noble concept’s diagonal lines into the portrait. The outer eyelids, lashes and brows rise toward the temples. The ear tips follow that angle. A high cheek ridge and a more defined jaw corner give the face a stronger taper in three-quarter view.
+Female 13 uses [Female 12](../Iteration-12/Noble-Female-12.blend) with a new shading layer. Broad, angled highlights follow the temples, cheekbones, collarbones, shoulders and limbs. Narrow shadows define the jaw and the planes of the torso. Both versions have identical geometry, expression controls, rig weights, blue eyes and baked clothing. [Female 11](../Iteration-11/Noble-Female-11.blend) remains available separately.
 
-This version builds on [Female 12](../Iteration-12/Noble-Female-12.blend). The blue eyes, mirrored nose, body and baked clothing are unchanged. [Female 11](../Iteration-11/Noble-Female-11.blend) remains available separately. To compare 11 with 13 in the viewer, select **Female 11** on the left and **Female 13** on the right, then choose **Face**.
+In Blender, use **Material Preview** or **Rendered**. In the body's Shader Editor, find **Plane strength** in the **Noble / cut planes** frame. Set its factor to 0 for the original colors, 1 for the full treatment, or any value in between. The alternate quad sculpt has its own material with the same control. The packed map stores front, back and profile shading in its red, green and blue channels. Coordinates and weights on the mesh keep the planes attached as the character moves.
 
-Frame 1 is the neutral T-pose, frame 17 shows the portrait pose and frame 41 shows the relaxed stance. Both meshes passed the 121-frame pose checks and 30 additional head turns. The blink, smile and jaw controls were tested at six strengths, the lashes at seven and each brow at 13.
+Frame 1 is the neutral T-pose, frame 17 shows the concept T-pose and frame 41 shows the relaxed stance. Both meshes passed the 121-frame pose checks. In the viewer, compare 12 and 13 with **Linked** enabled and toggle **Clay** to inspect the shared shape.
