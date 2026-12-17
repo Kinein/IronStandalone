@@ -377,8 +377,9 @@ test("old graves do not invent dates and replay activation requires physical pro
 });
 
 test("possessing a parked Hand restores health, effects and active time",()=>{
-  const {api,game,recruit,possess}=fixture();
+  const {api,game,recruit,possess,storage}=fixture();
   const record=recruit("Scout","ranger"), hand=possess(record);
+  Object.assign(record.state,{createdAt:1700000000000,playSeconds:3661.75});
   hand.skills=["stealth"];hand.stealth=true;hand.hp=.45;hand.ailments.poison=12;
   hand.gcd=.6;hand.cd.stealth=.7;
   assert.ok(game.heroSave.write(hand));
@@ -389,6 +390,17 @@ test("possessing a parked Hand restores health, effects and active time",()=>{
   api.tickHand(game,returned,{},.1);
   assert.equal(returned.wake,Infinity);assert.ok(returned.hp<.45);
   api.tickHand(game,returned,{fwd:true},.1);assert.equal(returned.wake,7.9);
+  const loaded=fixture(JSON.parse(storage.get("aldmere.family.v1")));
+  const parked=loaded.api.livingHands()[0];
+  const restored=loaded.possess(parked);
+  assert.equal(parked.state.playSeconds,3661.75);
+  const room=loaded.api.createWindowRoom(loaded.game,()=>{});
+  room.refresh();
+  assert.equal(room.stations.find(s=>s.handId==="Scout").detail,"Level 5 Ranger · Playtime 01:01:01");
+  parked.state.playSeconds+=.5;
+  assert.ok(loaded.game.heroSave.write(restored));
+  room.refresh();
+  assert.equal(room.stations.find(s=>s.handId==="Scout").detail,"Level 5 Ranger · Playtime 01:01:02");
 });
 
 test("clearing saves removes family data and prevents a pending save from restoring it",()=>{
@@ -551,7 +563,7 @@ test("the base camera moves between rooms and picks stations directly on their m
       const first=check(-3.23,1.8,-2.61,"Hands");
       assert.equal(first.handId,"Wren");
       assert.equal(first.label,"Enter as Wren");
-      assert.equal(first.detail,"Level 5 Ranger");
+      assert.equal(first.detail,"Level 5 Ranger · Playtime unknown");
       assert.equal(check(0,1.8,-2.61,"Hands").label,"Create a Hand");
       assert.match(check(3.23,1.8,-2.61,"Hands").label,/Locked/);
     }

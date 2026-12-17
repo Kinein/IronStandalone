@@ -118,6 +118,7 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
 .hand-health meter::-webkit-meter-optimum-value{background:#8cba80}
 .hand-health meter::-webkit-meter-suboptimum-value{background:#e2af62}
 .hand-health meter::-webkit-meter-even-less-good-value{background:#e07b65}
+.hand-choice .hand-playtime{font-size:13px;color:#e0e6d6;font-variant-numeric:tabular-nums}
 .hand-choice .hand-status{font-size:13px;color:#d9c394}
 .hand-choice .hand-status.danger{color:#ffb19a}
 
@@ -13535,6 +13536,9 @@ function handChoice(record,action) {
     row.append(bar);
     button.append(row);
   }
+  const playtime = hearthText(handPlaytime(record.state??{}),"span");
+  playtime.className = "hand-playtime";
+  button.append(playtime);
   if (status) {
     const detail = hearthText(status,"span");
     detail.className = danger ? "hand-status danger" : "hand-status";
@@ -14293,7 +14297,8 @@ function createWindowRoom(g,capture){
         }
         Object.assign(portal.target,{handId:hand?.profile.id,name:hand?.profile.name??(open?"Create a Hand":"Window "+(i+1)),role:hand?.profile.role,open,
           label:hand?"Enter as "+hand.profile.name:open?"Create a Hand":"Window "+(i+1)+" · Locked",
-          detail:hand?"Level "+(hand.state.level??1)+" "+heroClasses[hand.profile.role].name:open?null:i===1?"Reach level 5 with a Hand":"Defeat the Ash Warden"});
+          detail:hand?"Level "+(hand.state.level??1)+" "+heroClasses[hand.profile.role].name+" · "+handPlaytime(hand.state):
+            open?null:i===1?"Reach level 5 with a Hand":"Defeat the Ash Warden"});
       }
     },
     move(next,instant){
@@ -15885,13 +15890,18 @@ function releaseMemoryBow(bow){
   bow.line.geometry.dispose();bow.line.material.dispose();bow.arrow.geometry.dispose();bow.dispose();
 }
 
+function handPlaytime(state){
+  if(!Number.isFinite(state.playSeconds))return "Playtime unknown";
+  const seconds=Math.floor(Math.max(0,state.playSeconds));
+  const parts=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60];
+  const duration=parts.map(part=>String(part).padStart(2,"0")).join(":");
+  return (state.createdAt?"Playtime ":"Recorded time ")+duration;
+}
+
 function memorialDetails(record){
   const s=record.state;
   const date=value=>value?new Date(value).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"}):"Unknown";
-  const seconds=Math.floor(s.playSeconds??0);
-  const played=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
-  return ["Created "+date(s.createdAt),"Died "+date(s.diedAt),
-    s.playSeconds==null?"Playtime unknown":(s.createdAt?"Playtime ":"Recorded time ")+played,
+  return ["Created "+date(s.createdAt),"Died "+date(s.diedAt),handPlaytime(s),
     ...(s.deathCause?[deathDescription(s.deathCause)]:[])];
 }
 
