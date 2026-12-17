@@ -14,7 +14,8 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function b
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     streamWalks, visitPoint, vistaLocal, vistaPath,
     trailsNear, footRunSpeed, Terrain:Go, trailModel, chunkSize:at,
-    mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
+    TombstoneGuide, minimapGraves, graveText,
+    mailboxSites, nearestMapSite, minimapBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
     atlasZone, atlasRegions, activeLocation, heroLook, quests, worldLimit, createTerrain, terrainWorker, props:a0, enemies:ju, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
     recipes, craftAtStation, changeHeldItem, get handGraphs(){return handGraphs;}, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
     abilityProblem,applyAbilities,
@@ -76,6 +77,7 @@ test("death fixes the memorial and releases only this Hand's souls even without 
   const saved=JSON.parse(storage.get("aldmere.family.v1"));
   const state=saved.hands[0].state;
   assert.ok(state.dead&&state.diedAt>=state.createdAt);
+  assert.equal(state.deathCause,"Poison");
   assert.equal(state.level,5);assert.equal(state.hp,0);assert.equal(state.coins,0);
   assert.ok(!state.bag.some(Boolean));assert.deepEqual(state.worn,{});
   assert.equal(api.memorialDetails(record)[2],"Playtime 01:01:01");
@@ -128,6 +130,48 @@ test("replay interpolates independent poses for the Hand and lethal creature and
   assert.equal(game.mobs.length,2);
   hero.dispose();enemy.dispose();
   assert.equal(hero.root.parent,null);assert.equal(enemy.root.parent,null);
+});
+
+test("tombstone layer groups overlapping graves and shows their causes outside a visitor's survey",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const a=recruit("Elm","wizard"),b=recruit("Oak","soldier");
+  Object.assign(a.state,{dead:true,x:1100,z:1000,deathCause:"Wild Boar"});
+  Object.assign(b.state,{dead:true,x:1101,z:1000,deathCause:"Poison"});
+  possess(recruit("Visitor","ranger"));
+  const atlas={sheet:{},frame:api.worldFrame,contains:()=>true};
+  const guide=new api.TombstoneGuide({atlas,mapCss:640});
+  assert.equal(guide.sites.length,2);
+  assert.equal(guide.marks().length,0);
+  assert.equal(api.surveyFor(game).uncovered(1100,1000),false);
+  guide.enabled=true;
+  const [mark]=guide.marks();
+  assert.equal(mark.sites.length,2);
+  const point={u:mark.x/640,v:mark.y/640};
+  assert.equal(guide.at(point),mark);
+  const text=api.graveText(mark.sites);
+  assert.match(text,/Elm.*\nKilled by Wild Boar/);assert.match(text,/Oak.*\nKilled by Poison/);
+  assert.equal(api.surveyFor(game).uncovered(1100,1000),false);
+  guide.enabled=false;assert.equal(guide.at(point),undefined);
+  atlas.sheet={};atlas.contains=site=>site.record===a;guide.enabled=true;
+  assert.equal(guide.marks()[0].sites.length,1);
+  atlas.editing=true;assert.equal(guide.marks().length,0);
+});
+
+test("minimap marks nearby graves independently of the layer and points to the nearest distant one",()=>{
+  const {api,recruit}=fixture();
+  const a=recruit("Ash","soldier"),b=recruit("Yew","ranger");
+  Object.assign(a.state,{dead:true,x:0,z:0});
+  Object.assign(b.state,{dead:true,x:55,z:0});
+  const guide=new api.TombstoneGuide({});
+  assert.equal(guide.enabled,false);
+  const close=api.minimapGraves(guide.sites,{x:0,z:0},1.8,98,{x:0,y:-18});
+  assert.equal(close.length,2);
+  assert.ok(close.every(m=>m.angle===null&&Math.hypot(m.x,m.y)>=17));
+  assert.ok(Math.hypot(close[0].x,close[0].y+18)>20);
+  assert.match(api.graveText(close[0].sites),/Cause unknown/);
+  const far=api.minimapGraves(guide.sites,{x:500,z:0},1.8,98);
+  assert.equal(far.length,1);assert.equal(far[0].sites[0].record,b);
+  assert.equal(far[0].angle,-90);assert.ok(far[0].x<0&&far[0].x>-98);
 });
 
 test("old graves do not invent dates and replay activation requires physical proximity",()=>{
@@ -258,18 +302,18 @@ test("a mailbox or Hand directly above the player is out of reach",()=>{
 
 test("mail directions use the actual post locations, including unvisited distant settlements",()=>{
   const {api}=fixture();
-  const start=api.nearestMailbox(api.terrain.start);
+  const start=api.nearestMapSite(api.terrain.start);
   assert.equal(start.name,"Hollowbrook Camp");
   assert.deepEqual([start.x,start.z],[-4845,-4598]);
   assert.equal(new Set(api.mailboxSites.map(box=>box.key)).size,api.mailboxSites.length);
   for(const site of api.mailboxSites){
     const landmark=api.terrain.landmarks[Number(site.key.split("/")[1])];
     assert.deepEqual([site.x,site.z],[landmark.x+5,landmark.z+2]);
-    assert.equal(api.nearestMailbox(site),site);
+    assert.equal(api.nearestMapSite(site),site);
   }
-  const site=api.nearestMailbox({x:-4670,z:-4050});
+  const site=api.nearestMapSite({x:-4670,z:-4050});
   assert.equal(site.name,"Brackenford");
-  const bearing=(x,z)=>api.mailboxBearing({x:site.x-x,z:site.z-z},site,1.8,98);
+  const bearing=(x,z)=>api.minimapBearing({x:site.x-x,z:site.z-z},site,1.8,98);
   assert.equal(bearing(0,-100).angle,null);
   assert.equal(bearing(0,-180).angle,0);
   assert.equal(bearing(900,0).x,82);
@@ -1337,7 +1381,7 @@ test("kill rewards follow the hero and skip grey enemies and kills by other acto
 
 test("family terrain does not give a new Hand another Hand's landmarks or mailbox directions",()=>{
   const {api,game,recruit,possess}=fixture();
-  const camp=api.terrain.start,post=api.nearestMailbox(camp);
+  const camp=api.terrain.start,post=api.nearestMapSite(camp);
   game.landmarkPins=game.gen.poi;
   const scout=possess(recruit("Ash","ranger"));
   scout.pos.set(camp.x,0,camp.z);
@@ -1348,10 +1392,10 @@ test("family terrain does not give a new Hand another Hand's landmarks or mailbo
   const survey=api.surveyFor(game);
   assert.ok(survey.visible(camp.x,camp.z));
   assert.ok(!hasCamp(survey));
-  assert.equal(api.nearestMailbox(camp,survey.mailboxes()),undefined);
+  assert.equal(api.nearestMapSite(camp,survey.mailboxes()),undefined);
   next.pos.set(-4670,0,-4050);
   api.exploreLocation(game);
-  assert.equal(api.nearestMailbox(camp,survey.mailboxes()).name,"Brackenford");
+  assert.equal(api.nearestMapSite(camp,survey.mailboxes()).name,"Brackenford");
   assert.ok(!hasCamp(survey));
   game.atHome=true;
   assert.ok(hasCamp(api.surveyFor(game)));
@@ -1594,7 +1638,7 @@ test("every biome has a bounded location chart and map coordinates round trip",(
 test("each mapped object has its own drawing and uses the chart palette",()=>{
   const {api,game}=fixture();
   const types=new Set([...game.gen.poi,...api.discoverySites].map(pin=>pin.type));
-  for(const type of ["waystone","wayleaf","alder","mailbox","quest"])types.add(type);
+  for(const type of ["waystone","wayleaf","alder","mailbox","quest","tombstone"])types.add(type);
   const drawings=new Set();
   for(const type of types){
     const layers=api.chartSketches[type];
@@ -1634,7 +1678,7 @@ test("every race can take any backstory, then resume elsewhere without returning
   for(const [backstory,start] of Object.entries(starts)){
     assert.equal(game.gen.zones[api.atlasZone(game.gen,start.x,start.z)].id,start.zone);
     assert.ok(game.gen.height(start.x,start.z)>game.gen.waterAt(start.x,start.z));
-    assert.equal(api.nearestMailbox(start).name,start.camp);
+    assert.equal(api.nearestMapSite(start).name,start.camp);
     const sizes=new Set();
     for(const race of ["human","dwarf","elf"]){
       const record=recruit(backstory+race,"ranger");
