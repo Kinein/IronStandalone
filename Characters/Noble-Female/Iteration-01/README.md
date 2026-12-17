@@ -1,8 +1,8 @@
 # Noble · Female · 01
 
-[Open the rigged character](Noble-Female-01.blend) · [Compare to the front drawing](Comparison.png) · [Turnaround](Turnaround.png) · [Standing pose](Stance.png) · [Portrait](Portrait.png)
+[Open the rigged character](Noble-Female-01.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The [three head views](Head.png) show the same sculpt with the chin raised. The eyelids, brow arches, cheek planes, jaw and ears follow the v8 portrait. The eyes use the [shared Noble palette](../../Noble/Shared/README.md). The fitted plum top, twin straps and briefs are separate pieces. Their gold motifs were drawn for this model.
+The eyelids, brow arches, cheek planes, jaw and ears follow the v8 portrait. The eyes use the [shared Noble palette](../../Noble/Shared/README.md). The fitted plum top, twin straps and briefs are separate pieces. Their gold motifs were drawn for this model.
 
 ## Review in Blender
 
@@ -16,7 +16,7 @@ The file opens on frame **17**. Use Material Preview or Rendered view. The camer
 | 81 | Same stance with the head level |
 | 121 | Return to the neutral T-pose |
 
-The [expression study](Gestures.png) shows the neutral face, a slight smile, a blink and a downward glance. Use the body shape keys for blinks, mouth corners and the small jaw opening. The brows have their own lift controls. The lash strips follow the eyelids. Hip, knee and reach corrections respond to the rig. The hand study is a separate action.
+Use the body shape keys for blinks, mouth corners and the small jaw opening. The brows have their own lift controls. The lash strips follow the eyelids. Hip, knee and reach corrections respond to the rig. The hand study is a separate action.
 
 To edit the alternate 42,426-quad sculpt, hide the visible body and enable collection **06**. The two bodies retain independent edits. Collection **07** holds the full reference sheet. The sheet, portrait and embroidery texture are packed.
 

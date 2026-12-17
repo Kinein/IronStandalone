@@ -1,8 +1,8 @@
 # Male Noble · B6
 
-[Open the rigged character](Noble-Male-B6.blend) · [B5 and B6 from three angles](Changes.png) · [Front drawing comparison](Frontal.png) · [Standing portrait](Portrait.png)
+[Open the rigged character](Noble-Male-B6.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The [new head](Head.png) keeps the high cheekbones and adds volume beneath them. The chin sits slightly behind the lower lip in profile. The jaw tapers from broad corners into a rounded chin with a flatter base. The pose, hands and clothing carry over from [B5](../Iteration-B5/README.md).
+The new head keeps the high cheekbones and adds volume beneath them. The chin sits slightly behind the lower lip in profile. The jaw tapers from broad corners into a rounded chin with a flatter base. The pose, hands and clothing carry over from [B5](../Iteration-B5/README.md).
 
 The new [Noble eye color](../../Noble/Shared/README.md) applies to every Noble. Both eyes in this file share one material. The character is self-contained and does not require the separate eye library. The earlier drawings still show the original eye color.
 

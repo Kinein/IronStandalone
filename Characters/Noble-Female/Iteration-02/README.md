@@ -1,14 +1,14 @@
 # Noble · Female · 02
 
-[Open in Blender](Noble-Female-02.blend) · [Compare 01 and 02](Changes.png) · [Portrait](Portrait.png)
+[Open in Blender](Noble-Female-02.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The comparison shows [Iteration 01](../Iteration-01/README.md) above 02. Each column uses the same camera angle, lighting and head pose for both versions.
+Compare [01](../Iteration-01/README.md) and 02 in the viewer with **Linked** enabled.
 
 ## What to inspect
 
-- [Ear close-up](EarDetail.png) and [rear views](Back.png). Each ear joins the skull through one continuous loop. The raised outer rim tapers toward the point. A smaller fold, a recessed bowl and a rounded lobe give the base depth. Both ears follow the head bone.
-- [Front, three-quarter and profile](Head.png) and [additional angles](Turns.png). The cheek turns under the outer eye. The forehead, sockets, bridge of the nose, lips and jaw have new depth. The eye pivots moved with the sockets. The [Noble eye colors](../../Noble/Shared/README.md) are unchanged.
-- [Expressions](Gestures.png). The study shows a level gaze, a slight smile, a blink and a downward glance. The upper lashes follow the lids.
+- Each ear joins the skull through one continuous loop. The raised outer rim tapers toward the point. A smaller fold, a recessed bowl and a rounded lobe give the base depth. Both ears follow the head bone.
+- The cheek turns under the outer eye. The forehead, sockets, bridge of the nose, lips and jaw have new depth. The eye pivots moved with the sockets. The [Noble eye colors](../../Noble/Shared/README.md) are unchanged.
+- The upper lashes follow the lids during blinks.
 
 The v8 design remains the reference for the character. The [Vittoria Ceretti portfolio](https://www.thesocietymanagement.com/book-portfolio/158-vittoria-ceretti.web) and [Cate Blanchett editorial photographed by Gianluca Fontana](https://www.fashiongonerogue.com/cate-blanchett-poses-armani-io-donna-shoot-gianluca-fontana/) informed the transition from the cheek to the lower eyelid and the projection of the nose and chin in profile. The photos are external references only.
 

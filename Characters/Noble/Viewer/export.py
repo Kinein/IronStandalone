@@ -3,9 +3,7 @@ from pathlib import Path
 from base64 import b64encode
 import gzip
 import json
-import subprocess
 import sys
-import tempfile
 
 import bpy
 import numpy as np
@@ -301,20 +299,18 @@ def export(key, path):
 
 def build():
     requested = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else set()
-    with tempfile.TemporaryDirectory() as tmp:
-        first = Path(tmp)/'first.blend'
-        paths = {'m1': first, 'm2': CHARACTERS/'Noble-Male/Noble-Male.blend'}
-        for sex, versions in [('Female', [f'{v:02}' for v in range(1, 17)]),
-                              ('Male', ['B'] + [f'B{v}' for v in range(2, 14)])]:
-            for v in versions:
-                paths[sex[0].lower()+v] = CHARACTERS/f'Noble-{sex}/Iteration-{v}/Noble-{sex}-{v}.blend'
-        if requested - paths.keys():
-            raise ValueError(requested - paths.keys())
-        for key in (sorted(requested) if requested else paths):
-            if key == 'm1':
-                first.write_bytes(subprocess.check_output(
-                    ['git', 'show', 'd10b1e64ec46:Characters/Noble-Male/Noble-Male.blend'], cwd=CHARACTERS))
-            export(key, paths[key])
+    paths = {
+        'm1': CHARACTERS/'Noble-Male/Iteration-01/Noble-Male-01.blend',
+        'm2': CHARACTERS/'Noble-Male/Noble-Male.blend',
+    }
+    for sex, versions in [('Female', [f'{v:02}' for v in range(1, 17)]),
+                          ('Male', ['B'] + [f'B{v}' for v in range(2, 14)])]:
+        for v in versions:
+            paths[sex[0].lower()+v] = CHARACTERS/f'Noble-{sex}/Iteration-{v}/Noble-{sex}-{v}.blend'
+    if requested - paths.keys():
+        raise ValueError(requested - paths.keys())
+    for key in (sorted(requested) if requested else paths):
+        export(key, paths[key])
 
 
 if __name__ == '__main__':

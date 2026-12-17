@@ -1,12 +1,12 @@
 # Noble · Female · 06
 
-[Open in Blender](Noble-Female-06.blend) · [Three views](Head.png) · [Compare with the v8 drawing](Reference.png)
+[Open in Blender](Noble-Female-06.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
 The nose and eyes are revised from [05](../Iteration-05/README.md). The skull, ears, body proportions and rig retain their previous shapes and positions.
 
 ## Nose
 
-[Front and underside comparison](NoseComparison.png) shows 05 on the left and 06 on the right under centered, neutral lighting.
+Compare 05 and 06 from the front and underneath the nose.
 
 The bridge, tip, nasal wings and nostrils have mirrored geometry. The visible mesh needed 35 faces reconnected on one side. The two sides share the average of their painted colors. Left and right expressions remain independent.
 
@@ -14,7 +14,7 @@ Blender’s X symmetry is enabled on both bodies. The saved base meshes have zer
 
 ## Eyes
 
-[Compare the upper lids and irises](EyeComparison.png) at 0°, 43°, 69° and 90°. The top row is 05 and the bottom row is 06. See [both eyes open](EyeViews.png) and [both eyes closed](BlinkViews.png) for the corresponding views from either side.
+Compare the upper lids and irises at 0°, 43°, 69° and 90°. In Blender, check both sides with the eyes open and closed.
 
 The lids follow the eye surface more closely. The lashes turn up at the tips and follow new arcs during blinks. The blue iris and pupil use a continuous viewing-angle calculation in the Blender material. The globe centers and gaze controls are unchanged.
 

@@ -1,8 +1,8 @@
 # Noble · Female · 09
 
-[Open in Blender](Noble-Female-09.blend) · [Compare the torso](Anatomy.png) · [Full figure](Figure.png) · [Relaxed stance](Relaxed.png)
+[Open in Blender](Noble-Female-09.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The comparison shows [08](../Iteration-08/README.md) above 09 at the same scale. The arms are cropped for this study only. The full figure shows the T-pose from the front, side and back.
+Compare [08](../Iteration-08/README.md) and 09 in the viewer with **Linked** enabled.
 
 ## Body
 

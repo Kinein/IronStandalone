@@ -1,8 +1,8 @@
 # Noble · Female · 08
 
-[Open in Blender](Noble-Female-08.blend) · [Three views](Head.png) · [Compare with the v8 drawing](Reference.png)
+[Open in Blender](Noble-Female-08.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-[07 and 08 in color](Changes.png) and [the same two sculpts in gray](Volumes.png) show 07 above 08. The gray comparison uses the three camera angles from [07](../Iteration-07/README.md).
+Compare [07](../Iteration-07/README.md) and 08 in the viewer with **Linked** enabled. Choose **Clay** to inspect the contours without painted shading.
 
 The upper cheeks recede by up to 3.2 mm below the eyes, with the change tapering toward the temples and lower cheeks. The chin extends 2.9 mm lower in the raised-head pose. The lip line and the forward projection of the chin stay in place.
 

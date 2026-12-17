@@ -1,6 +1,6 @@
 # Noble · Female · 13
 
-[Open in Blender](Noble-Female-13.blend) · [Full body](Changes.png) · [Three-quarter view](Upper.png) · [Face from three angles](Head.png) · [Open the viewer](../../Noble/Viewer/index.html)
+[Open in Blender](Noble-Female-13.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
 Female 13 uses [Female 12](../Iteration-12/Noble-Female-12.blend) with a new shading layer. Broad, angled highlights follow the temples, cheekbones, collarbones, shoulders and limbs. Narrow shadows define the jaw and the planes of the torso. Both versions have identical geometry, expression controls, rig weights, blue eyes and baked clothing. [Female 11](../Iteration-11/Noble-Female-11.blend) remains available separately.
 

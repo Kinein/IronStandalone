@@ -6,8 +6,6 @@ B11 restores the relaxed shoulder span from [B9](../Iteration-B9/README.md). The
 
 ## Comparison with B10
 
-[Front](Changes.png) · [Three-quarter view](Upper.png) · [Arms and palms](Arms.png)
-
 | Measurement | B10 | B11 |
 | --- | ---: | ---: |
 | Relaxed shoulder span | 579.4 mm | 567.5 mm |

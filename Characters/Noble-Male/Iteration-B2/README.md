@@ -1,6 +1,6 @@
 # Male Noble · B2
 
-[Open B2 in Blender](Noble-Male-B2.blend) · [Concept and model](Comparison.png) · [Three views](Turnaround.png) · [Head and torso](Upper.png) · [Standing portrait](Portrait.png)
+[Open B2 in Blender](Noble-Male-B2.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
 B2 starts from [Iteration B](../Iteration-B/Noble-Male-B.blend). The first pass fitted the T-pose to the approved v8 drawing, especially the ear tips, shoulder line, chest depth, forearms, calves and feet. The second pass defined the brow, cheekbones, collarbones, ribs and knees with angular surfaces and warm color changes. The fitted briefs carry a plum and gold woven pattern.
 

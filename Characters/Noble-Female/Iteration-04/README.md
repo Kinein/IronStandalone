@@ -1,8 +1,8 @@
 # Noble · Female · 04
 
-[Open in Blender](Noble-Female-04.blend) · [Compare with the v8 drawing](Reference.png) · [Compare 03 and 04](Changes.png) · [Compare in clay](Clay.png)
+[Open in Blender](Noble-Female-04.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The top row shows the front and the bottom row shows the profile. The right column is always 04. On the left, the reference sheet shows the original drawing and the comparison sheets show [Iteration 03](../Iteration-03/README.md). Both models use the same head pose, cameras and lighting.
+Compare [03](../Iteration-03/README.md) and 04 in the viewer with **Linked** enabled. Choose **Clay** to inspect the contours without painted shading.
 
 ## What changed
 
@@ -10,8 +10,6 @@ The top row shows the front and the bottom row shows the profile. The right colu
 - The bridge flows into a rounder tip. The wings of the nose turn back into the cheeks. The lips meet in a gentler curve, with the corners slightly raised.
 - The jaw runs in a longer line from the chin toward the earlobe. The ear geometry and attachment loops are unchanged.
 - The eye material in this file keeps the [Noble blue palette](../../Noble/Shared/README.md) and adjusts the apparent pupil shape at oblique viewing angles. The shared library is unchanged. The drawing shows its original brown eyes.
-
-[Front, three-quarter and profile](Head.png) · [Expressions](Gestures.png) · [Standing portrait](Portrait.png)
 
 ## Blender
 

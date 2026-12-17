@@ -1,6 +1,6 @@
 # Noble · Male · B10
 
-[Open B10 in Blender](Noble-Male-B10.blend) or [compare B9 and B10 in the viewer](../../Noble/Viewer/index.html). The [front view](Changes.png) and [three-quarter view](Upper.png) use matching cameras, poses and lighting.
+[Open B10 in Blender](Noble-Male-B10.blend) or [compare B9 and B10 in the viewer](../../Noble/Viewer/index.html).
 
 B10 adds volume to the deltoids, chest, back, arms, thighs and calves. The shoulder controls ease the added bulk under the arms as they lower. The visible body and the hidden quad sculpt share the changes. The face, blue eyes, height, waist, hands, feet and clothing match [B9](../Iteration-B9/README.md).
 

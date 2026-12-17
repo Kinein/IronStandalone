@@ -1,6 +1,6 @@
 # Male Noble
 
-[Open in Blender](Noble-Male.blend) · [Turnaround](Turnaround.png) · [Standing pose](Stance.png) · [Portrait](Portrait.png)
+[Open in Blender](Noble-Male.blend) · [Open the viewer](../Noble/Viewer/index.html)
 
 The file opens on frame 41 in the Noble's standing pose. Switch to frame 1 for the neutral modeling pose. Compare frames 41 and 81 to see how much the head angle and gaze contribute to his expression.
 

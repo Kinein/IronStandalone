@@ -1,16 +1,14 @@
 # Noble · Female · 03
 
-[Open in Blender](Noble-Female-03.blend) · [Front comparison in clay](FrontClay.png) · [Compare with the v8 concept](Reference.png)
+[Open in Blender](Noble-Female-03.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The front comparison puts [Iteration 02](../Iteration-02/README.md) on the left and 03 on the right. The [three angles in clay](Clay.png) and [color comparison](Changes.png) put 02 above 03. The camera, lighting and head pose match within each pair.
+Compare [02](../Iteration-02/README.md) and 03 in the viewer with **Linked** enabled. Choose **Clay** to inspect the contours without painted shading.
 
 ## Face
 
 The forehead runs into a shallower brow ridge. The upper lid follows a single arch, and the lower lid blends into the cheek without a second ridge. The cheek continues past the mouth to a defined jaw angle. The lips meet in a shallow curve with lighter corners. The chin sits slightly farther back in profile.
 
-Both body meshes have the new contours. The ears and their attachment loops retain the geometry from 02. The eyes use the [shared Noble blue](../../Noble/Shared/README.md). The reference panel shows the original eye color in the drawing.
-
-[Front, three-quarter and profile](Head.png) · [Additional angles](Turns.png) · [Expressions](Gestures.png) · [Standing portrait](Portrait.png)
+Both body meshes have the new contours. The ears and their attachment loops retain the geometry from 02. The eyes use the [shared Noble blue](../../Noble/Shared/README.md).
 
 ## Blender
 

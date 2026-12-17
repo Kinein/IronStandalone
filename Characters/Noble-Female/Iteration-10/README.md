@@ -1,8 +1,8 @@
 # Noble · Female · 10
 
-[Open in Blender](Noble-Female-10.blend) · [Compare 09 and 10](Changes.png) · [Gray study](Form.png) · [Full figure](Figure.png) · [Relaxed stance](Relaxed.png)
+[Open in Blender](Noble-Female-10.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The comparison shows [09](../Iteration-09/README.md) above 10 with matching cameras, lighting and scale. The gray study keeps the garment outline and removes the painted shading so you can judge the underlying curves.
+Compare [09](../Iteration-09/README.md) and 10 in the viewer with **Linked** enabled. Choose **Clay** to inspect the contours without painted shading.
 
 ## Hips and legs
 

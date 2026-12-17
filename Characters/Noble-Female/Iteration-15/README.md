@@ -1,8 +1,8 @@
 # Noble · Female · 15
 
-[Open in Blender](Noble-Female-15.blend) · [Neck comparison](Neck.png) · [T-pose](T-Pose.png) · [Side view](Side.png) · [Full body](Changes.png) · [Open the viewer](../../Noble/Viewer/index.html)
+[Open in Blender](Noble-Female-15.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-Female 15 matches the visible neck length of [Female 10](../Iteration-10/) while keeping [Female 14](../Iteration-14/)'s neck width, head shape, head angle, gaze, shoulders and chest. The two four-column renders show 10, 11, 14 and 15 at the same scale. The side and full-body renders compare 14 and 15.
+Female 15 matches the visible neck length of [Female 10](../Iteration-10/) while keeping [Female 14](../Iteration-14/)'s neck width, head shape, head angle, gaze, shoulders and chest. Select **Chest** in the viewer to compare versions 10, 11, 14 and 15 in pairs.
 
 ## What changed between poses
 

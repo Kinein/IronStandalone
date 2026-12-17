@@ -1,6 +1,6 @@
 # Noble eyes
 
-[Blender asset](Noble-Eyes.blend) · [Close-up on the male Noble](Eyes.png)
+[Blender asset](Noble-Eyes.blend) · [Open the viewer](../Viewer/index.html)
 
 All Nobles share deep blue pupils, brighter sapphire irises, dark blue outer rings and white sclerae. Keep the white visible on either side of the iris in the neutral gaze. This color choice supersedes the earlier concept paintings for male and female Nobles.
 

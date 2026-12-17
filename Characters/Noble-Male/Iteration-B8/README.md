@@ -1,6 +1,6 @@
 # Noble · Male · B8
 
-[Open B8 in Blender](Noble-Male-B8.blend) or [compare B7 and B8 with the drawing](Changes.png). Both renders use the same camera, lighting and pose. [Head angles](Head.png) shows the portrait in three views.
+[Open B8 in Blender](Noble-Male-B8.blend) or [compare B7 and B8 in the viewer](../../Noble/Viewer/index.html). Choose **Face** and **Concept art** to check the portrait against the drawing.
 
 The new sculpt narrows the outer eyelids, lifts the brow arches, reshapes the nose and mouth, and defines the transition from the cheekbones to the jaw. The ears turn forward at the base. The sapphire eyes carry over from [B7](../Iteration-B7/README.md).
 

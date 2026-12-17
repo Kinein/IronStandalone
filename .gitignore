@@ -1,2 +1,9 @@
 # Save new design specs as local files in this directory.
 /local-specs/
+
+# Noble model previews. Keep race concepts and viewer textures tracked separately.
+/Characters/Noble-Female/Iteration-*/*.png
+/Characters/Noble-Male/Iteration-*/*.png
+/Characters/Noble-Male/*.png
+/Characters/Noble/Shared/Eyes.png
+/Characters/Noble/Viewer/Profiles.png

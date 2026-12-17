@@ -1,6 +1,6 @@
 # Male Noble · B5
 
-[Open B5 in Blender](Noble-Male-B5.blend) · [Front drawing, B4 and B5](Frontal.png) · [Full T-pose comparison](Comparison.png)
+[Open B5 in Blender](Noble-Male-B5.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
 This revision uses the front figure of the approved v8 drawing for the character design. The three hand photographs guided anatomy and finger movement. The photographs are excluded from the project. The edits are confined to the head, hands and wrist transitions. The rest of the body and clothing carry over from [B4](../Iteration-B4/README.md).
 
@@ -8,9 +8,9 @@ This revision uses the front figure of the approved v8 drawing for the character
 
 The file opens on frame **17** with the chin raised 3.25° and gaze angled down 1.625°. Frame **1** is the level modeling T-pose. Frame **41** shows the relaxed stance, frame **81** levels the head and frame **121** returns to the T-pose.
 
-- [Head from three angles](Head.png) shows the more hooded eyes, softer light across the nose, longer cheek planes, wider jaw corners and reshaped ear attachments. The eye controls and blink shapes follow the revised sockets.
-- [Back of the hand and palm](Hands.png) shows the tapered finger pads, thumb webbing and knuckles. The nail beds and beveled rims form part of the continuous hand mesh.
-- [Curled fingers from three angles](Gesture.png) shows how the fingers bend by different amounts. At frame **17**, select the armature and choose **Noble / hand study** in the Action Editor. Switch back to **Noble man / pose checks** for the main timeline.
+- The head has more hooded eyes, softer light across the nose, longer cheek planes, wider jaw corners and reshaped ear attachments. The eye controls and blink shapes follow the revised sockets.
+- Inspect both sides of the hands for tapered finger pads, thumb webbing and knuckles. The nail beds and beveled rims form part of the continuous hand mesh.
+- Each finger bends by a different amount. At frame **17**, select the armature and choose **Noble / hand study** in the Action Editor. Switch back to **Noble man / pose checks** for the main timeline.
 
 Use Material Preview for the painted colors. The cameras **Head front**, **Head turn**, **Hands front**, **Palm** and **Inside** give closer views. To inspect the front drawing, enable collection **07** in front orthographic view with overlays on. The **START HERE** text in Blender lists the controls.
 

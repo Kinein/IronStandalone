@@ -1,8 +1,8 @@
 # Noble · Female · 11
 
-[Open in Blender](Noble-Female-11.blend) · [Compare 10 and 11](Changes.png) · [T-pose](Figure.png) · [Relaxed stance](Relaxed.png) · [Open the viewer](../../Noble/Viewer/index.html)
+[Open in Blender](Noble-Female-11.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The comparison shows 10 on the left and 11 on the right. The first two rows show the relaxed pose from the front and at an angle. The last row shows the T-pose. In the viewer, choose **Chest** under **Full body** to compare the same area while orbiting.
+Choose 10 and 11 in the viewer, then select **Chest** under **Full body**. Compare the relaxed pose and the T-pose from the front and at an angle.
 
 ## Chest and shoulders
 

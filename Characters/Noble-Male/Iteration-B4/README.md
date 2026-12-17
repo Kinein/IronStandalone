@@ -1,15 +1,15 @@
 # Male Noble · B4
 
-[Open B4 in Blender](Noble-Male-B4.blend) · [Concept, B3 and B4 faces](Expression.png) · [Full figure comparison](Comparison.png) · [Front, profile and back](Turnaround.png)
+[Open B4 in Blender](Noble-Male-B4.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-The file opens on frame **17** with the chin raised 3.25° and the gaze angled down 1.625°. Frame **1** is the level T-pose for modeling and rigging. Frame **41** shows the [standing portrait](Portrait.png), frame **81** levels the head in that stance and frame **121** returns to the level T-pose.
+The file opens on frame **17** with the chin raised 3.25° and the gaze angled down 1.625°. Frame **1** is the level T-pose for modeling and rigging. Frame **41** shows the standing portrait, frame **81** levels the head in that stance and frame **121** returns to the level T-pose.
 
 ## Reviewing the changes
 
-- [Face and chest](Upper.png) show the reshaped eyelids, lower brow, cheekbone break, ear folds, chin and chest planes. The eyes now have closed spherical meshes. The light reflections move with the gaze.
-- [Back and shoulders](Shoulders.png) show the revised shoulder blades and trapezius. The arm correctives adjust the collarbones as the arms lower.
-- [Hands](Hands.png) show both sides of the fingers, broader thumbs, knuckles and individual nail plates.
-- [Court silk](Tailoring.png) shows the woven lilies, double gold curves, central violet diamond and narrower clearance at the leg openings. The pattern is an interpretation of the small motif in the drawing.
+- The face and chest show the reshaped eyelids, lower brow, cheekbone break, ear folds, chin and chest planes. The eyes now have closed spherical meshes. The light reflections move with the gaze.
+- The back and shoulders show the revised shoulder blades and trapezius. The arm correctives adjust the collarbones as the arms lower.
+- Inspect both sides of the fingers, the broader thumbs, the knuckles and the individual nail plates.
+- Court silk shows the woven lilies, double gold curves, central violet diamond and narrower clearance at the leg openings. The pattern is an interpretation of the small motif in the drawing.
 
 The complete visible character evaluates to **47,988 triangles** in Blender, down from 48,388 in [B3](../Iteration-B3/Noble-Male-B3.blend). The body retains 20,022 quads and 752 transition triangles. The editable 42,340-quad sculpt in collection **06** uses the same skeleton. Hide the visible body before enabling the sculpt. Each mesh stores its own edits.
 

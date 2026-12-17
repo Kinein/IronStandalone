@@ -1,19 +1,14 @@
 # Noble · Female · 05
 
-[Open in Blender](Noble-Female-05.blend) · [Concept outline over the sculpt](Outline.png) · [Original drawing and 05](Reference.png)
+[Open in Blender](Noble-Female-05.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
 The forehead now slopes into a rounder crown. The back of the skull reaches its fullest point higher up, then curves inward to meet the neck. Both the visible body and the alternate sculpt have the new shape. The eyebrows follow the new forehead in depth, including when raised. The eyes, lower face and ears retain their positions from [04](../Iteration-04/README.md).
 
 ## Review
 
-The comparisons place 04 on the left and 05 on the right, with matching cameras, lighting and head pose.
+Compare 04 and 05 in the viewer. Choose **Face** and rotate from the front to the back to inspect the curve above the brows, behind the ears and into the nape. Use **Clay** to check the skull from above.
 
-- [Front and profile](Changes.png) show the new curve above the brows and behind the ears.
-- [Rear and rear three-quarter views](Rear.png) show the transition into the nape.
-- [Overhead view in clay](Apex.png) shows the width and depth of the skull.
-- [Three angles](Head.png) and [expressions](Gestures.png) show 05 on its own.
-
-The cyan line in the [outline comparison](Outline.png) traces the visible skull edges in the v8 drawing. It breaks where the ear obscures the contour. At the drawing’s original resolution of 1,902 × 827, the mean absolute horizontal distance from the sampled edges fell from 22.5 pixels in 04 to 1.3 pixels in 05. The comparison uses 783 measurements across the front and profile at the same scale and alignment. The views from behind and above are interpretations of those two drawings.
+The outline measurement follows the visible edges of the skull in the v8 drawing, excluding the section hidden by the ear. At the drawing’s original resolution of 1,902 × 827, the mean absolute horizontal distance from the sampled edges fell from 22.5 pixels in 04 to 1.3 pixels in 05. The comparison uses 783 measurements across the front and profile at the same scale and alignment. The views from behind and above are interpretations of those two drawings.
 
 ## Blender
 

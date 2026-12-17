@@ -1,6 +1,6 @@
 # Male Noble · Iteration B
 
-[Open B in Blender](Noble-Male-B.blend) · [A and B](A-vs-B.png) · [Face comparison](Faces.png) · [Human to Noble](Human-to-Noble.png)
+[Open B in Blender](Noble-Male-B.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
 B uses Blender Studio's male human mesh at its first multiresolution level. All 42,340 quads deform on the rig. The sculpt keeps the original loops around the eyes, mouth, hands and joints. The longer legs, narrower waist, raised cheekbones and swept ears follow the [approved concept](../../../local-specs/race-t-poses-v8/Noble-Male.png).
 
@@ -10,12 +10,12 @@ Use the scene selector at the top right of Blender. Each scene has its own timel
 
 | Frame | 01 · Noble · B | 02 · Human to Noble |
 | --- | --- | --- |
-| 1 | [Neutral T-pose](Turnaround.png) | Human proportions |
-| 41 | [Standing](Stance.png) with chin raised 4° and gaze lowered 2° | Halfway |
+| 1 | Neutral T-pose | Human proportions |
+| 41 | Standing with chin raised 4° and gaze lowered 2° | Halfway |
 | 81 | Standing with a level head and eyes | Noble proportions |
 | 121 | Return to the neutral T-pose | Ended at frame 81 |
 
-The file opens on frame 41 of scene 01. Press **F12** for the [portrait](Portrait.png). The **START HERE** text in Blender lists the other cameras.
+The file opens on frame 41 of scene 01. Press **F12** for the portrait. The **START HERE** text in Blender lists the other cameras.
 
 In scene 02, scrub frames 1–81 to isolate changes in shape. Both figures share a working height of 1.88 m and the original relaxed arm position. The human starting point includes slight toe clearance adjustments and wears the same colors, brows and clothing. The **Noble** shape key drives the eyes, brows and briefs. This scene is a separate reference. Edits here stay in this scene.
 
