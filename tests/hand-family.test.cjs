@@ -110,6 +110,7 @@ test("replay interpolates independent poses for the Hand and lethal creature and
     hand.pos.z+=.05;hand.root.position.copy(hand.pos);
     hand.anim.update(.1,{grounded:true,speed:5});
     boar.root.position.z+=.05;
+    boar.rig.bones[0].rotation.x=i%2?.4:-.4;
     recorder.sample(game);
   }
   hand.dead=true;hand.anim.playFull(api.deathClip,{dir:1,side:-1});
@@ -122,7 +123,21 @@ test("replay interpolates independent poses for the Hand and lethal creature and
   assert.notDeepEqual(a.hero.q,b.hero.q);
   const preview=Object.assign(Object.create(api.HeroPortrait.prototype),{material:hand.material,scene:new api.Group()});
   const hero=api.memoryActor(game,preview,record,clip),enemy=api.memoryActor(game,preview,record,clip,true);
-  hero.render(a.hero,b.hero,.5,-1);enemy.render(a.enemy,b.enemy,.5);
+  hero.render(a.hero,b.hero,0,-1);
+  enemy.render(a.enemy,b.enemy,0);
+  assert.ok(Math.abs(enemy.rig.bones[0].rotation.x)>.39);
+  const aBones=hero.rig.bones.map(bone=>bone.quaternion.clone());
+  hero.render(a.hero,b.hero,1,-1);
+  const joint=hero.rig.bones.findIndex((bone,i)=>bone.quaternion.angleTo(aBones[i])>.08);
+  assert.ok(joint>=0,"Playback should reproduce the changing walk pose");
+  const bJoint=hero.rig.bones[joint].quaternion.clone();
+  hero.render(a.hero,b.hero,.5,-1);
+  enemy.render(a.enemy,b.enemy,.5);
+  const blended=hero.rig.bones[joint].quaternion;
+  const expected=aBones[joint].clone().slerp(bJoint,.5);
+  assert.ok(blended.angleTo(expected)<.001);
+  assert.ok(blended.angleTo(aBones[joint])>.04);
+  assert.ok(Math.abs(enemy.rig.bones[0].rotation.x)<1e-6);
   assert.equal(hero.root.position.z,(a.hero.at[2]+b.hero.at[2])/2);
   assert.equal(enemy.root.position.z,(a.enemy.at[2]+b.enemy.at[2])/2);
   hero.render(b.hero,b.hero,0,1.3);
@@ -326,6 +341,7 @@ test("original two-actor replays still render without a zone, lighting or veloci
   const boar=new api.Mob(game,"boar",4,null,hand.pos.x+2,hand.pos.z);
   game.mobs.push(boar);
   hand.root.position.copy(hand.pos);
+  hand.rig.bones[hand.rig.B.head].rotation.z=.6;
   const recorder=new api.LastMoments();
   const {hero,mobs}=recorder.sample(game);
   const old=({q,p,at,rotation,drawn,main,off})=>({q,p,at,rotation,drawn,main,off});
@@ -334,6 +350,8 @@ test("original two-actor replays still render without a zone, lighting or veloci
     enemy:{name:boar.name,type:boar.typeId,scale:boar.root.scale.x}};
   const preview=Object.assign(Object.create(api.HeroPortrait.prototype),{scene:new api.Group()});
   const player=api.memoryActor(game,preview,record,clip),enemy=api.memoryActor(game,preview,record,clip,true);
+  player.render(clip.frames[0].hero,null,0,-1);
+  assert.ok(Math.abs(player.rig.bones[hand.rig.B.head].rotation.z-.6)<1e-6);
   player.render(clip.frames[0].hero,null,0,1.8);
   enemy.render(clip.frames[0].enemy,null,0);
   assert.ok(player.rig.bones.every(b=>b.quaternion.toArray().every(Number.isFinite)));
