@@ -330,6 +330,15 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
 #mmc{width:196px;height:196px;border-radius:50%;display:block;background:#1b242a}
 .mmN{position:absolute;left:50%;top:-2px;transform:translateX(-50%);font:800 12px/18px 'Alegreya Sans';width:20px;height:20px;border-radius:50%;text-align:center;background:#15171a;border:1px solid var(--edge);color:#ffd93d}
 #mailGuide{pointer-events:auto;position:absolute;left:50%;top:50%;width:44px;height:44px;padding:0;border:0;background:none;cursor:pointer;filter:drop-shadow(0 1px 2px #000b)}
+#hud:has(.grave-guide:is(:hover,:focus-visible)){z-index:5}
+#hud:has(.grave-guide:is(:hover,:focus-visible)) #zoneText{visibility:hidden}
+#mm:has(.grave-guide:is(:hover,:focus-visible)){z-index:1}
+.grave-guide{position:absolute;top:50%;left:50%;width:24px;height:24px;border:0;padding:0;background:none;pointer-events:auto;cursor:pointer}
+.grave-guide canvas{width:28px;height:28px;margin:-2px;display:block;filter:drop-shadow(0 1px 2px #000b)}
+.grave-guide.distant::before{content:"";position:absolute;left:6px;top:-8px;border:6px solid transparent;border-top:0;border-bottom:8px solid #aff2ff;transform-origin:6px 20px;transform:rotate(var(--bearing));filter:drop-shadow(0 0 2px #000)}
+.grave-guide .game-tip{display:none;text-align:left;position:absolute;top:calc(50% - var(--grave-y));transform:translateY(-50%);right:calc(124px + var(--grave-x));white-space:pre-line;max-width:min(300px,65vw);color:#e4f2f4}
+.grave-guide:is(:hover,:focus-visible) .game-tip{display:block}
+.grave-guide:is(:hover,:focus-visible) canvas{filter:brightness(1.3) drop-shadow(0 0 3px #8ce2ff)}
 #mailGuide svg{display:block;overflow:visible}
 #mailGuide canvas{position:absolute;left:13px;top:13px;width:18px;height:18px;pointer-events:none}
 #mailGuide:is(:hover,:focus-visible){filter:brightness(1.25) drop-shadow(0 1px 3px #000)}
@@ -453,14 +462,14 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
 #mapHead h3{margin:0 0 3px;font:400 clamp(18px,2.4vh,24px)/1 Marcellus,Georgia,serif;color:#ffe7a8}
 #mapInfo{font-size:14px;color:#cebf9f}
 #mapHead .sbtn{padding:6px 9px;font-size:14px;white-space:nowrap}
-#mapHead .sbtn[hidden],#mapBox.editing :is(#atlasFoot,#atlasHere,#atlasWorld,#atlasHeading){display:none}
+#mapHead .sbtn[hidden],#mapBox.editing :is(#graveLayer,#atlasFoot,#atlasHere,#atlasWorld,#atlasHeading){display:none}
 #atlasFoot{justify-content:space-between;font-size:14px;color:#c5c6c1;padding-top:10px}
 #atlasCount{color:#e8c98f}
 #atlasLegend{color:#a7adac;font-size:13px}
 #atlasLegend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 4px 0 6px}
 #mapTests{display:flex;gap:7px;justify-content:center;margin-top:8px}
 #mapBox.editing #mapTests{display:none}
-#godMode[aria-pressed=true],#mailLayer[aria-pressed=true]{border-color:#d6ba87;color:#fff0c8;background:#514335}
+#godMode[aria-pressed=true],:is(#mailLayer,#graveLayer)[aria-pressed=true]{border-color:#d6ba87;color:#fff0c8;background:#514335}
 @media(max-width:750px),(max-height:810px){
   #mapHead{gap:4px}#mapHead .sbtn{padding:5px 7px;font-size:13px}
   #atlasLegend{display:none}
@@ -1092,6 +1101,7 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
       <div id="atlasHeading"><h3 id="mapTitle">Aldmere</h3><span id="mapInfo">World map</span></div>
       <button class="sbtn" id="atlasWorld">‹ World map</button>
       <button class="sbtn" id="atlasHere">My location</button>
+      <button class="sbtn" id="graveLayer" aria-pressed="false">Tombstones</button>
       <button class="sbtn" id="mailLayer" aria-pressed="false">Mailboxes</button>
       <button class="sbtn" id="editAtlas" aria-pressed="false">Field notes</button>
       <button class="sbtn" id="mapClose" aria-keyshortcuts="M">Close · M</button>
@@ -11324,6 +11334,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     const l = this.project(position.x, position.y + i.h, position.z);
     if(!l){i.el.style.opacity="0";continue}let h=i.t/i.dur,c=i.crit?i.t<.1?.5+i.t*10:1.5-Math.min(.5,(i.t-.1)*2.5):i.t<.08?.7+i.t*3.75:1;i.el.style.transform=`translate(${(l.x+i.x*(.3+h)).toFixed(1)}px,${(l.y-10-h*70).toFixed(1)}px) translate(-50%,-50%) scale(${c.toFixed(2)})`,i.el.style.opacity=(1-Yp(.6,1,h)).toFixed(2)}}setTile(e){let t=document.createElement("canvas");t.width=t.height=e.S,t.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(e.img.buffer),e.S,e.S),0,0),this.tile={canvas:t,S:e.S,cx:e.cx,cz:e.cz,extent:e.extent}}setWorldMap(e){let t=document.createElement("canvas");t.width=t.height=e.S,t.getContext("2d").putImageData(new ImageData(new Uint8ClampedArray(e.img.buffer),e.S,e.S),0,0),this.mapCanvas=t}drawMinimap(){let e=this.g,t=this.mm,i=196,n=98,a=1.8,r=e.player.pos;
     this.mailGuide?.update(r,a,n);
+    this.graveGuide?.update(r,a,n);
     t.save(),t.clearRect(0,0,i,i),t.beginPath(),t.arc(n,n,n,0,B0),t.clip(),t.fillStyle="#1b2a33",t.fillRect(0,0,i,i),t.imageSmoothingEnabled=!0;let o=this.tile&&Math.abs(r.x-this.tile.cx)<this.tile.extent/2-180&&Math.abs(r.z-this.tile.cz)<this.tile.extent/2-180?this.tile:null;if(o){let c=o.S/o.extent,d=o.cx-o.extent/2,u=o.cz-o.extent/2;t.drawImage(o.canvas,(r.x-d-n*a)*c,(r.z-u-n*a)*c,i*a*c,i*a*c,0,0,i,i)}else if(this.mapCanvas){let c=this.mapCanvas.width/Qe.size;t.drawImage(this.mapCanvas,(r.x+Js-n*a)*c,(r.z+Js-n*a)*c,i*a*c,i*a*c,0,0,i,i)}let l=(c,d)=>[n+(c-r.x)/a,n+(d-r.z)/a];drawMinimapLandmarks(t,e,l,n);for(let c of e.mobs){let[d,u]=l(c.pos.x,c.pos.z);(d-n)**2+(u-n)**2>(n-4)**2||(t.fillStyle=c.dead?"#888":c.aggressive?"#ff4030":"#ffd93d",t.beginPath(),t.arc(d,u,c===e.player.target?4:2.6,0,B0),t.fill(),c===e.player.target&&(t.strokeStyle="#fff",t.lineWidth=1.5,t.stroke()))}drawGatherMarkers(t,e,l);drawDiscovery(t,e,l,r.x-n*a,r.z-n*a,r.x+n*a,r.z+n*a);let h=e.camRig.yaw;t.fillStyle="rgba(255,255,255,.08)",t.beginPath(),t.moveTo(n,n),t.arc(n,n,70,Math.atan2(Math.cos(h),Math.sin(h))-.6,Math.atan2(Math.cos(h),Math.sin(h))+.6),t.closePath(),t.fill(),t.translate(n,n),t.rotate(Math.PI-e.player.yaw),t.fillStyle="#ffe08a",t.strokeStyle="#000",t.lineWidth=1.5,t.beginPath(),t.moveTo(0,-9),t.lineTo(6,7),t.lineTo(0,3),t.lineTo(-6,7),t.closePath(),t.fill(),t.stroke(),t.restore()}
   sizeMap(){
     const edit=this.g.fieldNotes?.open,aside=edit&&innerWidth>680?285:0;
@@ -12812,6 +12823,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     const fallen=this.player,released=releaseSouls(this.profile.id);
     const record=this.heroSave.record;
     record.state.diedAt=Date.now();
+    record.state.deathCause=killer===fallen?"Poison":killer?.name;
     const worn=fallen.equipment;
     this.activity?.add("Hand died",killer??fallen,fallen);
     this.messages?.stopRecording();this.messages?.suspend();
@@ -12823,6 +12835,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     for(const [id,n] of Object.entries(family.mail[this.profile.id]??{}))storeAmount(family.vault,id,n);
     delete family.mail[this.profile.id];closeHandPanel(this);
     this.heroSave.write(fallen);
+    this.ui.graveGuide?.refresh();
     try{
       const clip=this.memorials.recorder.finish(this,killer);
       clip.worn=worn;
@@ -14300,7 +14313,7 @@ const mailboxSites=Qe.landmarks.flatMap((site,index)=>
   ["camp","town","farm","village","hut","house"].includes(site.type)
     ? [{key:"mail/"+index,name:site.name||"Old post",x:site.x+5,z:site.z+2}] : []);
 
-function nearestMailbox(pos,sites=mailboxSites){
+function nearestMapSite(pos,sites=mailboxSites){
   let nearest,best=Infinity;
   for(const site of sites){
     const distance=(site.x-pos.x)**2+(site.z-pos.z)**2;
@@ -14309,12 +14322,12 @@ function nearestMailbox(pos,sites=mailboxSites){
   return nearest;
 }
 
-function mailboxBearing(pos,site,metresPerPixel,radius){
+function minimapBearing(pos,site,metresPerPixel,radius){
   // The minimap is north-up. Positive world Z runs down the canvas.
   const dx=site.x-pos.x,dz=site.z-pos.z,d=Math.hypot(dx,dz);
   const distance=d/metresPerPixel,outside=distance>radius;
   const northGap=dz<0?13*Math.max(0,1-Math.abs(dx)/d*3):0;
-  // Reserve the rim for directions. A nearby envelope needs no arrow.
+  // Reserve the rim for directions. A nearby marker needs no arrow.
   const reach=outside?radius-16-northGap:$s(distance,18,radius-10-northGap);
   return {x:d?dx/d*reach:0,y:d?dz/d*reach:-18,angle:outside?Math.atan2(dx,-dz)*180/Math.PI:null};
 }
@@ -14629,6 +14642,13 @@ const chartSketches={
     ["light","M13 23L19 23M13 26L19 26"],
     ["fine","M7 11L10 9M12 7L16 5M17 16L20 14M21 18L25 15"]
   ],
+  tombstone:[
+    ["slate","M6 25L6 12A10 10 0 0 1 26 12L26 25Z"],
+    ["glass","M6 24L6 11A9 9 0 0 1 24 11L24 24Z"],
+    ["ink","M15 5L19 12L15 17L11 12Z"],
+    ["line","M11 20H19"],
+    ["silver","M3 29L4 24H27L29 29Z"]
+  ],
   mailbox:[
     ["wood","M14 30L14 14L18 13L18 29Z"],
     ["silver","M3 5L28 4L29 21L4 23Z"],
@@ -14852,6 +14872,8 @@ class RegionAtlas{
   }
   regionAt(p){
     if(!this.region&&p.u!==undefined){
+      const site=this.ui.graveGuide.at(p)?.sites[0];
+      if(site)return this.regions[this.g.gen.zoneAt(site.x,site.z)];
       const n=this.canvas.width;
       const label=this.sheet?.labels?.find(l=>Math.abs(p.u*n-l.x)<l.half&&Math.abs(p.v*n-l.y)<l.height);
       if(label)return this.regions[label.id];
@@ -14922,8 +14944,12 @@ class RegionAtlas{
     this.pointer={clientX:e.clientX,clientY:e.clientY};
     const p=this.point(e),tip=this.ui.e.mapTip;
     if(!p)return;
-    if(this.ui.mailGuide.hover(p,tip))return;
-    if(!this.region){
+    const grave=this.ui.graveGuide.at(p);
+    if(grave){
+      this.ui.graveGuide.inspect(grave.sites);
+      tip.textContent=graveText(grave.sites);
+    }else if(this.ui.mailGuide.hover(p,tip))return;
+    else if(!this.region){
       this.highlight=this.regionAt(p);
       if(!this.highlight)return;
       const zone=this.highlight.zone;
@@ -14987,6 +15013,7 @@ class RegionAtlas{
     }
     const scale=n/this.ui.mapCss/(this.editing?g.fieldNotes.zoom:1);
     this.ui.mailGuide.draw(c,r,scale);
+    for(const mark of this.ui.graveGuide.marks())drawGrave(c,mark.x*scale,mark.y*scale,scale,mark.sites.length);
     if(!g.atHome&&!region&&!this.editing){
       c.strokeStyle="#f1ca79";c.lineWidth=n/390;
       c.stroke(this.sheet.paths[this.current().id]);
@@ -15090,7 +15117,8 @@ class RegionAtlas{
     waterName("The Pearl Sea",3990,2830,-.52);
 
     const starts=new Set(Object.values(Qe.starts).map(s=>s.zone));
-    const mail=mailboxSites.filter(this.ui.mailGuide.visible).map(site=>r(site.x,site.z));
+    const symbols=mailboxSites.filter(this.ui.mailGuide.visible).map(site=>r(site.x,site.z));
+    for(const mark of this.ui.graveGuide.marks())symbols.push([mark.x*pixel,(mark.y+10)*pixel]);
     const labels=[];
     // Place the labels on the land side of each headland and clear of
     // enclaves. These positions are also the hit targets for small screens.
@@ -15108,7 +15136,7 @@ class RegionAtlas{
       const half=Math.min(limit,c.measureText(title).width)/2;
       const offset=[0,-1,1,-2,2].find(k=>{
         const y=cy+k*size;
-        return c.isPointInPath(paths[id],x,y)&&mail.every(([mx,my])=>
+        return c.isPointInPath(paths[id],x,y)&&symbols.every(([mx,my])=>
           Math.abs(x-mx)>half+9*pixel||Math.abs(y-my+10*pixel)>size+6*pixel);
       });
       if(offset===undefined)continue;
@@ -15229,6 +15257,152 @@ class RegionAtlas{
   }
 }
 
+// A grave belongs to the whole family, even outside the current Hand's survey
+// or the radius where its 3D stone has been loaded.
+function familyGraves(){
+  return family.hands.filter(r=>r.state?.dead).map(record=>({...activeLocation(record),record}));
+}
+function groupGraves(sites,project){
+  const marks=[];
+  for(const site of sites){
+    const [x,y,angle]=project(site);
+    const near=marks.find(mark=>Math.hypot(x-mark.x,y-mark.y)<18);
+    if(near)near.sites.push(site);
+    else marks.push({x,y,angle,sites:[site]});
+  }
+  return marks;
+}
+function minimapGraves(sites,pos,scale,radius,mail){
+  if(!sites.length)return [];
+  const visible=sites.filter(site=>Ti(pos,site)<=radius*scale);
+  if(!visible.length)visible.push(nearestMapSite(pos,sites));
+  const marks=groupGraves(visible,site=>{
+    const {x,y,angle}=minimapBearing(pos,site,scale,radius);
+    return [x,y,angle];
+  });
+  // Shift only after grouping. A mailbox must not merge two distinct graves.
+  if(mail)for(const mark of marks){
+    const {x,y}=mark;
+    if(Math.hypot(x-mail.x,y-mail.y)>=20)continue;
+    const turn=24/Math.hypot(x,y);
+    let best=0;
+    for(const angle of [turn,-turn]){
+      const u=x*Math.cos(angle)-y*Math.sin(angle),v=x*Math.sin(angle)+y*Math.cos(angle);
+      let gap=Math.hypot(u-mail.x,v-mail.y);
+      for(const other of marks)if(other!==mark)gap=Math.min(gap,Math.hypot(u-other.x,v-other.y));
+      if(gap>best){best=gap;mark.x=u;mark.y=v;}
+    }
+  }
+  return marks;
+}
+function graveText(sites){
+  return sites.map(({record,x,z,cause})=>{
+    const why=record.state.deathCause??cause;
+    return record.profile.name+" · Level "+(record.state.level??1)+"\n"+
+      (why?"Killed by "+why:"Cause unknown")+" · "+Math.round(x)+", "+Math.round(z);
+  }).join("\n");
+}
+function drawGrave(ctx,x,y,scale,count){
+  drawChartMark(ctx,"tombstone",x,y,23*scale);
+  if(count<2)return;
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+  ctx.font="bold 12px sans-serif";ctx.textAlign="center";ctx.lineWidth=3;
+  ctx.strokeStyle="#141a20";ctx.fillStyle="#fff0bd";
+  ctx.strokeText(count,8,10);ctx.fillText(count,8,10);
+  ctx.restore();
+}
+
+class TombstoneGuide{
+  sites=familyGraves();
+  enabled=false;
+  buttons=[];
+  constructor(ui){
+    this.ui=ui;
+    this.layer=heroElement("graveLayer");
+    this.layer.onclick=()=>this.show(!this.enabled);
+  }
+  refresh(){
+    this.sites=familyGraves();this.lastX=null;
+    this.ui.atlas.sheet=null;
+  }
+  show(value){
+    this.enabled=value;
+    this.layer.setAttribute("aria-pressed",String(value));
+    this.ui.atlas.clearHover();
+    this.ui.atlas.sheet=null;
+    this.ui.drawWorldMap();
+  }
+  // Old saves only named the enemy inside the pose recording. Read it once,
+  // on demand, without holding the recording in the map or changing the save.
+  inspect(sites){
+    for(const site of sites){
+      const {state,profile}=site.record;
+      if(state.deathCause||!state.diedAt||site.checked)continue;
+      site.checked=true;
+      replayStore(profile.id).then(clip=>{
+        site.cause=clip?.enemy?.name??(clip&&state.ailments?.poison>0?"Poison":null);
+        const {atlas}=this.ui;
+        if(atlas.pointer)atlas.hover(atlas.pointer);
+        for(const button of this.buttons)this.label(button);
+      }).catch(()=>{});
+    }
+  }
+  marks(){
+    const {atlas,mapCss}=this.ui;
+    if(!this.enabled||atlas.editing||!atlas.sheet)return [];
+    const project=atlasProjection(atlas.frame,mapCss);
+    return atlas.sheet.graves??=groupGraves(this.sites.filter(site=>atlas.contains(site)),site=>{
+      const [x,y]=project(site.x,site.z);
+      return [$s(x,12,mapCss-12),$s(y-10,12,mapCss-12)];
+    });
+  }
+  at(point){
+    const x=point.u*this.ui.mapCss,y=point.v*this.ui.mapCss;
+    return this.marks().find(mark=>Math.hypot(mark.x-x,mark.y-y)<=12);
+  }
+  label(button){
+    const text=graveText(button.mark.sites);
+    button.querySelector(".game-tip").textContent=text;
+    button.setAttribute("aria-label",text+" · Show on map");
+  }
+  createButton(){
+    const button=document.createElement("button"),canvas=chartCanvas(56),tip=document.createElement("span");
+    button.type="button";button.className="grave-guide";
+    tip.className="game-tip";tip.setAttribute("role","tooltip");
+    button.append(canvas,tip);
+    button.onmouseenter=button.onfocus=()=>this.inspect(button.mark.sites);
+    button.onclick=()=>{
+      const site=button.mark.sites[0];
+      this.ui.toggleMap(true);this.show(true);
+      const atlas=this.ui.atlas;
+      if(!atlas.contains(site))atlas.select(atlas.regionAt(site));
+    };
+    heroElement("mmRing").append(button);
+    return button;
+  }
+  update(pos,scale,radius){
+    const mail=this.ui.mailGuide.position;
+    if(this.lastX===pos.x&&this.lastZ===pos.z&&this.lastMail===mail)return;
+    this.lastX=pos.x;this.lastZ=pos.z;this.lastMail=mail;
+    const marks=minimapGraves(this.sites,pos,scale,radius,mail);
+    while(this.buttons.length>marks.length)this.buttons.pop().remove();
+    marks.forEach((mark,i)=>{
+      const button=this.buttons[i]??=this.createButton(),prev=button.mark;
+      button.mark=mark;
+      if(!prev||prev.sites.length!==mark.sites.length||mark.sites.some((site,j)=>site!==prev.sites[j])){
+        const ctx=button.querySelector("canvas").getContext("2d");
+        ctx.clearRect(0,0,56,56);drawGrave(ctx,28,28,2,mark.sites.length);
+        this.label(button);
+      }
+      button.style.transform="translate(-50%,-50%) translate("+mark.x+"px,"+mark.y+"px)";
+      button.style.setProperty("--grave-x",mark.x+"px");
+      button.style.setProperty("--grave-y",mark.y+"px");
+      button.classList.toggle("distant",mark.angle!==null);
+      if(mark.angle!==null)button.style.setProperty("--bearing",mark.angle+"deg");
+    });
+  }
+}
+
 function setupMailboxGuide(ui){
   const arrow=heroElement("mailGuide"),tip=heroElement("mailTip"),layer=heroElement("mailLayer");
   const head=arrow.querySelector("path"),name=tip.querySelector("small");
@@ -15253,9 +15427,9 @@ function setupMailboxGuide(ui){
       const posts=surveyFor(ui.g).mailboxes();
       if(lastX===pos.x&&lastZ===pos.z&&lastPosts===posts)return;
       lastX=pos.x;lastZ=pos.z;lastPosts=posts;
-      const site=nearestMailbox(pos,posts);
+      const site=nearestMapSite(pos,posts);
       if(!site){
-        nearest=null;arrow.hidden=true;name.textContent="";arrow.removeAttribute("aria-label");
+        this.position=null;nearest=null;arrow.hidden=true;name.textContent="";arrow.removeAttribute("aria-label");
         return;
       }
       if(site!==nearest){
@@ -15263,7 +15437,7 @@ function setupMailboxGuide(ui){
         arrow.setAttribute("aria-label","Mailbox · "+site.name+" · Show on map");
         arrow.hidden=false;
       }
-      const {x,y,angle}=mailboxBearing(pos,site,scale,radius);
+      const {x,y,angle}=this.position=minimapBearing(pos,site,scale,radius);
       arrow.style.transform="translate(-50%,-50%) translate("+x+"px,"+y+"px)";
       head.style.display=angle===null?"none":"";
       head.setAttribute("transform","rotate("+(angle??0)+")");
@@ -18623,6 +18797,7 @@ function startFamily(){
   g.activity=new GameplayLog(g,messagesDb);
   g.messages=new WorldMessages(g,messagesDb);
   g.ui.mailGuide=setupMailboxGuide(g.ui);
+  g.ui.graveGuide=new TombstoneGuide(g.ui);
   g.trials=new TrialPanel(g);
   g.memorials=new Memorials(g,preview);
   g.fieldNotes=new FieldNotes(g,Qe.size);g.familyWorld=setupFamilyWorld(g,preview);
