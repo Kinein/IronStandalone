@@ -172,7 +172,7 @@ test("tombstone layer groups overlapping graves and shows their causes outside a
   atlas.editing=true;assert.equal(guide.marks().length,0);
 });
 
-test("minimap marks nearby graves independently of the layer and points to the nearest distant one",()=>{
+test("minimap marks nearby graves independently of the layer and omits distant graves",()=>{
   const {api,recruit}=fixture();
   const a=recruit("Ash","soldier"),b=recruit("Yew","ranger");
   Object.assign(a.state,{dead:true,x:0,z:0});
@@ -181,12 +181,11 @@ test("minimap marks nearby graves independently of the layer and points to the n
   assert.equal(guide.enabled,false);
   const close=api.minimapGraves(guide.sites,{x:0,z:0},1.8,98,{x:0,y:-18});
   assert.equal(close.length,2);
-  assert.ok(close.every(m=>m.angle===null&&Math.hypot(m.x,m.y)>=17));
+  assert.ok(close.every(m=>Math.hypot(m.x,m.y)>=17));
   assert.ok(Math.hypot(close[0].x,close[0].y+18)>20);
   assert.match(api.graveText(close[0].sites),/Cause unknown/);
   const far=api.minimapGraves(guide.sites,{x:500,z:0},1.8,98);
-  assert.equal(far.length,1);assert.equal(far[0].sites[0].record,b);
-  assert.equal(far[0].angle,-90);assert.ok(far[0].x<0&&far[0].x>-98);
+  assert.equal(far.length,0);
 });
 
 test("a spirit has one normal jump, consumes Space, and never invokes Hand movement or abilities",()=>{

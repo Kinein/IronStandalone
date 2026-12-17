@@ -104,7 +104,7 @@ XP appears above the Hand, or above the player marker on the map. A small label 
 
 The minimap shows the nearest charted mailbox as an envelope. When it lies beyond the minimap, an arrow next to the envelope points toward it. Hover for its name or click to open its location map. Toggle **Mailboxes** on the world map to see [mailboxes](mailboxes.md) on uncovered ground, including those nobody has opened. The overlay leaves exploration and escape destinations unchanged.
 
-Choose **Tombstones** on the world or location map to see family graves, even in unexplored areas. The minimap always marks nearby graves. When none are in range, an arrow points toward the nearest one. Hover over a marker to see who died there and what killed them. A number groups nearby graves. Click a minimap marker to open its location map.
+Choose **Tombstones** on the world or location map to see family graves, even in unexplored areas. The minimap always marks nearby graves. Hover over a marker to see who died there and what killed them. A number groups nearby graves. Click a minimap marker to open its location map.
 
 ## What survives a death
 
