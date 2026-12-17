@@ -1,0 +1,781 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aldmere · Control panel</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e2b;--muted:#62746e;--pine:#113d34;--green:#146951;--paper:#f6f5ee;--line:#dedfd5;--gold:#e7bf73;--serif:Georgia,"Times New Roman",serif}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}
+a{color:inherit}
+button,a,select,input{outline-offset:3px}
+button,input,select{border:1px solid #d5dad1;border-radius:6px;background:#fff;padding:7px 11px}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:13px;font-weight:550;white-space:nowrap;transition:background .15s}
+button:hover{background:#edf1e9;border-color:#a6bcb1}
+button:disabled{opacity:.42;cursor:default}
+.primary{background:var(--pine);color:white;border-color:var(--pine)}
+.primary:hover{background:#205649}
+svg{display:block}
+.ico{width:18px;height:18px;flex-shrink:0;vertical-align:middle}
+aside{background:linear-gradient(165deg,#163d36,#102d2b 68%);position:fixed;inset:0 auto 0 0;width:230px;color:#d4e0d9;display:flex;flex-direction:column;padding:23px 15px 16px;overflow:auto}
+.brand{display:flex;align-items:center;gap:12px;padding:0 10px 24px;border-bottom:1px solid #ffffff21}
+.brand svg{height:45px;width:40px;color:var(--gold)}
+.brand strong{display:block;font:27px var(--serif);color:#fff7dd}
+.brand span,.overline,nav h3{font-size:10px;font-weight:650;letter-spacing:1.75px;text-transform:uppercase}
+.brand span{color:#c4d2c8}
+nav h3{margin:26px 13px 10px;color:#8fb0a3}
+nav button,aside a{background:transparent;width:100%;border:0;padding:11px 13px;justify-content:flex-start;display:flex;align-items:center;gap:12px;font-size:14px;text-decoration:none;font-weight:480;margin:2px 0}
+nav button:hover,aside a:hover{background:#ffffff0e}
+nav button[aria-current]{background:#ffffff14;color:#ffdf9a;box-shadow:inset 3px 0 var(--gold)}
+nav button small{margin-left:auto;font-size:11px;color:#afc7bc}
+aside footer{margin-top:auto;padding-top:26px}
+aside a{border-top:1px solid #ffffff22;padding:18px 10px 4px;color:#c3d6cd;font-size:13px}
+aside a:last-of-type{border:0;padding-top:10px}
+main{margin-left:230px}
+header{height:66px;background:#fdfdf9ee;border-bottom:1px solid var(--line);display:flex;align-items:center;padding:0 clamp(20px,3vw,54px);gap:10px;position:sticky;top:0;z-index:5;backdrop-filter:blur(16px)}
+#status{margin-right:auto;display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px}
+#status:before{content:"";width:7px;height:7px;border-radius:50%;background:#35976b}
+#status.warn:before{background:#ca7134}
+.quiet{border-color:transparent;background:none;padding:7px}
+#workspace{max-width:1530px;margin:auto;padding:30px clamp(20px,3vw,54px) 65px}
+h1,h2,h3,p{margin:0}
+h1,h2{font-family:var(--serif);font-weight:400;line-height:1.15}
+h1{font-size:36px;letter-spacing:-.9px}
+h2{font-size:22px;letter-spacing:-.25px}
+h3{font-size:15px;font-weight:620}
+p,.hint,small{color:var(--muted);font-size:13px}
+p{margin-top:7px}
+.title,.row,.filters,.legend,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.title,.row{justify-content:space-between}
+.title{margin-bottom:24px}
+.title p{font-size:14px}
+.overline{display:block;color:#906720;margin-bottom:8px}
+.box{background:#fff;border:1px solid var(--line);border-radius:11px;padding:21px 23px;margin-top:18px;min-width:0;box-shadow:0 2px 3px #142c2206}
+.box>.row{margin-bottom:13px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);background:#e8eee6;border:1px solid #d4dfd4;border-radius:10px;padding:18px 0;margin-top:15px}
+.metrics div{padding:0 22px;border-right:1px solid #cad7cc}
+.metrics div:last-child{border:0}
+.metrics span{font-size:12px;font-weight:550;display:block;color:#426158}
+.metrics b{display:block;font:29px/1.35 var(--serif);font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.metrics small{font-size:12px;display:block}
+input[type=number]{width:89px;max-width:100%;text-align:right;padding:6px 7px;font-size:14px;font-variant-numeric:tabular-nums;appearance:textfield}
+input::-webkit-inner-spin-button{appearance:none}
+input[type=number]:hover,input[type=number]:focus{border-color:#518b76}
+input.changed,select.changed{background:#fff5da;border-color:#debc72}
+input:invalid{border-color:#c97052}
+input[type=range]{accent-color:var(--green);width:135px;padding:0}
+input[type=checkbox]{accent-color:var(--green)}
+label{display:flex;align-items:center;gap:8px;color:#425b52;font-size:13px}
+input,select{color:var(--ink)}
+select{padding-right:20px;max-width:100%}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(204px,100%),1fr));column-gap:26px;row-gap:2px;margin-top:12px}
+input[type=number]::placeholder{color:#47685b;opacity:1}
+.filters{margin-top:14px}
+nav,.tabs,.table{scrollbar-width:thin}
+nav{scrollbar-color:#608478 transparent}
+.fields label{min-width:0;justify-content:space-between;padding:8px 0;border-bottom:1px solid #edf0e9}
+.fields input{flex-shrink:0}
+.table{max-width:100%;overflow:auto;max-height:min(65vh,700px);margin-top:12px}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px;text-align:right;white-space:nowrap}
+th{background:#f1f3ed;color:#55685d;font-size:12px;font-weight:600;position:sticky;top:0;z-index:2}
+td,th{padding:10px 11px;border-bottom:1px solid #e8ebe4}
+tr>:first-child{text-align:left;position:sticky;left:0;z-index:1}
+tr>th:first-child{z-index:3}
+td:first-child{background:white;font-weight:550}
+tr:hover td,tr.highlight td{background:#edf6ef}
+td:has(input),td:has(select){padding-block:5px}
+td small{display:block;font-weight:400;font-size:11px}
+td input[type=number]{width:74px}
+@media(max-width:1400px){td,th{padding-inline:7px}td input[type=number]{width:69px}}
+td select{font-size:13px}
+.legend{gap:17px;font-size:12px;color:#53645c;margin:12px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;display:inline-block;background:var(--color);border-radius:3px}
+.plot{height:258px;position:relative;margin:12px auto 0}
+.plot>svg{width:100%;height:100%;overflow:visible}
+.plot text{font:12px -apple-system,BlinkMacSystemFont,sans-serif;fill:#63766b}
+.tip{position:absolute;background:#153b32;color:#fff;pointer-events:none;top:5px;font-size:12px;line-height:1.8;padding:9px 14px;border-radius:6px;box-shadow:0 3px 16px #16353120;z-index:3;white-space:nowrap}
+.tip strong{color:#fbe0ad}
+.tip b{float:right;padding-left:16px}
+.link{border:0;background:none;color:#14634f;padding:5px 0}
+.tabs{display:flex;gap:3px;border-bottom:1px solid #d4dacf;margin:15px 0 2px;overflow:auto}
+.tabs button{background:transparent;border:none;border-radius:0;padding:10px 14px;color:#61726a;font-size:14px}
+.tabs button.on{box-shadow:inset 0 -3px var(--green);color:var(--pine)}
+.tabs button:hover{background:#e7ebe3}
+.tag{background:#e6efe7;color:#235942;font-size:11px;border-radius:4px;padding:3px 6px;font-weight:550}
+#notice{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:10;padding:10px 20px;background:#193e35;color:white;border-radius:7px;box-shadow:0 4px 20px #0002;max-width:90vw}
+#notice.error{background:#833a26}
+[hidden]{display:none!important}
+details{border-top:1px solid var(--line);margin-top:17px;padding-top:12px}
+summary{cursor:pointer;font-weight:550}
+.level{font-weight:600}
+.level input[type=number]{width:58px}
+.legend+small{display:block;margin-top:8px}
+td.left{text-align:left}
+.pair{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0}
+#query{min-width:200px}
+@media(min-width:1450px){.grid.skills{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:1110px){aside{width:197px;padding-inline:9px}.brand{gap:6px}.brand strong{font-size:24px}main{margin-left:197px}.grid{grid-template-columns:1fr;gap:0}.box{padding:17px}.metrics div{padding:0 13px}.metrics b{font-size:25px}header{gap:4px}}
+@media(max-width:820px){aside{position:static;width:auto;padding:12px}.brand{padding:0 4px 10px;border:none}.brand strong{font-size:22px}.brand svg{height:34px}.brand div{display:flex;align-items:center;gap:12px}nav{display:flex;overflow:auto}nav h3,nav small,aside footer{display:none}nav button{width:auto;padding:9px;gap:6px}main{margin:0}header{height:auto;min-height:54px;padding:8px 12px;flex-wrap:wrap}#workspace{padding:20px 14px 40px}.title{margin-bottom:16px}h1{font-size:30px}.metrics{grid-template-columns:1fr 1fr;row-gap:16px}.metrics div:nth-child(even){border:0}#status{font-size:11px}.box{padding:14px}header button{padding:7px}header button .ico{width:15px}.title p{font-size:13px}}
+@media(max-width:520px){header button span,#status:before{display:none}header{gap:1px}#status{max-width:96px}header button.primary span{display:inline}#workspace{padding-inline:10px}.controls{gap:6px}input[type=range]{width:100px}h2{font-size:20px}.metrics b{font-size:22px}td,th{padding-inline:7px}.plot,.plot>svg{height:215px}.filters{gap:8px}td:first-child{max-width:128px;white-space:normal}}
+</style>
+</head>
+<body>
+<aside>
+ <div class="brand">
+  <svg viewBox="0 0 42 48" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+   <path d="M21 2 39 9v14q0 12-18 22Q3 35 3 23V9Z"/><path d="m8 29 13-21 13 21m-22-6 9 5 9-5M21 9v30m-7-8 7 4 7-4"/>
+  </svg>
+  <div><strong>Aldmere</strong><span>Control panel</span></div>
+ </div>
+ <nav id="nav" aria-label="Balance sections"></nav>
+ <footer><a href="poi-constructor.html" target="_blank" rel="noopener">Map &amp; skill constructor ↗</a><a href="index.html" target="_blank" rel="noopener">Open game ↗</a></footer>
+</aside>
+<main>
+ <header>
+  <div id="status" role="status">Default values</div>
+  <button id="undo" class="quiet" title="Undo edit" aria-label="Undo edit"></button>
+  <button id="redo" class="quiet" title="Redo edit" aria-label="Redo edit"></button>
+  <button id="reset" class="quiet" title="Restore defaults" aria-label="Restore defaults"></button>
+  <button id="load" title="Import balance JSON" aria-label="Import balance JSON"></button>
+  <input id="file" type="file" accept=".json,application/json" hidden>
+  <button id="save" class="primary" title="Export balance JSON to load in game settings"></button>
+ </header>
+ <div id="workspace"></div>
+</main>
+<div id="notice" role="alert" hidden></div>
+<script>
+"use strict";
+// BEGIN BALANCE RULES
+const balanceDefaults={"format":"aldmere-balance","version":1,"xp":{"next":{"base":0,"linear":80,"quadratic":40,"levels":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]},"minion":{"base":0,"linear":10,"quadratic":5,"levels":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]},"mob":{"base":0,"linear":20,"quadratic":10,"levels":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]},"elite":{"base":0,"linear":40,"quadratic":20,"levels":[null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]},"percent":[90,75,50,25,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]},"classes":{"soldier":{"health":110,"healthPerLevel":24,"min":4.4,"minPerLevel":1.4,"max":7,"maxPerLevel":2,"damageFactor":1,"gearFactor":1.5,"resource":100,"resourcePerLevel":0,"stamina":67,"critPct":10,"stackFactor":2,"discoveryFactor":1,"scrollPct":4,"herbPct":20,"parryPct":8,"rageOnHit":8,"rageOnDamage":5,"rageDecay":3},"ranger":{"health":110,"healthPerLevel":24,"min":4.4,"minPerLevel":1.4,"max":7,"maxPerLevel":2,"damageFactor":0.82,"gearFactor":1,"resource":100,"resourcePerLevel":0,"stamina":200,"critPct":10,"stackFactor":1,"discoveryFactor":3,"scrollPct":4,"herbPct":50,"energyRate":12,"glideFactor":1.11},"wizard":{"health":110,"healthPerLevel":24,"min":4.4,"minPerLevel":1.4,"max":7,"maxPerLevel":2,"damageFactor":1,"gearFactor":0.75,"resource":100,"resourcePerLevel":12,"stamina":67,"critPct":10,"stackFactor":1,"discoveryFactor":1,"scrollPct":15,"herbPct":20,"manaPct":0.4,"combatManaPct":0.1}},"skills":{"soldier":{"strike":{"points":3,"price":null,"cd":6,"power":20,"mult":1.6,"extraReach":0.8},"throw":{"points":3,"price":null,"cd":4,"range":24,"mult":0.65},"edge":{"points":1,"price":null,"mult":1.15},"whirl":{"points":3,"price":null,"cd":8,"power":30,"radius":2.4,"mult":0.7},"charge":{"points":3,"price":null,"cd":12,"range":16,"mult":1.4},"retaliate":{"points":3,"price":null,"cd":10,"window":4,"mult":2},"riposte":{"points":1,"price":null,"cd":6},"guard":{"points":1,"price":null,"parryPct":10,"duration":4}},"ranger":{"stealth":{"points":3,"price":null,"cd":1,"detection":0.25},"steal":{"points":3,"price":null,"range":3,"copper":3,"copperPerLevel":1},"strike":{"points":3,"price":null,"cd":6,"power":20,"mult":2.2,"barrage":1.1},"trap":{"points":3,"price":null,"cd":15,"radius":2.8,"duration":6},"trail":{"points":1,"price":null,"ranks":3,"speedPct":5,"glideFactor":1.12},"stride":{"points":1,"price":null,"speedPct":30,"buildSeconds":8,"resetSeconds":1},"climber":{"points":1,"price":null,"drainFactor":0.7}},"wizard":{"bolt":{"points":3,"price":null,"mana":18,"cd":0,"cast":1.6,"range":32,"min":9,"minPerLevel":3,"max":14,"maxPerLevel":4,"duration":6,"burn":2,"burnPerLevel":1},"shard":{"points":3,"price":null,"mana":8,"cd":0,"cast":0,"range":30,"min":5,"minPerLevel":2,"max":8,"maxPerLevel":2.5,"duration":6,"slowPct":45},"nova":{"points":3,"price":null,"mana":22,"cd":10,"cast":0.9,"radius":10,"min":4,"minPerLevel":1.5,"max":7,"maxPerLevel":2,"duration":4},"polymorph":{"points":3,"price":null,"cd":12,"range":25,"duration":20},"longHex":{"points":1,"price":null,"duration":30},"deepHex":{"points":1,"price":null,"duration":40},"ward":{"points":3,"price":null,"mana":25,"cd":15,"cast":1.2,"absorb":40,"absorbPerLevel":12,"duration":20,"allyMana":16},"armor":{"points":3,"price":null,"mana":12,"duration":180,"absorb":2,"absorbPerLevel":1,"limit":8},"conjure":{"points":3,"price":null,"mana":5,"duration":600},"exchange":{"points":3,"price":null,"cast":5}}},"combat":{"missPct":5,"dodgePct":5,"criticalFactor":2,"spellCritPct":12,"spellCritFactor":1.75,"crushFactor":1.75,"crushPct":50,"rollCd":2.5,"globalCd":1,"fieldCd":0.7,"dualSpeed":0.62,"dualDamage":0.95,"bolsterFactor":1.2,"bolsterSeconds":60},"recovery":{"healthPct":0.3,"combatHealthPct":0,"staminaRate":40,"exhaustedRate":28,"restDelay":0.5,"climbDrain":8.5,"glideDrain":6,"glideOpen":3,"sicknessFactor":0.65,"fedFactor":1.5,"curseFactor":0.5,"rawRiskPct":20,"sicknessSeconds":7200,"fedSeconds":600,"poisonDps":0.75,"poisonPct":14,"poisonSeconds":45,"fracturePct":6,"heavyFracturePct":22,"fractureSeconds":900,"wakeSeconds":8},"fall":{"safe":17,"lethal":38,"mountedFactor":1.1},"enemy":{"health":45,"healthPerLevel":28,"damage":4.4,"damagePerLevel":1.8,"championHealth":1.7,"championDamage":1.35,"critPct":5,"variancePct":15,"evadeRegenPct":60,"pressure":4},"economy":{"startingPoints":3,"pointsPerLevel":2,"perPoint":6,"perSpent":2,"startingPurse":18,"trialCopper":100000,"wearHits":12,"repairRate":3,"dropPct":55,"secondDropPct":25,"copperPerLevel":2,"randomPerLevel":6,"randomCopper":5},"rewards":{"minorXp":3,"landmarkXp":12,"landmarkPerLevel":3,"gatherXp":10,"gatherPerLevel":2,"disarmXp":18},"enemies":{"boar":{"tier":"mob","hp":1,"dmg":0.95,"atkSpeed":2,"speed":6.2,"aggro":0,"fleePct":0},"wolf_young":{"tier":"minion","hp":0.9,"dmg":0.9,"atkSpeed":1.8,"speed":6.6,"aggro":11,"fleePct":0},"wolf":{"tier":"mob","hp":1,"dmg":1,"atkSpeed":1.8,"speed":6.8,"aggro":15,"fleePct":0},"frostwolf":{"tier":"mob","hp":1.05,"dmg":1.05,"atkSpeed":1.8,"speed":6.9,"aggro":16,"fleePct":0},"jackal":{"tier":"mob","hp":0.85,"dmg":0.95,"atkSpeed":1.6,"speed":7,"aggro":14,"fleePct":0},"bear":{"tier":"mob","hp":1.5,"dmg":1.25,"atkSpeed":2.4,"speed":6,"aggro":12,"fleePct":0},"ram":{"tier":"mob","hp":1.1,"dmg":1.05,"atkSpeed":2.2,"speed":6.4,"aggro":0,"fleePct":0},"crab":{"tier":"mob","hp":0.95,"dmg":0.9,"atkSpeed":2,"speed":5.2,"aggro":8,"fleePct":0},"hound":{"tier":"mob","hp":1.1,"dmg":1.15,"atkSpeed":1.8,"speed":7,"aggro":18,"fleePct":0},"goblin":{"tier":"mob","hp":0.9,"dmg":1,"atkSpeed":1.6,"speed":6.2,"aggro":14,"fleePct":18},"goblin_hexer":{"tier":"mob","hp":0.8,"dmg":1.15,"atkSpeed":1.8,"speed":6,"aggro":16,"fleePct":15},"bandit":{"tier":"mob","hp":1,"dmg":1,"atkSpeed":1.9,"speed":6.6,"aggro":15,"fleePct":15},"bandit_thug":{"tier":"mob","hp":1.3,"dmg":1.15,"atkSpeed":2.2,"speed":6.4,"aggro":15,"fleePct":0},"skeleton":{"tier":"mob","hp":0.95,"dmg":1.05,"atkSpeed":1.9,"speed":6,"aggro":15,"fleePct":0},"imp":{"tier":"mob","hp":0.85,"dmg":1.2,"atkSpeed":1.5,"speed":6.8,"aggro":18,"fleePct":0},"lurker":{"tier":"mob","hp":1.15,"dmg":1.05,"atkSpeed":2,"speed":5.8,"aggro":13,"fleePct":0},"brute":{"tier":"mob","hp":1.5,"dmg":1.25,"atkSpeed":2.6,"speed":6,"aggro":14,"fleePct":0},"troll":{"tier":"mob","hp":1.45,"dmg":1.25,"atkSpeed":2.4,"speed":6.2,"aggro":16,"fleePct":0},"stag":{"tier":"mob","hp":0.95,"dmg":0.9,"atkSpeed":2,"speed":7,"aggro":0,"fleePct":0},"lynx":{"tier":"mob","hp":0.9,"dmg":1.1,"atkSpeed":1.5,"speed":7.2,"aggro":15,"fleePct":0},"basilisk":{"tier":"mob","hp":1.15,"dmg":1.05,"atkSpeed":2.1,"speed":5.8,"aggro":13,"fleePct":0},"crawler":{"tier":"mob","hp":1.1,"dmg":1,"atkSpeed":2.1,"speed":5.6,"aggro":12,"fleePct":0},"salamander":{"tier":"mob","hp":1.1,"dmg":1.15,"atkSpeed":1.9,"speed":6.2,"aggro":16,"fleePct":0},"cultist":{"tier":"mob","hp":0.9,"dmg":1.15,"atkSpeed":1.8,"speed":6.2,"aggro":16,"fleePct":12},"deserter":{"tier":"mob","hp":1.1,"dmg":1.05,"atkSpeed":2,"speed":6.4,"aggro":15,"fleePct":0},"ghoul":{"tier":"mob","hp":1.05,"dmg":1.1,"atkSpeed":1.7,"speed":6.4,"aggro":15,"fleePct":0},"kobold":{"tier":"mob","hp":0.85,"dmg":1,"atkSpeed":1.6,"speed":6.4,"aggro":14,"fleePct":20},"tidecaller":{"tier":"mob","hp":0.95,"dmg":1,"atkSpeed":1.8,"speed":6.2,"aggro":14,"fleePct":0},"drowned":{"tier":"mob","hp":1,"dmg":1,"atkSpeed":1.9,"speed":5.8,"aggro":14,"fleePct":0},"nomad":{"tier":"mob","hp":1,"dmg":1.05,"atkSpeed":1.9,"speed":6.6,"aggro":15,"fleePct":12},"hag":{"tier":"mob","hp":0.95,"dmg":1.2,"atkSpeed":1.9,"speed":5.8,"aggro":16,"fleePct":0},"frost_giant":{"tier":"elite","hp":1.6,"dmg":1.3,"atkSpeed":2.7,"speed":6,"aggro":15,"fleePct":0},"den_keeper":{"tier":"elite","hp":1.75,"dmg":1.15,"atkSpeed":2,"speed":6.2,"aggro":0,"fleePct":0},"grave_reader":{"tier":"elite","hp":1.55,"dmg":1.12,"atkSpeed":1.8,"speed":6.2,"aggro":16,"fleePct":12},"ash_warden":{"tier":"elite","hp":2.4,"dmg":1.3,"atkSpeed":2.6,"speed":6,"aggro":14,"fleePct":0},"golem":{"tier":"mob","hp":1.5,"dmg":1.25,"atkSpeed":2.6,"speed":6,"aggro":14,"fleePct":0},"ghost":{"tier":"mob","hp":0.95,"dmg":1.05,"atkSpeed":1.9,"speed":6,"aggro":15,"fleePct":0},"necromancer":{"tier":"mob","hp":0.9,"dmg":1.15,"atkSpeed":1.8,"speed":6.2,"aggro":16,"fleePct":12},"sprite":{"tier":"minion","hp":0.8,"dmg":1.15,"atkSpeed":1.8,"speed":6,"aggro":16,"fleePct":15},"marsh_frog":{"tier":"minion","hp":1.1,"dmg":1,"atkSpeed":2.1,"speed":5.6,"aggro":12,"fleePct":0},"druid":{"tier":"mob","hp":0.95,"dmg":1.2,"atkSpeed":1.9,"speed":5.8,"aggro":16,"fleePct":0},"werewolf":{"tier":"mob","hp":1,"dmg":1,"atkSpeed":1.8,"speed":6.8,"aggro":15,"fleePct":0},"vampire_bat":{"tier":"minion","hp":0.85,"dmg":1.2,"atkSpeed":1.5,"speed":6.8,"aggro":18,"fleePct":0},"wyvern":{"tier":"mob","hp":1.15,"dmg":1.05,"atkSpeed":2.1,"speed":5.8,"aggro":13,"fleePct":0},"snow_wyrm":{"tier":"mob","hp":1.1,"dmg":1.15,"atkSpeed":1.9,"speed":6.2,"aggro":16,"fleePct":0}},"items":{"dagger":{"price":25,"speed":1.3,"mult":1,"reach":0},"sword":{"price":25,"speed":1.8,"mult":1,"reach":0.3},"axe":{"price":25,"speed":2,"mult":1.05,"reach":0.3},"mace":{"price":25,"speed":2,"mult":1.05,"reach":0.3},"shield":{"price":25,"blockPct":20},"greatsword":{"price":50,"speed":3,"mult":1.35,"reach":0.6},"greataxe":{"price":50,"speed":3.2,"mult":1.4,"reach":0.6},"maul":{"price":50,"speed":3.4,"mult":1.45,"reach":0.6},"spear":{"price":50,"speed":2.6,"mult":1.25,"reach":1.3},"bow":{"price":50,"speed":2,"mult":1.1,"range":34},"rifle":{"price":50,"speed":2.4,"mult":1.25,"range":36,"reloadEvery":4},"pistol":{"price":25,"speed":1.5,"mult":0.9,"range":26,"dualSpeed":0.95},"wand":{"price":25,"speed":1.6,"mult":0.9,"range":30},"camp_token":{"price":20,"quality":0,"Health":0,"Armor":0,"Attack":0},"camp_cloak":{"price":20,"quality":0,"Health":0,"Armor":1,"Attack":0},"trail_boots":{"price":20,"quality":0,"Health":0,"Armor":1,"Attack":0},"bristly_hide":{"price":3,"stack":5},"wolf_pelt":{"price":3,"stack":5},"sharp_fang":{"price":3,"stack":5},"mangy_pelt":{"price":3,"stack":5},"bear_claw":{"price":3,"stack":5},"thick_bear_hide":{"price":3,"stack":5},"curled_ram_horn":{"price":3,"stack":5},"coarse_wool":{"price":3,"stack":5},"crab_meat":{"price":4,"stack":5,"healthPct":4.5},"smouldering_fang":{"price":3,"stack":5},"ashen_hide":{"price":3,"stack":5},"antler_shard":{"price":3,"stack":5},"venison":{"price":4,"stack":5,"healthPct":4.5},"snow_lynx_pelt":{"price":3,"stack":5},"feline_claw":{"price":3,"stack":5},"basilisk_scale":{"price":3,"stack":5},"stony_eye":{"price":3,"stack":5},"chitin_plate":{"price":3,"stack":5},"bog_ichor":{"price":3,"stack":5},"salamander_scale":{"price":3,"stack":5},"fire_gland":{"price":3,"stack":5},"linen_scrap":{"price":3,"stack":5},"tarnished_ring":{"price":20,"quality":0,"Health":0,"Armor":0,"Attack":0},"stale_bread":{"price":4,"stack":5,"healthPct":4.5},"copper_buckle":{"price":3,"stack":5},"worn_map_fragment":{"price":5,"stack":1},"red_apple":{"price":4,"stack":5,"healthPct":4.5},"bone_fragments":{"price":3,"stack":5},"grave_dust":{"price":3,"stack":5},"rusted_locket":{"price":20,"quality":0,"Health":0,"Armor":0,"Attack":0},"ember_shard":{"price":3,"stack":5},"sulfur_lump":{"price":3,"stack":5},"elemental_mote":{"price":3,"stack":5},"glimmering_stone":{"price":3,"stack":5},"giant_toenail":{"price":3,"stack":5},"frozen_heart_shard":{"price":3,"stack":5},"boar_meat":{"price":4,"stack":8,"healthPct":4.5},"berries":{"price":4,"stack":8,"healthPct":2.5},"spring_water":{"price":4,"stack":8,"waterPct":6.5},"hearth_roast":{"price":4,"stack":8,"healthPct":8.5},"fresh_fish":{"price":4,"stack":8,"healthPct":4},"wayleaf":{"price":3,"stack":8},"timber":{"price":3,"stack":8},"iron_ore":{"price":3,"stack":8},"berry_seed":{"price":3,"stack":8},"linen_wrap":{"price":10,"stack":8},"herb_tonic":{"price":10,"stack":8},"alder_plank":{"price":3,"stack":8},"iron_boots":{"price":20,"quality":0,"Health":8,"Armor":1,"Attack":0},"etched_band":{"price":35,"quality":1,"Health":18,"Armor":0,"Attack":3},"iron_band":{"price":35,"quality":1,"Health":14,"Armor":0,"Attack":3},"field_cloak":{"price":35,"quality":1,"Health":10,"Armor":2,"Attack":0},"grave_charm":{"price":50,"quality":2,"Health":18,"Armor":0,"Attack":0},"medicinal_herb":{"price":8,"stack":1,"heal":50},"unknown_herb":{"price":5,"stack":1},"unknown_armor":{"price":5,"stack":1},"unknown_scroll":{"price":5,"stack":1},"escape_scroll":{"price":30,"stack":1},"conjured_bread":{"price":0,"stack":1,"healthPct":6},"warden_mail":{"price":65,"quality":3,"Health":36,"Armor":4,"Attack":5},"hunter_coat":{"price":50,"quality":2,"Health":22,"Armor":3,"Attack":0},"green_essence":{"price":3,"stack":1},"blue_essence":{"price":3,"stack":1},"purple_essence":{"price":3,"stack":1}},"recipes":{"Cauldron":[{"boar_meat":1},{"fresh_fish":1},{"venison":1},{"crab_meat":1},{"wayleaf":2,"spring_water":1}],"Woodworking":[{"timber":1}],"Anvil":[{"iron_ore":3,"bristly_hide":1}],"Jewelry":[{"iron_ore":3,"timber":1}],"Scribing":[{"wayleaf":3,"linen_scrap":1}],"Runic":[{"iron_band":1,"green_essence":1}],"Sewing":[{"bristly_hide":2,"linen_scrap":2},{"linen_scrap":1,"timber":1}]},"quests":{"orchard":{"goal":10,"qty":3,"coins":40,"xp":240},"bell":{"goal":1,"qty":1,"coins":70,"xp":330},"pass":{"goal":4,"qty":3,"coins":40,"xp":345},"wreck":{"goal":6,"qty":3,"coins":35,"xp":245},"guild":{"goal":5,"qty":2,"coins":80,"levelPct":50},"hoist":{"goal":5,"qty":2,"coins":80,"levelPct":50},"muster":{"goal":3,"qty":1,"coins":155,"levelPct":25,"rewardLevel":21},"works":{"goal":4,"qty":3,"coins":140,"levelPct":25,"rewardLevel":20},"garden":{"goal":6,"qty":2,"coins":130,"levelPct":25,"rewardLevel":19}}};
+// Shared by the game and control-panel.html. Run node tools/balance.cjs after edits.
+const balanceCap=60;
+const rewardTiers=["minion","mob","elite"];
+const balanceStorageKey="aldmere.balance.v1";
+function curveValue(curve,level){
+  return curve.levels[level-1]??Math.round(curve.base+curve.linear*level+curve.quadratic*level*level);
+}
+function rewardPercent(data,level,hand){
+  return level>=hand?100:data.xp.percent[hand-level-1]??0;
+}
+function killReward(data,level,hand,tier){
+  if(hand>=balanceCap)return 0;
+  return Math.round(curveValue(data.xp[tier],level)*rewardPercent(data,level,hand)/100);
+}
+// A large reward can cross several thresholds. Never bank XP above the cap.
+function grantExperience(data,hand,amount,onLevel){
+  if(hand.level>=balanceCap||amount<=0)return 0;
+  hand.xp+=amount;
+  while(hand.level<balanceCap){
+    const required=curveValue(data.xp.next,hand.level);
+    if(hand.xp<required)break;
+    hand.xp-=required;
+    hand.level++;
+    onLevel?.();
+  }
+  if(hand.level===balanceCap){amount-=hand.xp;hand.xp=0;}
+  return amount;
+}
+function handStats(role,level){
+  const steps=level-1;
+  return {maxHp:role.health+role.healthPerLevel*steps,maxMana:role.resource+role.resourcePerLevel*steps,
+    dmgMin:role.min+role.minPerLevel*steps,dmgMax:role.max+role.maxPerLevel*steps};
+}
+function enemyStats(data,level,type,champion=false){
+  const e=data.enemy;
+  const hp=Math.max(1,Math.round((e.health+e.healthPerLevel*(level-1))*(type?.hp??1)));
+  const damage=(e.damage+e.damagePerLevel*(level-1))*(type?.dmg??1);
+  return {hp:champion?Math.round(hp*e.championHealth):hp,damage:champion?damage*e.championDamage:damage};
+}
+function fallLoss(fall,hp,distance,mounted){
+  if(mounted)distance/=fall.mountedFactor;
+  // Treat floating-point roundoff at an exact mounted threshold as equality.
+  if(distance<=fall.safe+1e-10)return 0;
+  if(distance>=fall.lethal-1e-10)return hp;
+  return Math.max(1,Math.floor(hp*Math.min(1,(distance-fall.safe)/(fall.lethal-fall.safe))));
+}
+function balancePrice(data,node,spent){
+  return node.price??(data.economy.perPoint*node.points+data.economy.perSpent*spent);
+}
+function scaledSpell(skill,level){
+  return {min:skill.min+skill.minPerLevel*level,max:skill.max+skill.maxPerLevel*level};
+}
+function wornStats(item,wear){
+  return Object.fromEntries(["Health","Attack","Armor"].filter(key=>item[key]>0)
+    .map(key=>[key,Math.round(item[key]*(1-wear/4))]));
+}
+function balanceRepair(data,item,wear){
+  return (item.quality+1)*wear*data.economy.repairRate;
+}
+// Use exactly the shipped keys and arrays. Neither imports nor formula inputs execute code.
+function balanceLimits(path){
+  const key=path.split(".").pop();
+  const integer=(min=0,max=1000000)=>({min,max,integer:true});
+  if(path.includes(".levels."))return {...integer(path.startsWith("xp.next.")?1:0,1e9),nullable:true};
+  if(path.startsWith("xp.percent."))return {min:0,max:100};
+  if(key==="price")return {...integer(),nullable:path.startsWith("skills.")};
+  if(key==="quality")return integer(0,3);
+  if(key==="points"||key==="ranks")return integer(1,99);
+  if(key==="rewardLevel")return integer(1,balanceCap);
+  if(path.startsWith("recipes.")||["goal","qty","stack","stackFactor","wearHits","pressure","reloadEvery","health","resource","stamina","limit"].includes(key))return integer(1);
+  if(/Pct$/.test(key))return {min:0,max:100};
+  if(["base","linear","quadratic"].includes(key))return {min:-100000,max:100000};
+  if(["speed","dualSpeed","atkSpeed","buildSeconds","mountedFactor","range","radius","hp","mult","duration","championHealth"].includes(key))return {min:.01,max:10000};
+  if(key==="cast"&&path.includes("exchange"))return {min:.01,max:10000};
+  if(/^(quests|rewards|economy)\./.test(path)&&!["randomPerLevel","copperPerLevel"].includes(key)||
+    /^(Health|Armor|Attack|heal|mana|power|coins|copper|copperPerLevel|discoveryFactor|healthPerLevel|resourcePerLevel|absorb|absorbPerLevel|burn|burnPerLevel)$/.test(key))return integer();
+  return {min:0,max:100000};
+}
+function validateBalance(data,reference){
+  function visit(value,original,path){
+    const fail=reason=>{throw Error((path||"Balance file")+" "+reason);};
+    if(path==="version"||path==="format"){
+      if(value!==original)fail("does not match this version of Aldmere.");
+    }else if(typeof original==="string"){
+      if(!rewardTiers.includes(value))fail("needs a valid XP tier.");
+    }else if(original!==null&&typeof original==="object"){
+      if(!value||typeof value!=="object"||Array.isArray(value)!==Array.isArray(original)||
+        Object.keys(value).length!==Object.keys(original).length)fail("has missing or unexpected entries.");
+      for(const k of Object.keys(original)){
+        if(!Object.hasOwn(value,k))fail("is missing "+k+".");
+        visit(value[k],original[k],path?path+"."+k:k);
+      }
+    }else{
+      const {nullable,integer,min,max}=balanceLimits(path);
+      if(nullable&&value===null)return;
+      if(!Number.isFinite(value)||integer&&!Number.isSafeInteger(value)||value<min||value>max)
+        fail("must be "+(integer?"a whole number":"a number")+" from "+min+" to "+max+".");
+    }
+  }
+  visit(data,reference,"");
+  if(data.fall.safe>=data.fall.lethal)throw Error("Lethal distance must exceed safe distance.");
+  if(data.combat.missPct+data.combat.dodgePct>100)throw Error("Miss and dodge cannot exceed 100% combined.");
+  for(let level=1;level<=balanceCap;level++){
+    for(const key of ["next",...rewardTiers]){
+      const n=curveValue(data.xp[key],level);
+      if(n<(key==="next"?1:0)||n>1e9)throw Error("Check "+key+" XP at level "+level+".");
+    }
+    for(const [role,c] of Object.entries(data.classes)){
+      const stats=handStats(c,level);
+      if(stats.dmgMin>stats.dmgMax)throw Error(role+" minimum damage exceeds maximum at level "+level+".");
+    }
+    for(const id of ["bolt","shard","nova"]){
+      const {min,max}=scaledSpell(data.skills.wizard[id],level);
+      if(min>max)throw Error(id+" minimum damage exceeds maximum at level "+level+".");
+    }
+  }
+  return data;
+}
+
+// END BALANCE RULES
+// BEGIN BALANCE CATALOG
+const catalog={"items":{"dagger":{"name":"Dagger","type":"Weapon","hands":1},"sword":{"name":"Sword","type":"Weapon","hands":1},"axe":{"name":"Axe","type":"Weapon","hands":1},"mace":{"name":"Mace","type":"Weapon","hands":1},"shield":{"name":"Shield","type":"Weapon","hands":1},"greatsword":{"name":"Greatsword","type":"Weapon","hands":2},"greataxe":{"name":"Great axe","type":"Weapon","hands":2},"maul":{"name":"Maul","type":"Weapon","hands":2},"spear":{"name":"Spear","type":"Weapon","hands":2},"bow":{"name":"Longbow","type":"Weapon","hands":2},"rifle":{"name":"Rifle","type":"Weapon","hands":2},"pistol":{"name":"Pistol","type":"Weapon","hands":1},"wand":{"name":"Wand","type":"Weapon","hands":1},"camp_token":{"name":"Wayfarer’s Token","type":"Gear","slot":"Trinket"},"camp_cloak":{"name":"Camp Cloak","type":"Gear","slot":"Cloak"},"trail_boots":{"name":"Trail Boots","type":"Gear","slot":"Boots"},"bristly_hide":{"name":"Bristly Hide","type":"Material"},"wolf_pelt":{"name":"Wolf Pelt","type":"Material"},"sharp_fang":{"name":"Sharp Fang","type":"Material"},"mangy_pelt":{"name":"Mangy Pelt","type":"Material"},"bear_claw":{"name":"Bear Claw","type":"Material"},"thick_bear_hide":{"name":"Thick Bear Hide","type":"Material"},"curled_ram_horn":{"name":"Curled Ram Horn","type":"Material"},"coarse_wool":{"name":"Coarse Wool","type":"Material"},"crab_meat":{"name":"Crab Meat","type":"Food"},"smouldering_fang":{"name":"Smouldering Fang","type":"Material"},"ashen_hide":{"name":"Ashen Hide","type":"Material"},"antler_shard":{"name":"Antler Shard","type":"Material"},"venison":{"name":"Venison","type":"Food"},"snow_lynx_pelt":{"name":"Snow Lynx Pelt","type":"Material"},"feline_claw":{"name":"Feline Claw","type":"Material"},"basilisk_scale":{"name":"Basilisk Scale","type":"Material"},"stony_eye":{"name":"Stony Eye","type":"Material"},"chitin_plate":{"name":"Chitin Plate","type":"Material"},"bog_ichor":{"name":"Bog Ichor","type":"Material"},"salamander_scale":{"name":"Salamander Scale","type":"Material"},"fire_gland":{"name":"Fire Gland","type":"Material"},"linen_scrap":{"name":"Linen Scrap","type":"Material"},"tarnished_ring":{"name":"Tarnished Ring","type":"Gear","slot":"Ring"},"stale_bread":{"name":"Stale Bread","type":"Food"},"copper_buckle":{"name":"Copper Buckle","type":"Material"},"worn_map_fragment":{"name":"Worn Map Fragment","type":"Miscellaneous"},"red_apple":{"name":"Red Apple","type":"Food"},"bone_fragments":{"name":"Bone Fragments","type":"Material"},"grave_dust":{"name":"Grave Dust","type":"Material"},"rusted_locket":{"name":"Rusted Locket","type":"Gear","slot":"Necklace"},"ember_shard":{"name":"Ember Shard","type":"Material"},"sulfur_lump":{"name":"Sulfur Lump","type":"Material"},"elemental_mote":{"name":"Elemental Mote","type":"Material"},"glimmering_stone":{"name":"Glimmering Stone","type":"Material"},"giant_toenail":{"name":"Giant's Toenail","type":"Material"},"frozen_heart_shard":{"name":"Frozen Heart Shard","type":"Material"},"boar_meat":{"name":"Raw boar meat","type":"Food"},"berries":{"name":"Bramble berries","type":"Food"},"spring_water":{"name":"Spring water","type":"Food"},"hearth_roast":{"name":"Hearth roast","type":"Food"},"fresh_fish":{"name":"Fresh river fish","type":"Food"},"wayleaf":{"name":"Wayleaf","type":"Material"},"timber":{"name":"Alder timber","type":"Material"},"iron_ore":{"name":"Iron ore","type":"Material"},"berry_seed":{"name":"Bramble seed","type":"Material"},"linen_wrap":{"name":"Linen splint","type":"Remedy"},"herb_tonic":{"name":"Wayleaf tonic","type":"Remedy"},"alder_plank":{"name":"Alder plank","type":"Material"},"iron_boots":{"name":"Iron boots","type":"Gear","slot":"Boots"},"etched_band":{"name":"Etched iron band","type":"Gear","slot":"Ring"},"iron_band":{"name":"Hammered iron band","type":"Gear","slot":"Ring"},"field_cloak":{"name":"Hide-lined cloak","type":"Gear","slot":"Cloak"},"grave_charm":{"name":"Silent bell","type":"Gear","slot":"Trinket"},"medicinal_herb":{"name":"Silverleaf","type":"Medicine"},"unknown_herb":{"name":"Unidentified herb","type":"Unknown"},"unknown_armor":{"name":"Unidentified coat","type":"Unknown"},"unknown_scroll":{"name":"Sealed scroll","type":"Unknown"},"escape_scroll":{"name":"Scroll of Escape","type":"Scroll"},"conjured_bread":{"name":"Conjured bread","type":"Food"},"warden_mail":{"name":"Warden’s hauberk","type":"Gear","slot":"Chest"},"hunter_coat":{"name":"Wayfarer’s coat","type":"Gear","slot":"Chest"},"green_essence":{"name":"Green essence","type":"Material"},"blue_essence":{"name":"Blue essence","type":"Material"},"purple_essence":{"name":"Purple essence","type":"Material"}},"enemies":{"boar":{"name":"Wild Boar","family":"Beast"},"wolf_young":{"name":"Young Wolf","family":"Beast"},"wolf":{"name":"Timber Wolf","family":"Beast"},"frostwolf":{"name":"Rimefang Wolf","family":"Beast"},"jackal":{"name":"Dust Jackal","family":"Beast"},"bear":{"name":"Thornhide Bear","family":"Beast"},"ram":{"name":"Crag Ram","family":"Beast"},"crab":{"name":"Shore Crab","family":"Beast"},"hound":{"name":"Magma Hound","family":"Elemental"},"goblin":{"name":"Mossfang Goblin","family":"Humanoid"},"goblin_hexer":{"name":"Goblin Hexer","family":"Humanoid"},"bandit":{"name":"Redmask Bandit","family":"Humanoid"},"bandit_thug":{"name":"Bandit Thug","family":"Humanoid"},"skeleton":{"name":"Restless Bones","family":"Undead"},"imp":{"name":"Cinder Imp","family":"Demon"},"lurker":{"name":"Bog Lurker","family":"Humanoid"},"brute":{"name":"Stonegrave Brute","family":"Giant"},"troll":{"name":"Frostmaw Troll","family":"Humanoid"},"stag":{"name":"Glade Stag","family":"Beast"},"lynx":{"name":"Snow Lynx","family":"Beast"},"basilisk":{"name":"Dune Basilisk","family":"Beast"},"crawler":{"name":"Bog Crawler","family":"Beast"},"salamander":{"name":"Magma Salamander","family":"Elemental"},"cultist":{"name":"Ashen Zealot","family":"Humanoid"},"deserter":{"name":"Kingsguard Deserter","family":"Humanoid"},"ghoul":{"name":"Grave Ghoul","family":"Undead"},"kobold":{"name":"Deepdelve Kobold","family":"Humanoid"},"tidecaller":{"name":"Gillmen Tidecaller","family":"Humanoid"},"drowned":{"name":"Drowned Deckhand","family":"Undead"},"nomad":{"name":"Sand Nomad","family":"Humanoid"},"hag":{"name":"Bog Hag","family":"Humanoid"},"frost_giant":{"name":"Frost Giant","family":"Giant"},"den_keeper":{"name":"Old Bristletusk","family":"Beast"},"grave_reader":{"name":"Merren, the Grave-Reader","family":"Humanoid"},"ash_warden":{"name":"The Ash Warden","family":"Giant"},"golem":{"name":"Brass Golem","family":"Construct"},"ghost":{"name":"Muster Ghost","family":"Undead"},"necromancer":{"name":"Ossuary Necromancer","family":"Humanoid"},"sprite":{"name":"Amberleaf Sprite","family":"Humanoid"},"marsh_frog":{"name":"Moss Frog","family":"Beast"},"druid":{"name":"Briar Druid","family":"Humanoid"},"werewolf":{"name":"Moon Wolf","family":"Beast"},"vampire_bat":{"name":"Vampire Bat","family":"Beast"},"wyvern":{"name":"Rime Wyvern","family":"Beast"},"snow_wyrm":{"name":"Snow Wyrm","family":"Elemental"}},"skills":{"soldier":{"strike":{"name":"Cleave","passive":false},"throw":{"name":"Throw","passive":false},"edge":{"name":"Honed edge","passive":true},"whirl":{"name":"Whirlwind","passive":false},"charge":{"name":"Charge","passive":false},"retaliate":{"name":"Retaliation","passive":false},"riposte":{"name":"Quick riposte","passive":true},"guard":{"name":"Ready guard","passive":true}},"ranger":{"stealth":{"name":"Stealth","passive":false},"steal":{"name":"Pickpocket","passive":false},"strike":{"name":"Aimed shot","passive":false},"trap":{"name":"Set snare","passive":false},"trail":{"name":"Trail runner","passive":true},"stride":{"name":"Long stride","passive":true},"climber":{"name":"Sure footing","passive":true}},"wizard":{"bolt":{"name":"Fireball","passive":false},"shard":{"name":"Frostbolt","passive":false},"nova":{"name":"Frost Nova","passive":false},"polymorph":{"name":"Polymorph","passive":false},"longHex":{"name":"Lasting form","passive":true},"deepHex":{"name":"Deep enchantment","passive":true},"ward":{"name":"Arcane Ward","passive":false},"armor":{"name":"Mage Armor","passive":false},"conjure":{"name":"Conjure provisions","passive":false},"exchange":{"name":"Exchange","passive":false}}},"quests":{"orchard":{"name":"The broken orchard fence","item":"hearth_roast"},"bell":{"name":"A bell beneath the graves","item":"grave_charm"},"pass":{"name":"The missing letters","item":"hearth_roast"},"wreck":{"name":"A tide of claws","item":"spring_water"},"guild":{"name":"The counterfeit charter","item":"linen_wrap"},"hoist":{"name":"The silent hoist","item":"linen_wrap"},"muster":{"name":"The last roll call","item":"iron_band"},"works":{"name":"The runaway foundry","item":"iron_ore"},"garden":{"name":"The blighted harvest","item":"herb_tonic"}},"recipes":{"Cauldron":["hearth_roast","hearth_roast","hearth_roast","hearth_roast","herb_tonic"],"Woodworking":["alder_plank"],"Anvil":["iron_boots"],"Jewelry":["iron_band"],"Scribing":["escape_scroll"],"Runic":["etched_band"],"Sewing":["field_cloak","linen_wrap"]},"zones":{"greenhollow":{"name":"Greenhollow","levels":[1,10],"units":[["boar",1],["boar",1],["boar",1],["boar",1],["boar",3],["boar",1],["boar",1],["wolf_young",3],["boar",2],["boar",2],["boar",1],["boar",3],["boar",1],["boar",2],["boar",3],["boar",2],["boar",4],["boar",3],["boar",4],["boar",4],["boar",5],["boar",5],["boar",3],["boar",4],["goblin",4],["goblin",5],["goblin",3],["goblin",5],["goblin",3],["goblin",5],["goblin",6],["goblin_hexer",6],["goblin",5],["goblin",4],["skeleton",6],["skeleton",5],["skeleton",6],["wolf",8],["wolf",6],["wolf",7],["wolf",7],["wolf",7],["kobold",7],["goblin",7],["goblin",8],["goblin",7],["goblin",8],["bandit",10],["bandit",10],["bandit",9],["bandit",10],["bandit",10],["skeleton",10],["goblin_hexer",9],["goblin_hexer",9],["goblin_hexer",10],["goblin_hexer",10],["den_keeper",4],["grave_reader",4],["ash_warden",10]]},"brine":{"name":"Brinehook","levels":[10,18],"units":[["bandit",10],["crab",12],["crab",12],["crab",10],["bandit",12],["bandit",11],["bandit",13],["bandit",12],["bandit",13],["bandit",12],["crab",15],["crab",14],["bandit",15],["crab",14],["bandit",15],["tidecaller",14],["tidecaller",16],["tidecaller",14],["tidecaller",16],["tidecaller",15],["lurker",17],["lurker",16],["lurker",15],["lurker",16],["lurker",15],["tidecaller",18],["tidecaller",17],["tidecaller",17],["drowned",17],["tidecaller",16]]},"millbrook":{"name":"Millbrook","levels":[1,60],"units":[["bandit",null],["bandit_thug",null],["bandit_thug",null],["bandit",null],["bandit",null],["bandit_thug",null],["bandit",null],["bandit",null],["bandit",null],["bandit_thug",null],["skeleton",null],["skeleton",null],["skeleton",null],["skeleton",null],["skeleton",null],["bandit",null],["bandit",null],["bandit_thug",null],["bandit_thug",null],["bandit_thug",null]]},"goldenreach":{"name":"Goldenreach","levels":[19,26],"units":[["boar",20],["boar",20],["boar",21],["boar",19],["boar",21],["deserter",19],["bandit",19],["deserter",19],["bandit",21],["deserter",21],["deserter",23],["bandit",22],["deserter",21],["bandit",23],["bandit",21],["goblin_hexer",24],["goblin_hexer",24],["goblin",24],["goblin_hexer",23],["goblin",24],["wolf",23],["wolf",23],["wolf",23],["wolf",25],["wolf",25],["deserter",24],["bandit",26],["bandit",24],["bandit",25],["deserter",25]]},"wreckers":{"name":"Gullcrag","levels":[26,34],"units":[["kobold",26],["kobold",26],["kobold",27],["kobold",27],["kobold",26],["bandit",28],["bandit",30],["bandit",29],["bandit",30],["bandit",28],["troll",32],["kobold",30],["kobold",31],["kobold",31],["troll",32],["lynx",31],["lynx",33],["lynx",33],["lynx",32],["lynx",32],["kobold",34],["troll",34],["kobold",32],["kobold",33],["kobold",32]]},"longstrand":{"name":"Longstrand","levels":[18,30],"units":[["nomad",20],["jackal",19],["nomad",19],["nomad",20],["nomad",20],["kobold",19],["kobold",20],["kobold",21],["kobold",20],["kobold",19],["jackal",21],["jackal",22],["jackal",22],["jackal",22],["jackal",21],["crawler",23],["crawler",24],["crawler",25],["crawler",25],["crawler",25],["nomad",24],["jackal",24],["nomad",24],["jackal",24],["jackal",25],["nomad",25],["nomad",26],["nomad",27],["nomad",25],["nomad",27],["basilisk",28],["basilisk",29],["basilisk",27],["basilisk",27],["basilisk",28],["jackal",29],["jackal",29],["nomad",28],["nomad",28],["nomad",28]]},"vesper":{"name":"Vesper","levels":[45,48],"units":[["ghoul",47],["cultist",45],["cultist",45],["ghoul",46],["cultist",45],["cultist",47],["cultist",45],["ghoul",47],["cultist",46],["cultist",46],["cultist",48],["cultist",48],["cultist",46],["cultist",46],["ghoul",47],["ghoul",47],["cultist",47],["ghoul",48],["ghoul",47],["ghoul",48],["brute",48],["brute",48]]},"cairnmoor":{"name":"Cairnmoor","levels":[30,39],"units":[["ram",30],["ram",30],["ram",30],["bandit",31],["ram",30],["hag",32],["hag",31],["hag",31],["hag",32],["hag",32],["bandit",33],["ram",35],["bandit",33],["ram",34],["bandit",33],["troll",37],["troll",37],["troll",36],["troll",37],["troll",35],["brute",38],["brute",39],["brute",37],["brute",38],["brute",38]]},"greymist":{"name":"Greymist","levels":[30,38],"units":[["drowned",31],["drowned",30],["tidecaller",31],["drowned",30],["tidecaller",30],["troll",31],["troll",33],["troll",32],["troll",31],["troll",33],["tidecaller",35],["tidecaller",33],["drowned",33],["drowned",35],["drowned",35],["tidecaller",37],["drowned",37],["tidecaller",36],["tidecaller",36],["drowned",37],["frostwolf",37],["frostwolf",37],["frostwolf",36],["frostwolf",36],["frostwolf",37]]},"rift":{"name":"Blackrift","levels":[40,50],"units":[["brute",42],["brute",41],["kobold",42],["kobold",40],["brute",40],["brute",42],["kobold",44],["kobold",44],["brute",43],["kobold",43],["cultist",46],["cultist",44],["cultist",44],["cultist",45],["cultist",44],["troll",48],["troll",48],["troll",46],["troll",46],["troll",46],["hound",50],["hound",49],["hound",48],["hound",50],["hound",49]]},"rimewatch":{"name":"Rimewatch","levels":[42,49],"units":[["frostwolf",42],["frost_giant",43],["frostwolf",42],["frost_giant",42],["frost_giant",44],["frost_giant",44],["frostwolf",45],["frostwolf",43],["frost_giant",43],["frost_giant",44],["kobold",44],["kobold",46],["kobold",46],["kobold",45],["kobold",44],["wyvern",45],["wyvern",47],["snow_wyrm",46],["snow_wyrm",48],["snow_wyrm",46],["snow_wyrm",49],["snow_wyrm",48],["wyvern",49]]},"amberleaf":{"name":"Amberleaf","levels":[20,30],"units":[["marsh_frog",22],["marsh_frog",22],["marsh_frog",20],["marsh_frog",20],["sprite",21],["sprite",21],["marsh_frog",23],["marsh_frog",23],["sprite",22],["marsh_frog",22],["marsh_frog",24],["marsh_frog",22],["marsh_frog",23],["marsh_frog",22],["marsh_frog",24],["marsh_frog",24],["marsh_frog",26],["marsh_frog",25],["marsh_frog",25],["marsh_frog",24],["lynx",25],["stag",26],["lynx",26],["stag",25],["stag",27],["sprite",26],["hag",26],["sprite",26],["hag",26],["hag",26],["troll",28],["troll",28],["troll",28],["troll",30],["troll",29]]},"frostpeak":{"name":"Frostpeak","levels":[1,10],"units":[["ram",2],["ram",3],["ram",3],["ram",3],["ram",2],["wolf_young",2],["wolf_young",1],["wolf_young",2],["wolf_young",1],["wolf_young",2],["kobold",3],["kobold",5],["kobold",4],["kobold",3],["kobold",3],["ram",5],["frostwolf",6],["frostwolf",5],["ram",5],["ram",6],["frostwolf",7],["frostwolf",6],["frostwolf",5],["frostwolf",7],["frostwolf",7],["ram",7],["ram",7],["frostwolf",7],["frostwolf",7],["frostwolf",7],["kobold",8],["kobold",8],["kobold",9],["kobold",7],["kobold",8],["goblin_hexer",8],["goblin_hexer",9],["goblin_hexer",9],["goblin",8],["goblin",10],["frostwolf",9],["frostwolf",9],["frostwolf",9],["frostwolf",9],["frostwolf",9]]},"russet":{"name":"Russet Fell","levels":[10,14],"units":[["wolf",12],["lynx",11],["wolf",10],["lynx",11],["lynx",12],["lynx",12],["wolf",12],["wolf",11],["lynx",11],["lynx",13],["goblin",13],["goblin",12],["goblin",13],["goblin",14],["goblin",13],["lynx",14],["wolf",13],["lynx",14],["lynx",13],["wolf",14]]},"hrimstead":{"name":"Hrimstead","levels":[1,60],"units":[["deserter",null],["deserter",null],["bandit",null],["deserter",null],["deserter",null],["kobold",null],["kobold",null],["kobold",null],["kobold",null],["kobold",null],["deserter",null],["bandit",null],["bandit",null],["deserter",null],["bandit",null],["deserter",null],["bandit",null],["deserter",null],["deserter",null],["bandit",null]]},"pinehollow":{"name":"Pinehollow","levels":[14,20],"units":[["bear",16],["bear",16],["bear",14],["bear",15],["wolf",15],["wolf",15],["wolf",17],["wolf",17],["wolf",16],["bear",15],["kobold",18],["kobold",17],["kobold",16],["kobold",18],["kobold",17],["bear",18],["bear",17],["bear",18],["wolf",17],["wolf",17],["troll",19],["troll",18],["troll",19],["troll",18],["troll",20]]},"copper":{"name":"Copper Sound","levels":[21,29],"units":[["deserter",22],["deserter",21],["kobold",22],["deserter",21],["deserter",21],["deserter",24],["deserter",24],["deserter",22],["deserter",24],["deserter",24],["tidecaller",25],["tidecaller",25],["tidecaller",26],["tidecaller",24],["tidecaller",24],["kobold",27],["deserter",27],["deserter",27],["kobold",25],["deserter",26],["brute",29],["brute",28],["brute",27],["brute",29],["brute",29]]},"stonegrave":{"name":"Stonegrave","levels":[30,40],"units":[["ghoul",30],["ghoul",30],["skeleton",32],["skeleton",31],["skeleton",32],["deserter",32],["deserter",34],["deserter",32],["deserter",34],["deserter",33],["skeleton",36],["ghoul",34],["ghoul",36],["ghoul",35],["ghoul",35],["brute",37],["brute",36],["brute",37],["brute",38],["brute",36],["skeleton",38],["ghoul",39],["ghoul",38],["skeleton",39],["ghoul",38]]},"giantsteps":{"name":"Giantsteps","levels":[39,47],"units":[["troll",39],["troll",39],["brute",40],["brute",39],["brute",40],["troll",42],["troll",43],["troll",41],["troll",42],["troll",42],["ram",44],["ram",43],["ram",43],["ram",42],["ram",44],["brute",44],["troll",45],["troll",45],["brute",44],["troll",45],["troll",46],["brute",47],["troll",47],["troll",46],["brute",45]]},"chalk":{"name":"White Scar","levels":[31,38],"units":[["ram",32],["ram",32],["goblin",31],["ram",31],["goblin",32],["deserter",34],["deserter",32],["deserter",33],["deserter",34],["deserter",33],["ram",34],["ram",34],["goblin",34],["ram",36],["goblin",36],["goblin",37],["goblin",36],["goblin",37],["goblin",37],["goblin",36]]},"whisperwood":{"name":"Deepwood","levels":[38,46],"units":[["wolf",38],["wolf",39],["wolf",38],["bear",38],["bear",40],["bear",39],["wolf",39],["wolf",39],["bear",39],["wolf",40],["goblin_hexer",41],["goblin_hexer",41],["goblin_hexer",42],["goblin_hexer",40],["goblin_hexer",41],["stag",43],["stag",42],["stag",44],["stag",44],["stag",42],["druid",44],["druid",46],["druid",44],["druid",44],["druid",45]]},"ashfall":{"name":"Ashfall","levels":[48,55],"units":[["imp",50],["hound",48],["hound",48],["hound",48],["imp",48],["hound",51],["hound",49],["imp",49],["imp",49],["hound",50],["ghoul",50],["ghoul",51],["ghoul",52],["ghoul",50],["ghoul",52],["hound",52],["imp",52],["imp",52],["imp",53],["imp",54],["cultist",55],["salamander",55],["salamander",55],["cultist",54],["cultist",55]]},"cinder":{"name":"Emberfang","levels":[54,60],"units":[["hound",54],["hound",55],["salamander",54],["hound",55],["hound",54],["salamander",56],["salamander",55],["hound",56],["salamander",54],["salamander",54],["hound",56],["salamander",55],["salamander",55],["hound",56],["salamander",55],["salamander",57],["salamander",55],["hound",57],["hound",55],["hound",56],["imp",56],["imp",58],["imp",57],["imp",57],["imp",58],["salamander",56],["salamander",58],["salamander",56],["hound",58],["salamander",58],["cultist",59],["cultist",58],["cultist",58],["cultist",57],["cultist",58],["salamander",60],["salamander",59],["salamander",58],["hound",60],["hound",59],["salamander",59],["salamander",59],["salamander",60],["hound",59],["salamander",59],["cultist",60],["brute",60],["brute",60],["cultist",60],["brute",60]]},"sulphur":{"name":"Sulphur","levels":[44,50],"units":[["basilisk",46],["basilisk",44],["basilisk",45],["basilisk",45],["crawler",45],["crawler",46],["crawler",47],["basilisk",46],["basilisk",47],["basilisk",47],["basilisk",47],["basilisk",48],["basilisk",46],["basilisk",47],["crawler",47],["salamander",50],["salamander",50],["salamander",50],["salamander",49],["salamander",49]]},"redrock":{"name":"Redrock","levels":[28,35],"units":[["nomad",30],["nomad",28],["jackal",29],["jackal",28],["nomad",30],["jackal",32],["jackal",31],["jackal",32],["jackal",32],["jackal",30],["kobold",33],["kobold",33],["kobold",33],["kobold",33],["kobold",32],["brute",34],["brute",34],["brute",34],["brute",33],["brute",35]]},"mirefen":{"name":"Mirefen","levels":[22,35],"units":[["marsh_frog",22],["marsh_frog",24],["marsh_frog",24],["lurker",24],["lurker",22],["marsh_frog",25],["marsh_frog",25],["marsh_frog",24],["lurker",24],["marsh_frog",24],["lurker",24],["lurker",25],["marsh_frog",24],["lurker",24],["marsh_frog",24],["hag",27],["hag",26],["hag",27],["hag",27],["hag",27],["skeleton",28],["skeleton",28],["skeleton",28],["skeleton",28],["skeleton",27],["drowned",29],["drowned",29],["drowned",28],["drowned",28],["drowned",27],["troll",28],["troll",29],["troll",29],["troll",29],["troll",30],["cultist",31],["cultist",29],["cultist",29],["cultist",31],["cultist",31],["ghoul",30],["ghoul",30],["ghoul",30],["ghoul",31],["ghoul",30],["kobold",31],["kobold",33],["kobold",33],["kobold",32],["kobold",33],["basilisk",33],["basilisk",35],["basilisk",35],["basilisk",35],["basilisk",35]]},"canopy":{"name":"Rainveil","levels":[50,56],"units":[["basilisk",52],["troll",52],["troll",50],["basilisk",50],["troll",51],["troll",52],["troll",53],["basilisk",53],["basilisk",52],["troll",52],["druid",54],["druid",52],["druid",54],["druid",54],["druid",54],["troll",53],["troll",54],["basilisk",53],["troll",55],["troll",55],["sprite",56],["sprite",55],["sprite",55],["sprite",55],["imp",55]]},"nightwood":{"name":"Nightwood","levels":[35,40],"units":[["werewolf",35],["werewolf",37],["vampire_bat",37],["vampire_bat",36],["vampire_bat",35],["bear",37],["bear",36],["bear",38],["bear",38],["boar",37],["vampire_bat",39],["werewolf",39],["werewolf",39],["werewolf",38],["vampire_bat",37],["druid",39],["druid",38],["werewolf",38],["werewolf",39],["werewolf",38]]},"quartz":{"name":"Glassworks","levels":[38,46],"units":[["kobold",39],["brute",40],["brute",39],["kobold",38],["brute",38],["brute",41],["brute",39],["kobold",39],["brute",41],["kobold",40],["brute",41],["kobold",42],["kobold",41],["brute",43],["brute",43],["golem",43],["golem",43],["golem",43],["golem",44],["golem",45],["kobold",46],["brute",44],["kobold",44],["brute",46],["kobold",44]]},"blackwater":{"name":"Blackwater","levels":[35,42],"units":[["hag",37],["lurker",35],["lurker",37],["hag",36],["hag",36],["hag",37],["lurker",38],["lurker",37],["hag",38],["lurker",38],["drowned",40],["drowned",40],["drowned",40],["drowned",40],["drowned",38],["lurker",41],["lurker",41],["lurker",40],["hag",40],["lurker",41]]},"brightwater":{"name":"Brightwater","levels":[13,19],"units":[["sprite",14],["sprite",13],["stag",14],["stag",13],["sprite",14],["marsh_frog",16],["marsh_frog",14],["marsh_frog",16],["marsh_frog",16],["marsh_frog",14],["bandit",15],["bandit",16],["bandit",16],["bandit",16],["bandit",16],["stag",18],["stag",17],["sprite",18],["stag",17],["stag",16],["kobold",18],["kobold",19],["kobold",18],["kobold",17],["kobold",18]]},"meadows":{"name":"Mayfield","levels":[6,12],"units":[["goblin",6],["goblin",8],["goblin",7],["goblin",8],["goblin",8],["boar",7],["goblin",9],["goblin",8],["goblin",9],["goblin",9],["stag",8],["stag",9],["stag",10],["stag",8],["stag",8],["goblin",8],["boar",9],["boar",10],["boar",10],["goblin",10],["wolf",11],["wolf",11],["wolf",9],["wolf",11],["wolf",10],["goblin",11],["boar",12],["goblin",10],["goblin",12],["boar",12],["bandit",11],["bandit",12],["bandit",12],["bandit",12],["bandit",12]]},"bellhaven":{"name":"Bellhaven","levels":[19,22],"units":[["bandit",19],["bandit",20],["bandit",20],["bandit",20],["bandit",21],["bandit",19],["ghoul",21],["crawler",20],["crawler",20],["crawler",20],["ghoul",21],["ghoul",20],["ghoul",20],["ghoul",21],["ghoul",21],["ghoul",20],["golem",22],["golem",20],["golem",22],["golem",21],["sprite",21],["golem",21],["golem",22],["golem",21],["golem",21],["golem",22],["skeleton",21],["skeleton",21],["skeleton",22],["skeleton",21],["ghost",21],["ghost",22],["ghost",22],["ghost",22],["ghost",22],["necromancer",22],["necromancer",22],["necromancer",22],["necromancer",22]]},"silk":{"name":"Silkwood","levels":[12,18],"units":[["bandit",13],["bandit",12],["bandit",12],["lynx",14],["lynx",14],["bandit",13],["lynx",15],["lynx",15],["bandit",14],["lynx",13],["goblin",16],["goblin",17],["goblin",15],["goblin",16],["goblin",17],["hag",18],["hag",16],["hag",17],["hag",18],["hag",18]]},"keys":{"name":"Pearl Keys","levels":[8,13],"units":[["tidecaller",8],["tidecaller",10],["tidecaller",10],["tidecaller",10],["crab",9],["crab",9],["crab",10],["tidecaller",11],["crab",11],["tidecaller",9],["crab",10],["crab",10],["tidecaller",12],["tidecaller",10],["tidecaller",12],["lurker",13],["lurker",11],["lurker",13],["lurker",13]]},"saltwind":{"name":"Saltwind","levels":[0,6],"units":[["crab",1],["crab",1],["crab",1],["crab",1],["crab",3],["crab",3],["crab",3],["crab",1],["crab",3],["crab",3],["lurker",3],["lurker",3],["lurker",4],["lurker",4],["lurker",4],["kobold",4],["kobold",3],["kobold",4],["kobold",4],["kobold",2],["goblin",4],["goblin",3],["goblin",4],["goblin",4],["goblin",5],["tidecaller",5],["tidecaller",4],["tidecaller",5],["tidecaller",6],["tidecaller",4],["bandit",5],["bandit",6],["bandit",6],["bandit",5],["bandit",5]]},"obsidian":{"name":"Obsidian","levels":[48,54],"units":[["hound",50],["imp",48],["hound",48],["imp",50],["imp",49],["imp",49],["hound",50],["imp",50],["imp",49],["imp",50],["cultist",52],["cultist",52],["cultist",51],["cultist",51],["cultist",52],["salamander",52],["salamander",54],["salamander",53],["salamander",53],["salamander",52]]},"loam":{"name":"Loam","levels":[24,34],"units":[["kobold",26],["crawler",25],["crawler",24],["kobold",26],["crawler",26],["crawler",28],["kobold",28],["crawler",26],["kobold",28],["crawler",28],["hag",31],["hag",30],["hag",29],["hag",29],["hag",31],["crawler",32],["crawler",32],["crawler",33],["crawler",32],["kobold",32]]}}};
+// END BALANCE CATALOG
+// BEGIN CLEAR SIMULATION
+function zoneCounts(data,zone,includeWarden){
+  const groups={};
+  for(const [id,level] of zone.units){
+    if(id==="ash_warden"&&!includeWarden)continue;
+    const counts=groups[level??"adaptive"]??={minion:0,mob:0,elite:0};
+    counts[data.enemies[id].tier]++;
+  }
+  return groups;
+}
+function simulateClear(data,groups,startLevel,startXp){
+  const hand={level:startLevel,xp:startXp},log=[];
+  const pending=Object.entries(groups).flatMap(([key,counts])=>rewardTiers.map(tier=>({
+    level:key==="adaptive"?null:Number(key),tier,count:counts[tier]
+  }))).filter(row=>row.count>0);
+  let total=0;
+  while(pending.length){
+    // Re-evaluate Hand-scaled groups after each kill. Break ties by size.
+    pending.sort((a,b)=>(a.level??hand.level)-(b.level??hand.level)||rewardTiers.indexOf(a.tier)-rewardTiers.indexOf(b.tier));
+    const row=pending[0],before=hand.level,level=row.level??before;
+    const base=curveValue(data.xp[row.tier],level);
+    const pct=rewardPercent(data,level,before);
+    const award=killReward(data,level,before,row.tier);
+    const credited=grantExperience(data,hand,award);
+    total+=credited;
+    log.push({level,tier:row.tier,adaptive:row.level===null,before,base,pct,award,credited,total,after:hand.level,xp:hand.xp});
+    if(--row.count===0)pending.shift();
+  }
+  return {...hand,total,log};
+}
+// END CLEAR SIMULATION
+const $=id=>document.getElementById(id);
+const draftKey="aldmere.control-panel.v1";
+const names={soldier:"Warrior",ranger:"Ranger",wizard:"Mage"};
+const colors=["#146d55","#bd6f38","#5e73ac","#956599"];
+const paths={
+ overview:"M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+ xp:"M3 3v18h18M6 17l5-6 3 2 7-9m-6 0h6v6",
+ classes:"M12 3 3 6v6q0 5 9 10 9-5 9-10V6ZM12 7v10M8 11h8",
+ survival:"M2 12h5l3-7 4 14 3-7h5",
+ enemies:"m5 7-3-4 1 7 3 7 6 4 6-4 3-7 1-7-3 4-7-3ZM7 11l3 2m7-2-3 2m-4 4h4",
+ items:"m12 2 9 5v10l-9 5-9-5V7ZM3 7l9 5 9-5M12 12v10m-5-17 9 5",
+ skills:"m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM4 2v4M2 4h4m13 13v5m-2-2h5",
+ economy:"M15 7a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM8 16a7 7 0 1 0 10-9M9 5v4m5 6h3",
+ simulation:"M9 3h6m-5 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8",
+ undo:"M8 5 3 10l5 5M3 10h11q7 0 7 8",
+ redo:"m16 5 5 5-5 5m5-5H10q-7 0-7 8",
+ reset:"M4 4v6h6M4 10a8 8 0 1 1 1 7",
+ load:"M4 15v5h16v-5M12 15V3m-5 5 5-5 5 5",save:"M4 15v5h16v-5M12 3v12m-5-5 5 5 5-5",arrow:"M3 12h17m-6-6 6 6-6 6"
+};
+const icon=id=>`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
+const pages={
+ overview:["Overview","Compare a Hand with the enemies they face at each level."],
+ xp:["Experience","Tune level thresholds, rewards by enemy size and the penalty for fighting weaker opponents."],
+ classes:["Classes","Compare unarmed base stats before equipment, talents and temporary effects."],
+ survival:["Combat & survival","Adjust hit chances, recovery rates, stamina, status effects and falls."],
+ enemies:["Enemies","Assign one XP tier per enemy type. Health and damage scale from the shared enemy curve."],
+ items:["Items & gear","Set copper values, equipment bonuses, weapon profiles and consumable effects."],
+ skills:["Skills & passives","Tune built-in abilities. Names, descriptions and connections belong in the skill constructor."],
+ economy:["Economy & rewards","Check material costs, loot, repairs, quest payouts and non-combat XP."],
+ simulation:["Simulation","Clear a zone from lowest to highest enemy level, recalculating XP after every kill."]
+};
+const groups={overview:"Progression",enemies:"Game data",simulation:"Playtest"};
+const allLevels=Array.from({length:balanceCap},(_,i)=>i+1);
+const cap=s=>s[0].toUpperCase()+s.slice(1);
+const fmt=n=>n.toLocaleString("en-US",{maximumFractionDigits:2});
+const esc=s=>String(s).replaceAll("&","&amp;").replaceAll('"',"&quot;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const get=(data,path)=>path.split(".").reduce((o,k)=>o[k],data);
+const set=(data,path,value)=>{
+  const keys=path.split("."),key=keys.pop();
+  keys.reduce((o,k)=>o[k],data)[key]=value;
+};
+const labels={
+ next:"XP to next level",base:"Constant",linear:"Per level",quadratic:"Per level²",min:"Min damage",max:"Max damage",
+ minPerLevel:"Min gain / level",maxPerLevel:"Max gain / level",healthPerLevel:"HP / level",damagePerLevel:"Damage / level",
+ resourcePerLevel:"Resource / level",health:"Health",hp:"HP ×",dmg:"Damage ×",gearFactor:"Gear bonus ×",damageFactor:"Weapon damage ×",critPct:"Crit chance %",stackFactor:"Stack limit ×",
+ cd:"Cooldown (s)",power:"Resource cost",cast:"Cast (s)",window:"Parry window (s)",mult:"Damage ×",duration:"Duration (s)",range:"Range (m)",radius:"Radius (m)",extraReach:"Extra reach (m)",
+ speedPct:"Speed bonus %",drainFactor:"Stamina cost ×",barrage:"Pistol volley ×",detection:"Detection range ×",burn:"Burn DPS",burnPerLevel:"Burn DPS / level",
+ price:"Copper",perPoint:"Copper / point",perSpent:"Per point spent",startingPoints:"Initial points",
+ safe:"Safe drop (m)",lethal:"Lethal drop (m)",mountedFactor:"Mounted distances ×",restDelay:"Stamina delay (s)",exhaustedRate:"Exhausted / s",staminaRate:"Stamina / s",
+ healthPct:"HP / s (%)",combatHealthPct:"Combat HP / s (%)",manaPct:"Mana / s (%)",combatManaPct:"Combat mana / s (%)",
+ climbDrain:"Climb cost / s",glideDrain:"Glide cost / s",glideOpen:"Open glider",rawRiskPct:"Raw food risk %",poisonDps:"Poison DPS",
+ rageDecay:"Rage loss / s",energyRate:"Energy / s",pressure:"Kills to champion",variancePct:"Damage spread ±%",evadeRegenPct:"Evade HP / s (%)",
+ wearHits:"Hits per wear step",repairRate:"Repair copper ×",dropPct:"Non-beast drop %",secondDropPct:"Second item %",trialCopper:"Talent trial grant",minorXp:"Trail discovery XP",
+ levelPct:"Level XP %",rewardLevel:"XP basis level",goal:"Required kills",qty:"Reward count",xp:"XP",rollCd:"Roll cooldown (s)",globalCd:"Global cooldown (s)",fieldCd:"Field cooldown (s)",
+ dualSpeed:"Dual interval ×",dualDamage:"Dual damage ×",randomPerLevel:"Extra max / level",randomCopper:"Flat extra max",championHealth:"Champion HP ×",championDamage:"Champion damage ×",crushPct:"Crush at +5 / +6 (%)"
+};
+const label=k=>labels[k]??cap(k.replace(/([A-Z])/g," $1").toLowerCase().replace(/ pct$/," %").replace(/ factor$/," ×").replace(/ seconds$/," (s)").replace(/ xp$/," XP"));
+let data=structuredClone(balanceDefaults),page="overview",sub="",level=10,role="soldier",metric="Health",wear=0,spent=0;
+let zone="greenhollow",entry=1,startXp=0,warden=false,custom=null,query="",timer;
+const undo=[],redo=[];
+function note(message,error=false){
+  clearTimeout(timer);$("notice").textContent=message;$("notice").className=error?"error":"";$("notice").hidden=false;
+  timer=setTimeout(()=>$("notice").hidden=true,error?7000:3600);
+}
+function status(message,warning=false){
+  $("status").classList.toggle("warn",warning);
+  $("status").textContent=message;
+  $("undo").disabled=!undo.length;$("redo").disabled=!redo.length;
+}
+function saveDraft(){
+  try{localStorage.setItem(draftKey,JSON.stringify(data));status("Draft saved locally");}
+  catch{status("Unsaved · export JSON",true);}
+}
+function apply(next){
+  validateBalance(next,balanceDefaults);
+  if(JSON.stringify(data)===JSON.stringify(next))return;
+  undo.push(data);if(undo.length>80)undo.shift();
+  redo.length=0;data=next;saveDraft();
+}
+function edit(path,value){
+  const next=structuredClone(data);set(next,path,value);apply(next);
+}
+function historyStep(from,to){
+  if(!from.length)return;
+  to.push(data);data=from.pop();saveDraft();render();
+}
+function field(path,title,placeholder="Auto"){
+  const value=get(data,path),initial=get(balanceDefaults,path),bounds=balanceLimits(path);
+  const props=`data-path="${path}" aria-label="${esc(title)}" title="${esc(title)} · Default ${initial??"automatic"}" class="${initial===value?"":"changed"}"`;
+  if(path.endsWith(".tier"))return `<select ${props}>${options(rewardTiers,value)}</select>`;
+  return `<input type="number" ${props} min="${bounds.min}" max="${bounds.max}" step="${bounds.integer?1:"any"}" ${bounds.nullable?"":"required"} value="${value??""}" placeholder="${placeholder}">`;
+}
+function fields(prefix,keys=Object.keys(get(data,prefix)),context=""){
+  return `<div class="fields">${keys.map(k=>`<label>${label(k)}${field(prefix+"."+k,context+" "+label(k))}</label>`).join("")}</div>`;
+}
+function options(values,value){
+  const pairs=Array.isArray(values)?values.map(v=>[v,cap(v)]):Object.entries(values);
+  return pairs.map(([k,name])=>`<option value="${esc(k)}" ${value===k?"selected":""}>${esc(name)}</option>`).join("");
+}
+function select(id,values,value,title){
+  return `<label>${title}<select id="${id}">${options(values,value)}</select></label>`;
+}
+function number(id,value,min,max,title){
+  return `<label>${title}<input id="${id}" type="number" required min="${min}" max="${max}" step="1" value="${value}"></label>`;
+}
+function tabs(list){
+  if(!list.includes(sub))sub=list[0];
+  return `<div class="tabs">${list.map(t=>`<button data-sub="${t}" class="${sub===t?"on":""}" aria-pressed="${sub===t}">${t}</button>`).join("")}</div>`;
+}
+function table(headers,rows){
+  return `<div class="table"><table><thead><tr>${headers.map(h=>`<th scope="col">${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>${rows.length?"":"<p>No matching entries.</p>"}</div>`;
+}
+function row(values,highlight=false){
+  return `<tr ${highlight?'class="highlight"':""}>${values.map(v=>`<td>${v}</td>`).join("")}</tr>`;
+}
+function box(title,body,help="",action=""){
+  return `<section class="box"><div class="row"><h2>${title}</h2>${action}</div>${help?`<p>${help}</p>`:""}${body}</section>`;
+}
+function metrics(cells){
+  return `<div class="metrics">${cells.map(([k,v,detail])=>`<div><span>${k}</span><b>${v}</b><small>${detail}</small></div>`).join("")}</div>`;
+}
+function jump(to,title){
+  return `<button class="link" data-page="${to}">${title}${icon("arrow")}</button>`;
+}
+function search(){
+  return `<input id="query" type="search" placeholder="Search ${page}…" aria-label="Search ${page}" value="${esc(query)}">`;
+}
+function match(...terms){
+  return terms.join(" ").toLowerCase().includes(query.trim().toLowerCase());
+}
+function preview(){
+  return `<div class="controls"><label class="level">Level <input type="range" id="slider" aria-label="Preview level" min="1" max="60" value="${level}"><input type="number" id="level" required min="1" max="60" value="${level}"></label></div>`;
+}
+// Draw to the measured width so small screens retain readable axis labels.
+let charts=[];
+function chart(series,x=allLevels,axis="Level",focus=level){
+  const id=charts.push({series,x,axis,focus})-1;
+  return `<div class="legend">${series.map(([key],i)=>`<span><i style="--color:${colors[i]}"></i>${key}</span>`).join("")}</div><div class="plot" data-chart="${id}"></div>`;
+}
+function drawCharts(){
+  for(const plot of document.querySelectorAll(".plot")){
+    const {series,x,axis,focus}=charts[+plot.dataset.chart];
+    const w=plot.clientWidth,h=plot.clientHeight,t=14,left=58,right=w-15,bottom=h-28;
+    const high=Math.max(1,...series.flatMap(([,a])=>a)),step=10**Math.floor(Math.log10(high/4));
+    const interval=Math.ceil(high/4/step)*step;
+    const X=i=>left+(right-left)*(x[i]-x[0])/(x.at(-1)-x[0]||1),Y=y=>bottom-(bottom-t)*y/(4*interval);
+    const indices=[0];
+    for(let i=1;i<x.length-1;i++){
+      if(x[i]%10===0&&X(i)-X(indices.at(-1))>=42&&right-X(i)>=38)indices.push(i);
+    }
+    if(x.length>1)indices.push(x.length-1);
+    let svg="";
+    for(let i=0;i<=4;i++){
+      const n=i*interval,y=Y(n);
+      svg+=`<path stroke="#e0e6dd" d="M${left} ${y}H${right}"/><text x="${left-10}" y="${y+4}" text-anchor="end">${n>=10000?fmt(n/1000)+"k":fmt(n)}</text>`;
+    }
+    for(const i of indices)svg+=`<text x="${X(i)}" y="${h-5}" text-anchor="middle">${x[i]}</text>`;
+    for(const [i,[,values]] of series.entries()){
+      svg+=`<path d="M${values.map((v,j)=>`${X(j)} ${Y(v)}`).join("L")}" fill="none" stroke="${colors[i]}" stroke-width="2.6" stroke-linejoin="round"/>`;
+    }
+    plot.innerHTML=`<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="${series.map(s=>s[0]).join(", ")} by ${axis}">${svg}<g></g></svg><div class="tip" hidden></div>`;
+    const marker=plot.querySelector("g"),tip=plot.querySelector(".tip");
+    function cursor(i,show){
+      marker.innerHTML=i<0?"":`<path d="M${X(i)} ${t}V${bottom}" stroke="#476455" stroke-dasharray="3 4"/>`+series.map(([,a],j)=>`<circle cx="${X(i)}" cy="${Y(a[i])}" r="4.3" fill="${colors[j]}" stroke="white" stroke-width="1.6"/>`).join("");
+      tip.hidden=!show;
+      if(show){
+        tip.innerHTML=`<strong>${axis} ${x[i]}</strong>`+series.map(([k,a])=>`<div><b>${fmt(a[i])}</b>${k}</div>`).join("");
+        tip.style.left=Math.max(0,X(i)+tip.offsetWidth+15>w?X(i)-tip.offsetWidth-12:X(i)+12)+"px";
+      }
+    }
+    plot.onpointermove=e=>{
+      const pointer=e.clientX-plot.getBoundingClientRect().left;
+      cursor(x.reduce((best,_,i)=>Math.abs(pointer-X(i))<Math.abs(pointer-X(best))?i:best,0),true);
+    };
+    plot.onpointerleave=()=>cursor(x.indexOf(focus),false);
+    plot.onpointerleave();
+  }
+}
+function classStatsAt(id,l){
+  const c=data.classes[id],s=handStats(c,l);
+  return {...s,low:s.dmgMin*c.damageFactor,high:s.dmgMax*c.damageFactor,regen:s.maxHp*data.recovery.healthPct/100};
+}
+const xpAt=(key,l)=>curveValue(data.xp[key],l);
+function overview(){
+  const stats=classStatsAt(role,level),enemy=enemyStats(data,level);
+  const sets={
+    Health:[["Hand HP",l=>classStatsAt(role,l).maxHp],["Enemy HP",l=>enemyStats(data,l).hp]],
+    Damage:[["Min hit",l=>classStatsAt(role,l).low],["Max hit",l=>classStatsAt(role,l).high],["Enemy hit",l=>enemyStats(data,l).damage]],
+    Recovery:[["Idle HP / s",l=>classStatsAt(role,l).regen]],
+    Experience:[["Next level",l=>xpAt("next",l)],...rewardTiers.map(k=>[cap(k),l=>xpAt(k,l)])]
+  };
+  return `<div class="row">${select("role",names,role,"Class")}${preview()}</div>`+
+    metrics([["Max health",fmt(stats.maxHp),fmt(stats.regen)+" HP / s at rest"],["Base hit",fmt(stats.low)+" – "+fmt(stats.high),"Before weapon bonuses"],["Enemy health",fmt(enemy.hp),fmt(enemy.damage)+" base damage"],["XP to next level",level===60?"Cap":fmt(xpAt("next",level)),fmt(xpAt("mob",level))+" base mob XP"]])+
+    box("Level curves",chart(sets[metric].map(([key,f])=>[key,allLevels.map(f)])),`${names[role]} · Standard enemy with 1× health and damage. Hover over the chart for exact values.`,select("metric",Object.keys(sets),metric,"Show"))+
+    box("Level table",table(["Level","Hand HP","HP / s","Min hit","Max hit","Enemy HP","Enemy hit","Next XP","Mob XP"],allLevels.map(l=>{
+      const c=classStatsAt(role,l),e=enemyStats(data,l);
+      return row([l,...[c.maxHp,c.regen,c.low,c.high,e.hp,e.damage].map(fmt),l===60?"Cap":fmt(xpAt("next",l)),fmt(xpAt("mob",l))],l===level);
+    })),"Base values for all 60 levels. Edit the curves in Classes, Enemies and Experience.",jump("simulation","Simulate a zone"))+
+    box("Using your draft","<p>Changes save in this browser. Gold fields differ from the shipped values. Export JSON, then choose Load balance JSON in the game’s Settings at the Operator. The game reloads with the new numbers. Use defaults there to switch back.</p>");
+}
+function experience(){
+  const nav=tabs(["Level rewards","Level difference"]);
+  if(sub==="Level difference"){
+    const gaps=allLevels.slice(0,-1);
+    return nav+box("XP retained",chart([["Reward %",[100,...data.xp.percent]]],[0,...gaps],"Levels below",-1),
+      "Equal or higher enemies always award 100% of their own level’s value. For lower levels, multiply the base reward by this percentage and round once.")+
+      box("Penalty by level gap",table(["Hand levels ahead","XP retained (%)","Example · 100 XP"],gaps.map(g=>row([g,field("xp.percent."+(g-1),"XP retained at gap "+g),Math.round(data.xp.percent[g-1])]))),"Each difference has its own percentage. Set 0 to stop awarding XP.",jump("simulation","Test a clear"));
+  }
+  const keys=["next",...rewardTiers],title=k=>k==="next"?"XP to next":cap(k);
+  return nav+box("XP by level",chart(keys.map(k=>[title(k),allLevels.map(l=>xpAt(k,l))])),"The threshold belongs to the Hand’s level. Each enemy size reads its own column at the enemy’s level.",jump("simulation","Test a clear"))+
+    box("Curve formulas",table(["Curve","Constant","Per level","Per level²","Manual cells"],keys.map(k=>row([title(k),...["base","linear","quadratic"].map(v=>field(`xp.${k}.${v}`,title(k)+" "+label(v))),data.xp[k].levels.filter(v=>v!==null).length]))),
+      "Round constant + (per level × level) + (per level² × level²). Changing coefficients keeps manual cells.")+
+    box("Level values",table(["Level",...keys.map(title),"Total to reach"],allLevels.map(l=>row([l,...keys.map(k=>field(`xp.${k}.levels.${l-1}`,title(k)+" level "+l,xpAt(k,l))),fmt(allLevels.slice(0,l-1).reduce((s,n)=>s+xpAt("next",n),0))]))),
+      "Type a number to override a generated value. Clear the cell to follow the formula again. Level 60 is the cap. Its threshold is only a basis for scaled rewards.",
+      '<button id="clearCells">Clear overrides</button>');
+}
+function classes(){
+  const keys=["health","healthPerLevel","min","minPerLevel","max","maxPerLevel","resource","resourcePerLevel","stamina","gearFactor","damageFactor","critPct","stackFactor","discoveryFactor","scrollPct","herbPct"];
+  const roles=Object.keys(names);
+  return box("Class comparison",table(["Class","HP","Min hit","Max hit","HP / s","Resource","Stamina"],roles.map(id=>{
+    const s=classStatsAt(id,level);
+    return row([names[id],...[s.maxHp,s.low,s.high,s.regen,s.maxMana,data.classes[id].stamina].map(fmt)]);
+  })),"Base hit includes the class weapon damage multiplier.",preview())+
+  box("Base stats & growth",table(["Stat",...Object.values(names)],keys.map(k=>row([label(k),...roles.map(id=>field(`classes.${id}.${k}`,names[id]+" "+label(k)))]))),
+    "Level 1 value + gain × (level − 1). Gear bonus multiplies health, attack and armor from equipment.")+
+  roles.map(id=>box(names[id]+" · "+({soldier:"Rage",ranger:"Energy",wizard:"Mana"})[id],fields("classes."+id,Object.keys(data.classes[id]).filter(k=>!keys.includes(k)),names[id]))).join("")+
+  box("Talent points",fields("economy",["startingPoints","pointsPerLevel"]),"Initial points + points per level × (level − 1).",jump("skills","Edit talents"));
+}
+function survival(){
+  const nav=tabs(["Recovery","Fall damage","Combat"]);
+  if(sub==="Combat")return nav+box("Attacks & cooldowns",fields("combat"),"Cooldowns are in seconds. A crushing blow can occur when the attacker is 5 or 6 levels higher and is guaranteed at 7 or more. Multipliers use 1 for normal strength.");
+  if(sub==="Fall damage"){
+    const hp=classStatsAt(role,level).maxHp,f=data.fall;
+    const end=Math.ceil(Math.max(f.lethal,f.mountedFactor*f.lethal));
+    const x=Array.from(new Set([...Array.from({length:Math.min(100,end)+1},(_,i)=>Math.round(i*end/Math.min(100,end))),f.safe,f.lethal,f.safe*f.mountedFactor,f.lethal*f.mountedFactor].map(n=>+n.toFixed(5)))).sort((a,b)=>a-b);
+    const series=["On foot","Mounted"].map((k,i)=>[k,x.map(n=>fallLoss(f,hp,n,i))]);
+    return nav+box("Fall thresholds",fields("fall"),"Damage rises linearly from 1 HP just above the safe distance to the Hand’s full maximum HP at the lethal distance.")+
+      box("HP lost by drop distance",`<p>${fmt(hp)} max HP · distance in metres</p>`+chart(series,x,"Drop (m)",-1)+table(["Drop (m)","On foot","Mounted"],x.map((n,i)=>row([fmt(n),...series.map(([,a])=>fmt(a[i]))]))),"",`<div class="controls">${select("role",names,role,"Class")}${preview()}</div>`);
+  }
+  const recovery=["healthPct","combatHealthPct","staminaRate","exhaustedRate","restDelay","climbDrain","glideDrain","glideOpen"];
+  return nav+box("Health & stamina",fields("recovery",recovery),"HP rates are percentages of maximum health per second. Stamina costs and recovery use points per second. Poison blocks regeneration.")+
+    box("Status effects",fields("recovery",Object.keys(data.recovery).filter(k=>!recovery.includes(k))),"Sickness, Well Fed and curse multipliers stack. Set a multiplier to 1 for no effect.")+
+    box("HP restored per second",table(["Level",...Object.values(names)],allLevels.map(l=>row([l,...Object.keys(names).map(id=>fmt(classStatsAt(id,l).regen))]))),"At rest, before conditions or food.");
+}
+function enemies(){
+  return box("Enemy growth",fields("enemy"),"Base stats start at level 1. Champions use elite XP. Pressure counts kills paying 50% or less before a promotion.")+
+    box("Bestiary",table(["Enemy","XP tier","HP ×","Damage ×","Hit (s)","Speed","Aggro (m)","Flee %","HP","Hit","Base XP"],
+      Object.entries(catalog.enemies).filter(([id,t])=>match(id,t.name,t.family,data.enemies[id].tier)).map(([id,t])=>{
+        const type=data.enemies[id],s=enemyStats(data,level,type);
+        return row([`${esc(t.name)}<small>${esc(t.family)}</small>`,...Object.keys(balanceDefaults.enemies[id]).map(k=>field("enemies."+id+"."+k,t.name+" "+label(k))),fmt(s.hp),fmt(s.damage),fmt(xpAt(type.tier,level))]);
+      })),"Hit interval is in seconds. Speed is in metres per second. Zero aggro means passive. Preview columns use the selected level.",`<div class="controls">${search()}${preview()}</div>`);
+}
+function items(){
+  const nav=tabs(["All items","Gear","Weapons","Food & supplies"]);
+  const filtered=Object.entries(catalog.items).filter(([id,t])=>match(id,t.name,t.slot,t.type)&&
+    (sub==="All items"||sub==="Weapons"&&t.type==="Weapon"||sub==="Gear"&&t.type==="Gear"||sub==="Food & supplies"&&!["Gear","Weapon"].includes(t.type)));
+  const gear=sub==="Gear",weapon=sub==="Weapons",food=sub==="Food & supplies";
+  const keys=gear?["price","quality","Health","Attack","Armor"]:weapon?["price","speed","mult","reach","range","blockPct","dualSpeed","reloadEvery"]:food?["price","stack","healthPct","waterPct","heal"]:["price","stack"];
+  const headers=weapon?["Copper","Hit (s)","Hit ×","Reach +m","Range (m)","Block %","Dual (s)","Reload after"]:food?["Copper","Stack","HP % / s","Mana % / s","Heal"]:gear?["Copper","Quality","HP","Attack","Armor","Worn HP","Atk","Arm","Repair"]:["Copper","Stack"];
+  const rows=filtered.map(([id,t])=>{
+    const it=data.items[id],w=wornStats(it,wear);
+    return row([esc(t.name),esc(t.slot??(t.hands?t.hands+"H":t.type)),...keys.map((k,i)=>k in it?field(`items.${id}.${k}`,t.name+" "+headers[i]):k==="stack"?1:"—"),
+      ...gear?[w.Health??0,w.Attack??0,w.Armor??0,balanceRepair(data,it,wear)]:[]]);
+  });
+  const help=gear?"Quality ranges from 0 to 3. Preview durability to see reduced stats before class multipliers and the copper repair fee.":weapon?"Hit interval in seconds × damage multiplier × class hit. Reach adds to melee distance. Dual and reload apply to pistols and rifles respectively.":"Copper is the value per item. The game has no shop. Stack sizes are before class bonuses.";
+  return nav+box(sub+" · "+filtered.length,table(["Item","Type / slot",...headers],rows),help,
+    `<div class="controls">${search()}${gear?select("wear",{"0":"100%","1":"75%","2":"50%","3":"25%","4":"0%"},String(wear),"Durability"):""}</div>`);
+}
+function skills(){
+  const nav=tabs(["All classes",...Object.values(names),"Passives"]);
+  const cards=[];
+  for(const [role,nodes] of Object.entries(catalog.skills)){
+    for(const [id,t] of Object.entries(nodes)){
+      if(!(sub==="All classes"||sub===names[role]||sub==="Passives"&&t.passive)||!match(t.name,role,names[role],t.passive?"passive":"active"))continue;
+      const s=data.skills[role][id],cost=balancePrice(data,s,spent);
+      cards.push(box(esc(t.name),fields(`skills.${role}.${id}`,Object.keys(s),names[role]+" "+t.name),
+        `${names[role]} · ${t.passive?"Passive":"Active"}${s.ranks?" · "+s.ranks+" ranks":""} · ${fmt(cost)} copper at ${spent} spent points`,
+        `<span class="tag">${s.points} pt${s.points===1?"":"s"}</span>`));
+    }
+  }
+  return nav+box("Training costs",fields("economy",["perPoint","perSpent"]),"Auto price = points × copper per point + spent points × cost per spent point. Clear a fixed copper price for Auto. Imported skill trees keep their own costs.",number("spent",spent,0,9999,"Points already spent"))+
+    `<div class="row" style="margin-top:20px">${search()}<small>Spell damage and absorption use base + gain × level.</small></div><div class="grid skills">${cards.join("")||"<p>No matching skills.</p>"}</div>`;
+}
+function economy(){
+  const nav=tabs(["Loot & repairs","Crafting","Quests & activities"]);
+  if(sub==="Crafting"){
+    const rows=[];
+    for(const [station,recipes] of Object.entries(data.recipes))recipes.forEach((cost,i)=>{
+      const output=catalog.recipes[station][i],value=data.items[output].price;
+      const total=Object.entries(cost).reduce((n,[id,qty])=>n+qty*data.items[id].price,0);
+      rows.push(row([esc(catalog.items[output].name)+`<small>${station}</small>`,Object.keys(cost).map(id=>`<label class="pair">${esc(catalog.items[id].name)}${field(`recipes.${station}.${i}.${id}`,station+" "+catalog.items[id].name)}</label>`).join(""),fmt(total),fmt(value),fmt(value-total)]));
+    });
+    return nav+box("Material costs",table(["Output","Ingredients","Cost","Value","Difference"],rows),"Unit counts are consumed at the station. Totals compare the copper value of materials with the finished item.",jump("items","Item values"));
+  }
+  if(sub==="Quests & activities")return nav+box("Exploration & gathering",fields("rewards"),"Landmark and gathering rewards add a per-level amount. Class discovery multipliers apply to landmarks and trails.")+
+    `<div class="grid">${Object.entries(catalog.quests).map(([id,q])=>box(esc(q.name),fields("quests."+id,Object.keys(data.quests[id]),q.name),"Reward · "+esc(catalog.items[q.item].name)+(data.quests[id].levelPct!=null?" · Scaled XP uses the basis level or the current Hand level.":""))).join("")}</div>`;
+  return nav+box("Loot & copper",fields("economy",["dropPct","secondDropPct","copperPerLevel","randomPerLevel","randomCopper"]),"Beasts always drop an item and no copper. Other enemies pay level × (base + random per level) + random flat copper.")+
+    box("Armor wear & repairs",fields("economy",["wearHits","repairRate"]),"Each wear step costs 25% durability. Repair copper = (quality + 1) × wear steps × rate. Higher quality gear may also require essence.",jump("items","Gear values"))+
+    box("Family purse",fields("economy",["startingPurse","trialCopper"]),"Starting copper applies to new families. The trial grant is paid once per family for testing talent purchases.");
+}
+function simulation(){
+  const z=catalog.zones[zone],counts=custom??zoneCounts(data,z,warden);
+  const max=entry===balanceCap?0:xpAt("next",entry)-1;
+  startXp=Math.min(max,startXp);
+  const result=simulateClear(data,counts,entry,startXp),log=result.log;
+  const order=Object.keys(catalog.zones).sort((a,b)=>catalog.zones[a].name.localeCompare(catalog.zones[b].name));
+  const zones=Object.fromEntries(order.map(id=>[id,catalog.zones[id].name+" · "+catalog.zones[id].levels.join("–")]));
+  const controls=`<div class="filters">${select("zone",zones,zone,"Zone")}${number("entry",entry,1,balanceCap,"Hand level")}${number("startXp",startXp,0,max,"XP in level")}
+    ${z.units.some(([id])=>id==="ash_warden")?`<label><input id="warden" type="checkbox" ${warden?"checked":""} ${custom?"disabled":""}>Include Ash Warden</label>`:""}</div>`;
+  const next=result.level===balanceCap?"Level cap":`${fmt(result.xp)} / ${fmt(xpAt("next",result.level))} XP`;
+  const totals=rewardTiers.map(t=>log.filter(k=>k.tier===t).length);
+  const levels=custom?[...allLevels,"adaptive"]:Object.keys(counts);
+  const rows=levels.map(l=>{
+    const group=counts[l]??{};
+    const title=l==="adaptive"?"Hand level":l;
+    return row([title,...rewardTiers.map(k=>custom?`<input type="number" aria-label="${title} ${k} count" data-count="${l}.${k}" min="0" max="999" step="1" required value="${group[k]??0}">`:group[k]??0),
+      Object.values(group).reduce((a,b)=>a+b,0)]);
+  });
+  const detail=log.map((kill,i)=>row([i+1,kill.level+(kill.adaptive?" *":""),cap(kill.tier),kill.before,fmt(kill.base),kill.before===balanceCap?"Cap":fmt(kill.pct)+"%",fmt(kill.credited),fmt(kill.total),kill.after===kill.before?kill.after:`<b>${kill.before} → ${kill.after}</b>`,fmt(kill.xp)],kill.after!==kill.before));
+  const changes=log.filter(k=>k.after!==k.before);
+  const source=custom?"Custom counts for this test only. Change zone or restore spawns to discard them.":"First spawn per point in a fresh world. Uses the game’s seeded order. Saved kills, champion promotions, quests and discoveries are excluded.";
+  return box("Starting Hand",controls,"Changing zones keeps the starting Hand. XP in level must be below "+fmt(max+1)+".",jump("xp","Reward rules"))+
+    metrics([["Enemies",log.length,`${totals[0]} minion · ${totals[1]} mob · ${totals[2]} elite`],["XP gained",fmt(result.total),log.filter(k=>!k.credited).length+" kills without XP"],["Levels gained","+"+(result.level-entry),changes.length?`First at kill ${log.indexOf(changes[0])+1}`:"No level change"],["Final level",result.level,next]])+
+    box("Zone population",table(["Enemy level","Minion","Mob","Elite","Total"],rows)+`<p>${source}</p>`,
+      "Hand-level enemies scale at each kill. Equal levels resolve in size order, minion first.",
+      `<div class="controls">${custom?'<button id="empty">Zero counts</button>':""}<button id="custom">${custom?"Restore spawns":"Edit counts"}</button></div>`)+
+    box("Kill log",log.length?table(["Kill","Enemy lv.","Size","Hand lv.","Base XP","Retained","XP gained","Total XP","New level","XP in level"],detail):"<p>Add enemies to see a result.</p>",
+      "Highlighted rows cross a level. An asterisk marks a scaling enemy. XP stops at level 60, including any excess on the final level-up.");
+}
+const views={overview,classes,xp:experience,survival,enemies,skills,items,economy,simulation};
+function reconcile(current,next){
+  if(!current.querySelector("input,select")&&current.isEqualNode(next))return;
+  if(current.childNodes.length!==next.childNodes.length){
+    current.replaceChildren(...next.childNodes);
+    return;
+  }
+  for(const [i,child] of Array.from(next.childNodes).entries()){
+    const old=current.childNodes[i];
+    if(old.nodeName!==child.nodeName||old.nodeType!==1){
+      if(!old.isEqualNode(child))old.replaceWith(child);
+      continue;
+    }
+    for(const attr of [...old.attributes])if(!child.hasAttribute(attr.name))old.removeAttribute(attr.name);
+    for(const attr of child.attributes)if(attr.value!==old.getAttribute(attr.name))old.setAttribute(attr.name,attr.value);
+    if(child.tagName==="INPUT"){
+      old.value=child.value;old.checked=child.checked;
+    }else{
+      reconcile(old,child);
+      if(child.tagName==="SELECT")old.value=child.value;
+    }
+  }
+}
+function render(top=false){
+  const active=document.activeElement,focusId=active?.id,selection=focusId==="query"?active.selectionStart:null;
+  const focusPath=active?.dataset?.path,focusCount=active?.dataset?.count;
+  const scroll=top?[]:[...document.querySelectorAll(".table,.tabs")].map(el=>[el.scrollLeft,el.scrollTop]);
+  const y=top?0:window.scrollY;
+  charts=[];
+  const [title,subtitle]=pages[page];
+  for(const b of $("nav").querySelectorAll("button"))b.toggleAttribute("aria-current",b.dataset.page===page);
+  const markup=`<div class="title"><div><span class="overline">Game balance</span><h1>${title}</h1><p>${subtitle}</p></div>${page==="overview"?`<button class="primary" data-page="simulation">${icon("simulation")}Simulate a zone</button>`:""}</div>`+views[page]();
+  if(top||!document.querySelector("#workspace h1"))$("workspace").innerHTML=markup;
+  else{
+    // Keep the focused control and the next click target alive during edits.
+    const template=document.createElement("template");
+    template.innerHTML=markup;
+    reconcile($("workspace"),template.content);
+  }
+  drawCharts();
+  document.querySelectorAll(".table,.tabs").forEach((el,i)=>{
+    if(scroll[i])el.scrollTo(...scroll[i]);
+  });
+  if(!top){
+    const focus=focusId?$(focusId):focusPath?document.querySelector(`[data-path="${focusPath}"]`):focusCount?document.querySelector(`[data-count="${focusCount}"]`):null;
+    focus?.focus({preventScroll:true});
+    if(selection!=null)focus?.setSelectionRange(selection,selection);
+  }
+  window.scrollTo(0,y);
+}
+function navigate(id){
+  page=id;sub="";query="";render(true);
+}
+function onClick(e){
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.page){navigate(b.dataset.page);return;}
+  if(b.dataset.sub){sub=b.dataset.sub;query="";render(true);return;}
+  if(b.id==="custom")custom=custom?null:zoneCounts(data,catalog.zones[zone],warden);
+  else if(b.id==="empty")custom={};
+  else if(b.id==="clearCells"){
+    if(!confirm("Restore formula values for all level and kill XP cells?"))return;
+    const next=structuredClone(data);
+    for(const k of ["next",...rewardTiers])next.xp[k].levels.fill(null);
+    try{apply(next);}catch(err){note(err.message,true);}
+  }else return;
+  render();
+}
+function update(e){
+  const el=e.target;
+  try{
+    if(!el.checkValidity())throw Error(el.validationMessage);
+    const path=el.dataset.path;
+    if(path)edit(path,el.tagName==="SELECT"?el.value:el.value===""?null:el.valueAsNumber);
+    else if(el.dataset.count){
+      const [l,k]=el.dataset.count.split(".");
+      const old=custom[l]?.[k]??0;
+      const total=Object.values(custom).flatMap(Object.values).reduce((a,b)=>a+b,0)-old+el.valueAsNumber;
+      if(total>5000)throw Error("Keep the simulation at or below 5,000 enemies.");
+      (custom[l]??={minion:0,mob:0,elite:0})[k]=el.valueAsNumber;
+    }else switch(el.id){
+      case "role":role=el.value;break;
+      case "level":case "slider":level=+el.value;break;
+      case "metric":metric=el.value;break;
+      case "wear":wear=+el.value;break;
+      case "spent":spent=+el.value;break;
+      case "zone":zone=el.value;custom=null;warden=false;break;
+      case "entry":entry=+el.value;startXp=0;break;
+      case "startXp":startXp=+el.value;break;
+      case "warden":warden=el.checked;break;
+      default:return;
+    }
+  }catch(err){note(err.message,true);}
+  render();
+}
+function init(){
+  const sizes={items:Object.keys(catalog.items).length,enemies:Object.keys(catalog.enemies).length,skills:Object.values(catalog.skills).flatMap(Object.keys).length};
+  $("nav").innerHTML=Object.entries(pages).map(([id,[title]])=>`${groups[id]?`<h3>${groups[id]}</h3>`:""}<button data-page="${id}">${icon(id)}${title}${sizes[id]?`<small>${sizes[id]}</small>`:""}</button>`).join("");
+  for(const [id,title] of Object.entries({undo:"",redo:"",reset:"Reset",load:"Import",save:"Export JSON"}))$(id).innerHTML=icon(id)+`<span>${title}</span>`;
+  $("undo").onclick=()=>historyStep(undo,redo);
+  $("redo").onclick=()=>historyStep(redo,undo);
+  $("reset").onclick=()=>{
+    if(!confirm("Restore all balance fields to the shipped values?"))return;
+    apply(structuredClone(balanceDefaults));render();
+  };
+  $("load").onclick=()=>$("file").click();
+  $("file").onchange=async()=>{
+    const file=$("file").files[0];$("file").value="";
+    if(!file)return;
+    try{apply(JSON.parse(await file.text()));render();note("Balance loaded. Undo restores the previous draft.");}
+    catch(err){note("Import rejected. "+(err instanceof SyntaxError?"Choose a valid JSON file.":err.message),true);}
+  };
+  $("save").onclick=()=>{
+    const a=document.createElement("a");
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)+"\n"],{type:"application/json"}));
+    a.download="aldmere-balance.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    note("At the Operator, open Settings and choose Load balance JSON.");
+  };
+  document.addEventListener("click",onClick);
+  $("workspace").addEventListener("input",e=>{
+    if(e.target.id==="query"){query=e.target.value;render();}
+    if(e.target.id==="slider"){
+      level=+e.target.value;
+      render();
+    }
+  });
+  $("workspace").addEventListener("change",update);
+  $("workspace").addEventListener("keydown",e=>{
+    if(e.target.type!=="number")return;
+    if(e.key==="Enter")e.target.blur();
+    if(e.key==="Escape")render();
+  });
+  window.addEventListener("resize",drawCharts);
+  try{
+    const draft=localStorage.getItem(draftKey);
+    if(draft)data=validateBalance(JSON.parse(draft),balanceDefaults);
+    status(draft?"Local draft loaded":"Default values");
+  }catch{status("Defaults · draft unavailable",true);}
+  render();
+}
+init();
+
+</script>
+</body>
+</html>
