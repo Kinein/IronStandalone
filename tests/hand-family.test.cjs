@@ -1795,11 +1795,11 @@ function walkOffLedge(mounted){
   return {hand,advance};
 }
 
-test("a ledge fall starts immediately and still accepts a jump on foot and in the saddle",()=>{
+test("a ledge fall starts immediately and accepts a jump just before half a second on foot and in the saddle",()=>{
   for(const mounted of [false,true]){
     const {hand,advance}=walkOffLedge(mounted);
     const firstHeight=hand.pos.y,firstVelocity=hand.vy;
-    advance(4,{fwd:true});
+    advance(23,{fwd:true}); // 480 ms including the first falling tick.
     assert.ok(hand.pos.y<firstHeight&&hand.vy<firstVelocity);
     advance(1,{fwd:true,jump:true,space:true});
     assert.ok(!hand.grounded&&!hand.glide&&hand.vy>0);
@@ -1807,13 +1807,15 @@ test("a ledge fall starts immediately and still accepts a jump on foot and in th
   }
 });
 
-test("Space after the ledge grace opens the glider on foot or vaults from a falling horse",()=>{
+test("a fresh Space after half a second deploys the glider from a ledge fall on foot or in the saddle",()=>{
   for(const mounted of [false,true]){
     const {hand,advance}=walkOffLedge(mounted);
     const horse=hand.mount;
-    advance(8,{fwd:true});
+    advance(24,{fwd:true,space:true});
+    advance(1,{fwd:true}); // 520 ms after leaving the ledge.
     const velocity=hand.vel.clone(),vy=hand.vy;
-    assert.ok(vy<0&&!horse?.jumping);
+    assert.ok(vy<0&&!hand.glide&&!hand.jumped&&!horse?.jumping);
+    assert.equal(hand.mount,horse);
     advance(1,{jump:true,space:true});
     assert.ok(hand.glide&&!hand.mount);
     assert.ok(hand.vel.equals(velocity));assert.equal(hand.vy,vy);
