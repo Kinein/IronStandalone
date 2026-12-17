@@ -108,9 +108,9 @@ Choose **Tombstones** on the world or location map to see family graves, even in
 
 ## What survives a death
 
-When a Hand falls, choose **Leave body as a spirit**. Use **WASD** to move around the grave, drag to look around, and press **Space** for a single jump. Spirits cannot use abilities, jump again in midair, or deploy a glider. Hold **Ctrl** to choose a living Hand or the Operator. Leaving the spirit ends control of that Hand permanently. Reloading starts in the Window Hall.
+When a Hand falls, choose **Leave body as a spirit**. Use **WASD** to move around the death site, drag to look around, and press **Space** for a single jump. Spirits cannot use abilities, jump again in midair, or deploy a glider. Hold **Ctrl** to choose a living Hand or the Operator. Leaving the spirit ends control of that Hand permanently. Reloading starts in the Window Hall.
 
-A tombstone marks the death site. It shows the Hand’s name, level, creation date, death date, active playtime and cause of death when known. A fatal landing reads “Died from a fall” on the stone and on both maps. For older saves, unknown dates stay unknown and recorded time begins when tracking starts.
+The body stays visible until you return to the Operator or take control of another Hand. At that point a tombstone replaces it at the death site. The stone shows the Hand’s name, level, creation date, death date, active playtime and cause of death when known. A fatal landing reads “Died from a fall” on the stone and on both maps. For older saves, unknown dates stay unknown and recorded time begins when tracking starts.
 
 Stand within five metres and press **G** to watch the last ten seconds of this life, or the available portion of that time. A fatal fall keeps the whole descent from takeoff to impact, even when it lasts longer than ten seconds. A living Hand can also watch while on foot and out of combat. Use **Next grave** if several stones are nearby. The live world pauses. The third-person camera follows the recorded Hand. Drag to orbit and scroll to zoom while their recorded actions play. Press **G** or **Esc** to stop early.
 
@@ -120,7 +120,7 @@ Recordings stay in this browser’s IndexedDB. If storage is unavailable, the re
 
 | Record | Who owns it | When a Hand dies |
 |---|---|---|
-| Life, level, skills, equipment, and carried loot | The individual Hand | The death is permanent. A visible, unlootable body remains. Its equipment and bag contents are lost. |
+| Life, level, skills, equipment, and carried loot | The individual Hand | The death is permanent. Equipment and bag contents are lost. |
 | A slain monster's world spawn | The Hand who killed that individual monster | That killer's death releases the spawn. Other Hands' kills stay dead. |
 | Kill credit on an unfinished quest | Each contributing Hand, counted toward one family objective | Remove only the dead Hand's contribution, including when the objective was ready to turn in. |
 | A delivered quest | The family | The quest stays complete, even if its monsters return. |
@@ -135,7 +135,7 @@ Recordings stay in this browser’s IndexedDB. If storage is unavailable, the re
 
 Stand still before calling the horse with **V**, gathering, or starting a timed spell. Moving during a cast interrupts it. Instant spells still work on the move. Press **Space** to jump on foot or on horseback. After going over a ledge, you start falling immediately and can still press **Space** to jump for 0.2 seconds. After that window, or after a jump, press and hold **Space** in midair to glide. In the saddle this vaults you from the horse and carries your momentum into the glide. Release **Space** to fold the glider.
 
-**Fall damage.** On foot or horseback, downward speed at impact determines the damage. Landings at up to 14 m/s are safe. Above that speed, damage rises with the square of the speed and reaches full health at 30 m/s. An injured Hand can die from a shorter drop. Open the glider early enough to slow down, or land in water deep enough to swim in. Switching Hands in midair preserves the descent.
+**Fall damage.** Vertical drops of up to 17 metres are safe on foot. Damage starts at 1 HP just above that threshold and rises linearly to 100% of maximum health at 38 metres. On horseback, both distances increase by 10% to 18.7 and 41.8 metres. An injured Hand can die from a shorter drop. A glider resets the drop once it slows the descent. Landing in water deep enough to swim in cushions the fall. Switching Hands in midair preserves the descent.
 
 Only one Hand acts under player control at a time. Each occupied window shows a still view of that Hand from the front, with their equipment and the landscape at their saved location. Choosing a Hand makes the window glow as the camera moves into it and fades into the field. Returning to the Operator reverses the movement, pulling back from the same window into the hall. Switching directly between Hands in the field uses a flight through clouds to keep unexplored terrain hidden.
 

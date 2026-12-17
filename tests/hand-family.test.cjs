@@ -28,15 +28,18 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function b
 function fixture(savedFamily) {
   const elements = new Map(), storage = new Map();
   if(savedFamily)storage.set("aldmere.family.v1",JSON.stringify(savedFamily));
-  const element = () => ({hidden:true, children:[], dataset:{}, style:{},
+  const classList = {add(){},remove(){},toggle(){}};
+  const element = () => ({hidden:true, children:[], dataset:{}, style:{}, classList,
+    setAttribute(){},getContext:()=>({fillRect(){},strokeRect(){},fillText(){}}),toDataURL:()=>"",
     append(...items){this.children.push(...items);}, replaceChildren(){this.children=[];}, focus(){}});
-  const document = {createElement:element,querySelectorAll:()=>[],getElementById(id){
+  const document = {body:{classList},createElement:element,querySelectorAll:()=>[],getElementById(id){
     if(!elements.has(id))elements.set(id,element());
     return elements.get(id);
   }};
   const listeners = {};
   const window = {addEventListener(type,handler){listeners[type]=handler;}};
   const context = vm.createContext({document,window,console,setTimeout:fn=>fn(),innerWidth:1280,innerHeight:800,
+    matchMedia:()=>({matches:false}),ResizeObserver:class{observe(){}},
     localStorage:{get length(){return storage.size;},key:i=>[...storage.keys()][i]??null,
       getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}});
   runtime.runInContext(context);
@@ -918,6 +921,7 @@ test("returning mid-glide resumes the same flight until Space is released",()=>{
   const returned=possess(saved);
   assert.ok(returned.vel.distanceTo(hand.vel)<1e-6);
   assert.equal(returned.vy,hand.vy);
+  assert.equal(returned.fallPeak,hand.fallPeak);
   assert.equal(returned.stam,hand.stam);
   assert.equal(returned.glide.elapsed,hand.glide.elapsed);
   returned.update(.05,{});
@@ -958,68 +962,95 @@ test("opening the Ctrl wheel keeps a held sail and respects Space release",()=>{
   assert.equal(wheel.open,false);
 });
 
-test("fall damage scales with vertical speed and applies once on landing",()=>{
+test("fall damage starts at 1 HP above the safe distance and scales linearly with the drop",()=>{
   const {game,hand,advance}=traversalFixture();
   const hits=[];
   game.fct=(who,text,kind)=>hits.push({who,text,kind});
-  const drop=(y,v=0)=>{
-    hand.placeAt(0,0,0);hand.hp=hand.maxHp;hand.grounded=false;hand.pos.y=y;hand.vy=v;
+  const drop=(y,step=.02)=>{
+    hand.placeAt(0,0,0);hand.hp=hand.maxHp;hand.grounded=false;hand.pos.y=y;
     hand.vel.x=40;
-    for(let i=0;i<200&&!hand.grounded;i++)advance(1);
+    for(let i=0;i<200&&!hand.grounded;i++)hand.update(step,{});
     assert.ok(hand.grounded);
     return hand.maxHp-hand.hp;
   };
   advance(1,{jump:true});advance(55);
   assert.ok(hand.grounded);assert.equal(hand.hp,hand.maxHp);
-  assert.equal(drop(3),0);
-  const short=drop(6),long=drop(14);
-  assert.ok(short>0&&long>short&&long<hand.maxHp);
+  assert.equal(drop(17),0);
+  assert.equal(drop(17.001),1);
+  assert.equal(drop(24),Math.floor(hand.maxHp/3));
+  assert.equal(drop(31,.05),Math.floor(hand.maxHp*2/3));
   advance(20);
-  assert.equal(hits.length,2);
+  assert.equal(hits.length,3);
   assert.ok(hits.every(hit=>hit.who===hand&&hit.kind==="in"&&/Fall/.test(hit.text)));
   game.godMode=true;assert.equal(drop(60),0);
   game.godMode=false;game.playerHealthFloor=1;
   assert.equal(drop(60),hand.maxHp-1);assert.ok(!hand.dead);
+  game.playerHealthFloor=0;game.fx={ward(){}};game.onPlayerDeath=()=>{};
+  assert.equal(drop(38),hand.maxHp);assert.ok(hand.dead);
 });
 
-test("swimming depth cushions high-speed falls and a glider only helps if it slows the landing",()=>{
+test("deep water cushions falls and a glider resets the drop once the descent slows",()=>{
   const {game,hand,advance}=traversalFixture();
   game.gen.waterAt=()=>1.5;
-  hand.pos.y=1.6;hand.vy=-90;hand.grounded=false;
+  hand.pos.y=1.6;hand.vy=-90;hand.fallPeak=50;hand.grounded=false;
   advance(1);
   assert.ok(hand.swimming&&!hand.grounded&&hand.pos.y>0);
-  assert.equal(hand.hp,hand.maxHp);
+  assert.equal(hand.hp,hand.maxHp);assert.equal(hand.fallPeak,null);
   game.gen.waterAt=()=>.5;
-  hand.placeAt(0,0,0);hand.pos.y=1;hand.grounded=false;hand.vy=-21;
+  hand.placeAt(0,0,0);hand.pos.y=1;hand.fallPeak=24;hand.grounded=false;hand.vy=-21;
   advance(3);
   assert.ok(hand.grounded&&hand.hp<hand.maxHp);
-  hand.hp=hand.maxHp;hand.pos.y=18;hand.grounded=false;hand.vy=-23;hand.airT=.6;
+  hand.hp=hand.maxHp;hand.pos.y=18;hand.fallPeak=31;hand.grounded=false;hand.vy=-23;hand.airT=.6;
   advance(1,{jump:true,space:true});assert.ok(hand.glide);
   advance(330,{space:true});
   assert.ok(hand.grounded&&!hand.glide);assert.equal(hand.hp,hand.maxHp);
-  hand.pos.y=.2;hand.grounded=false;hand.vy=-24;hand.openGlider();
+  hand.pos.y=.2;hand.fallPeak=24;hand.grounded=false;hand.vy=-24;hand.openGlider();
   advance(1,{space:true});
   assert.ok(hand.grounded&&hand.hp<hand.maxHp);
 });
 
-test("normal horse jumps are safe and a ridden cliff landing hurts the Hand",()=>{
+test("normal horse jumps are safe and horseback adds 10% to both drop thresholds",()=>{
   const {game,hand,advance}=traversalFixture();
   hand.toggleMount();advance(50);advance(600,{fwd:true});
   advance(1,{fwd:true,jump:true});advance(60,{fwd:true});
   assert.ok(hand.mount&&hand.grounded);assert.equal(hand.hp,hand.maxHp);
-  const edge=hand.pos.z+.5;
-  game.gen.ground=game.gen.height=(x,z)=>z>edge?-9:0;
-  advance(70,{fwd:true});
-  assert.ok(hand.grounded&&hand.hp<hand.maxHp&&!hand.dead);
+  let floor=0;
+  game.gen.ground=game.gen.height=()=>floor;
+  game.gen.waterAt=()=>-1000;
+  const drop=distance=>{
+    floor=hand.pos.y-distance;
+    hand.hp=hand.maxHp;
+    advance(1,{fwd:true});
+    for(let i=0;i<200&&!hand.grounded;i++)advance(1,{fwd:true});
+    assert.ok(hand.grounded);
+    return hand.maxHp-hand.hp;
+  };
+  assert.equal(drop(18.7),0);
+  assert.equal(drop(18.701),1);
+  assert.equal(drop(41.79),hand.maxHp-1);assert.ok(hand.mount&&!hand.dead);
+  game.fx={ward(){}};game.onPlayerDeath=()=>{};
+  hand.pos.y=0;floor=0;
+  assert.equal(drop(41.8),hand.maxHp);assert.ok(hand.dead);
 });
 
-test("a fatal fall keeps takeoff through impact, the grave inscription and both maps after reload",()=>{
-  const {api,game,hand}=traversalFixture();
-  const noop=()=>{},recorder=new api.LastMoments();
-  Object.assign(game,{fx:{ward:noop},spawns:{points:[]},input:{unlock:noop,keys:new Set()},lab:{},
-    memorials:{recorder},onPlayerDeath:api.Game.prototype.onPlayerDeath});
-  Object.assign(game.ui,{toggleMap:noop,toggleHelp:noop,togglePanel:noop,showDeath:noop});
+test("a fatal fall records the whole descent and the memorial replaces the body on returning to the Operator",()=>{
+  const {api,game,hand,recruit,possess}=traversalFixture();
+  const noop=()=>{};
+  const preview=Object.assign(Object.create(api.HeroPortrait.prototype),{material:hand.material,scene:new api.Group(),draw:noop});
+  const atlas={frame:api.worldFrame,sheet:{},contains:()=>true};
+  Object.assign(game,{fx:{ward:noop,proj:{list:[]}},spawns:{points:[]},input:{unlock:noop,keys:new Set()},lab:{},
+    memorials:new api.Memorials(game,preview),onPlayerDeath:api.Game.prototype.onPlayerDeath,
+    messages:{stopRecording:noop,suspend:noop},activity:{add:noop,flushVitals:noop},
+    camRig:{pivot:hand.pos.clone(),yaw:0,update:noop},camera:new api.Camera(),
+    room:{refresh:noop,portalFor:noop},switcher:new api.CharacterSwitcher(game,preview),
+    setHome(home){this.atHome=home;this.familyWorld.refresh();}});
+  Object.assign(game.ui,{g:game,atlas,toggleMap:noop,toggleHelp:noop,togglePanel:noop,showDeath:noop});
+  game.ui.e.arsenal={hidden:true};
+  game.ui.graveGuide=new api.TombstoneGuide(game.ui);
   game.ui.inventory.toggle=noop;
+  game.familyWorld=api.setupFamilyWorld(game,preview);
+  game.scene.add(hand.root);
+  const {recorder}=game.memorials;
   const height=1500;
   game.gen.ground=game.gen.height=(x,z)=>z<=.05?height:0;
   hand.placeAt(0,0,0);hand.root.position.copy(hand.pos);
@@ -1042,6 +1073,32 @@ test("a fatal fall keeps takeoff through impact, the grave inscription and both 
   assert.equal(last.hero.at[1],0);assert.ok(last.hero.dead&&last.hero.hp===0);
   assert.ok(last.hero.velocity[1]<-30);
   assert.equal(last.time,clip.duration);
+  assert.equal(hand.root.parent,game.scene);
+  assert.equal(game.ui.graveGuide.sites.length,0);
+  assert.equal(game.memorials.stones.size,0);
+  api.Game.prototype.release.call(game);
+  assert.ok(game.memorials.spirit);
+  assert.equal(game.memorials.stones.size,0);
+  assert.equal(hand.root.parent,game.scene);
+
+  game.switcher.choose("operator");
+  assert.ok(game.switcher.flight.returning);
+  game.switcher.activate(game.switcher.flight);
+  assert.equal(game.profile.id,"operator");
+  assert.equal(hand.root.parent,null);
+  assert.equal(game.ui.graveGuide.sites[0].record,record);
+
+  const visitor=possess(recruit("Visitor","ranger"));
+  visitor.placeAt(hand.pos.x,hand.pos.z);
+  game.atHome=false;
+  game.familyWorld.refresh();
+  const stone=game.memorials.stones.get("Rider");
+  assert.equal(stone.root.parent,game.scene);
+  assert.equal(stone.position.distanceTo(hand.pos),0);
+  const snapshot=game.familyWorld.snapshot();
+  assert.ok(snapshot.objects.some(object=>object.key==="grave/Rider"));
+  assert.ok(!snapshot.actors.some(actor=>actor.id==="shade/Rider"));
+
   const {api:loaded}=fixture(JSON.parse(JSON.stringify(api.family)));
   const guide=new loaded.TombstoneGuide({atlas:{frame:loaded.worldFrame,sheet:{},contains:()=>true},mapCss:640});
   guide.enabled=true;
@@ -1066,9 +1123,14 @@ test("switching Hands in free fall preserves momentum and skips time in stasis",
   api.restoreHero(incoming,record);game.player=incoming;
   recorder.resume(game);
   assert.equal(incoming.vy,speed);assert.ok(!incoming.grounded);
+  assert.equal(record.state.fall.peak,60);
+  assert.equal(incoming.fallPeak,60);
   assert.equal(recorder.frames.length,2);
   assert.ok(Math.abs(recorder.frames[0].time-game.time+.1)<1e-6);
   assert.equal(recorder.frames.at(-1).hand,incoming.id);
+  delete record.state.fall.peak;
+  api.restoreHero(incoming,record);
+  assert.equal(incoming.fallPeak,incoming.pos.y+speed**2/48);
   incoming.grounded=true;
   game.time+=.1;recorder.sample(game);
   assert.equal(recorder.takeoff,null);
@@ -1089,7 +1151,7 @@ function traversalFixture(role="soldier"){
   const advance=(frames,input={})=>{
     for(let i=0;i<frames;i++)hand.update(.02,input);
   };
-  return {api,game,hand,advance};
+  return {api,game,hand,advance,recruit,possess};
 }
 
 test("Trail runner is a three-rank starting passive that survives save, reload and reset",()=>{

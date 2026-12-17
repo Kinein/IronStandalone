@@ -9646,23 +9646,23 @@ function up(bridge,mats,world) {
   mesh.castShadow=mesh.receiveShadow=true; mesh.position.set(bridge.ax,base,bridge.az);return mesh;
 }
 
-// Only the downward component at ground contact matters. Normal running
-// jumps (8.4 m/s) and even a full gallop jump (12.5 m/s) land safely.
 const fallCause=Object.freeze({name:"Fall damage"});
+const fallSafeDistance=17,fallLethalDistance=38;
+const fallGravity=24;
 function inFlight(p){
   return !p.dead&&!p.grounded&&!p.swimming&&!p.climb&&!p.mantle;
 }
-function applyFallDamage(hand,impact){
-  const g=hand.game,safe=14,lethal=30;
-  if(g.godMode||impact<=safe)return;
-  const fraction=Math.min(1,(impact*impact-safe*safe)/(lethal*lethal-safe*safe));
+function applyFallDamage(hand,distance,impact){
+  const g=hand.game,adjustedDistance=hand.mount?distance*10/11:distance;
+  if(g.godMode||adjustedDistance<=fallSafeDistance)return;
+  const fraction=Math.min(1,(adjustedDistance-fallSafeDistance)/(fallLethalDistance-fallSafeDistance));
   const amount=Math.max(1,Math.floor(hand.maxHp*fraction));
   const previous=hand.hp;
   hand.hp=Math.max(g.playerHealthFloor??0,previous-amount);
   if(hand.hp>=previous)return;
   hand.flash=1;
   g.fct?.(hand,"Fall −"+Math.ceil(previous-hand.hp),"in");
-  g.activity?.add("Fall damage",hand,null,{amount:previous-hand.hp,impact});
+  g.activity?.add("Fall damage",hand,null,{amount:previous-hand.hp,distance,impact});
   if(!hand.hp)hand.die(fallCause);
 }
 
@@ -10813,6 +10813,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
       this.xp-=pl(this.level);this.level++;this.recalc(true);this.game.onLevelUp(this);
     }
   }placeAt(e,t,i){this.pos.set(e,this.game.gen.ground(e,t),t),i!==void 0&&(this.yaw=i),this.vel.set(0,0,0),this.vy=0,this.grounded=!0,this.swimming=!1,this.resetTraversal()}resetTraversal(){this.releasePose=null;this.strideTime=this.stridePause=0;
+    this.fallPeak=null;
     this.gripDelay=this.pushT=this.steepT=0;
     this.ledgeFall=false;
     if(this.anim.full?.name==="mantle") this.anim.clearFull();
@@ -10949,6 +10950,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
       speed:0,age:0,catch:!this.grounded ? 1 : .55,
       holds:climbLimbs.map(([,,,offset])=>({x:0,y:climbHold(offset)}))};
     this.grounded=this.jumped=this.autorun=false;
+    this.fallPeak=null;
     this.vy=this.airT=this.pushT=this.steepT=this.ikW=0;
     this.ledgeFall=false;
     this.vel.set(0,0,0);
@@ -11082,6 +11084,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     this.dismount();
     this.swimming = true;
     this.grounded = this.ledgeFall = false;
+    this.fallPeak = null;
     this.pos.y = Math.max(this.pos.y,water-1.05);
     this.vy = 0;
     this.rollT = -1;
@@ -11233,8 +11236,11 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
           const deltaVelocity = rideJumpGravity*e;
           this.pos.y += deltaVelocity*.5*e;
           this.vy -= deltaVelocity;
-        } else this.vy -= 24*e;
+        } else this.vy -= fallGravity*e;
         this.pos.y += this.vy*e;
+        // Once the sail slows the descent, a later drop starts from here.
+        if (this.glide && this.vy >= -3) this.fallPeak = startY;
+        else this.fallPeak = Math.max(this.fallPeak ?? startY,startY,this.pos.y);
         this.airT += e;
         // Resolve water first, even if a fast fall crosses the surface
         // and the bed during a single simulation tick.
@@ -11259,7 +11265,8 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
           // velocity before traversal resets. Stop the rest of this tick on death.
           this.vy = -impact;
           this.syncRoot();
-          applyFallDamage(this,impact);
+          applyFallDamage(this,this.fallPeak-floor,impact);
+          this.fallPeak = null;
           this.vy = 0;
           this.jumped = this.ledgeFall = false;
           this.glide = null;
@@ -11924,13 +11931,21 @@ function restoreHero(player, record) {
     player.airT=fall.airT;
     player.jumped=!!fall.jumped;
     player.ledgeFall=!!fall.ledgeFall;
+    player.fallPeak=restoredFallPeak(player,fall);
   }
   const flight = state.glide;
   if (flight && !player.dead && !player.grounded && player.stam > 0 &&
       [flight.startSpeed,flight.elapsed,flight.heading,flight.course,flight.vy,flight.airT].every(Number.isFinite) &&
       flight.startSpeed >= 0 && flight.elapsed >= 0 && flight.elapsed <= glideRampSeconds) {
     player.openGlider(flight);
+    player.fallPeak=restoredFallPeak(player,flight);
   }
+}
+
+function restoredFallPeak(player,flight){
+  if(Number.isFinite(flight.peak))return Math.max(player.pos.y,flight.peak);
+  // Older saves tracked only speed. Estimate the distance already fallen.
+  return player.pos.y+Math.max(0,-flight.vy)**2/(2*fallGravity);
 }
 
 class HeroSave {
@@ -11942,11 +11957,11 @@ class HeroSave {
       bag: player.inventory.slots, worn: player.equipment, main: player.dead?null:player.gear.mh, off: player.dead?null:player.gear.oh };
     if (player.glide && !player.dead && !player.grounded && player.stam > 0) {
       const {startSpeed,elapsed,heading,course} = player.glide;
-      state.glide = {startSpeed,elapsed,heading,course,vy:player.vy,airT:player.airT};
+      state.glide = {startSpeed,elapsed,heading,course,vy:player.vy,airT:player.airT,peak:player.fallPeak??player.pos.y};
     } else state.glide = null;
-    // Repossessing a falling Hand must not erase the speed of the descent.
+    // Repossessing a falling Hand preserves both distance and speed.
     state.fall=inFlight(player)&&!state.glide?{vx:player.vel.x,vy:player.vy,vz:player.vel.z,
-      airT:player.airT,jumped:player.jumped,ledgeFall:player.ledgeFall}:null;
+      airT:player.airT,jumped:player.jumped,ledgeFall:player.ledgeFall,peak:player.fallPeak??player.pos.y}:null;
     this.record.state={...this.record.state,...state,ailments:player.ailments,skills:player.skills,ward:player.ward,wardT:player.wardT,maxHp:player.maxHp,wearHits:player.wearHits,
       actionSlots:player.actionSlots,cooldowns:{...player.cd},globalCooldown:player.gcd,stealth:!!player.stealth,
       parryRemaining:Math.max(0,(player.parryUntil??0)-(player.game.time??0))};
@@ -12976,7 +12991,6 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     for(const [id,n] of Object.entries(family.mail[this.profile.id]??{}))storeAmount(family.vault,id,n);
     delete family.mail[this.profile.id];closeHandPanel(this);
     this.heroSave.write(fallen);
-    this.ui.graveGuide?.refresh();
     try{
       const clip=this.memorials.recorder.finish(this,killer);
       clip.worn=worn;
@@ -13321,6 +13335,7 @@ class CharacterSwitcher {
     g.profile = f.record.profile;
     g.player = incoming;
     g.heroSave = new HeroSave(f.record);
+    if(previous.dead)g.ui.graveGuide?.refresh();
     g.memorials.recorder.resume(g);
     g.scene.add(g.player.root);
     if (incoming.glide) {
@@ -15413,8 +15428,8 @@ class RegionAtlas{
 
 // A grave belongs to the whole family, even outside the current Hand's survey
 // or the radius where its 3D stone has been loaded.
-function familyGraves(){
-  return family.hands.filter(r=>r.state?.dead).map(record=>({...activeLocation(record),record}));
+function familyGraves(activeId){
+  return family.hands.filter(r=>r.state?.dead&&r.profile.id!==activeId).map(record=>({...activeLocation(record),record}));
 }
 function groupGraves(sites,project){
   const marks=[];
@@ -15468,16 +15483,16 @@ function drawGrave(ctx,x,y,scale,count){
 }
 
 class TombstoneGuide{
-  sites=familyGraves();
   enabled=false;
   buttons=[];
   constructor(ui){
     this.ui=ui;
+    this.sites=familyGraves(ui.g?.profile.id);
     this.layer=heroElement("graveLayer");
     this.layer.onclick=()=>this.show(!this.enabled);
   }
   refresh(){
-    this.sites=familyGraves();this.lastX=null;
+    this.sites=familyGraves(this.ui.g?.profile.id);this.lastX=null;
     this.ui.atlas.sheet=null;
   }
   show(value){
@@ -16433,10 +16448,8 @@ class Memorials{
     const mat=new Yt({color:"#64cbea",emissive:"#148ca7",transparent:true,opacity:.42,depthWrite:false});
     rig.root.traverse(m=>{if(m.isMesh){m.material=mat;m.castShadow=false;}});
     const pos=g.player.pos.clone();
-    if(g.player.dead&&this.stones.has(g.profile.id))pos.copy(this.stones.get(g.profile.id).position);
     pos.x+=1.75*Math.cos(g.camRig.yaw);pos.z-=1.75*Math.sin(g.camRig.yaw);
     this.spirit={model,mat,pos,lift:0,vy:0,airT:0,anim:new ja(rig,gn),origin:pos.clone()};
-    if(g.player.dead)this.stone=this.stones.get(g.profile.id);
     g.scene.add(rig.root);
     g.camRig.pivY=null;
     document.body.classList.add("spirit");
@@ -16742,7 +16755,7 @@ function setupFamilyWorld(g,preview){
       if(!boar)active.push(p);
     }
   }
-  const shadeMat=new Yt({color:"#86aea8",transparent:true,opacity:.43,depthWrite:false}),bodyMat=new Yt({color:"#736c64"});
+  const shadeMat=new Yt({color:"#86aea8",transparent:true,opacity:.43,depthWrite:false});
   function refresh(){
     const pos=g.player.pos,active=[];
     for(const node of nodes){
@@ -16755,30 +16768,28 @@ function setupFamilyWorld(g,preview){
     g.interactables=[...active,...g.mobs.map(m=>m.skinAction).filter(Boolean)];
     for(const r of family.hands){
       const s=r.state??{},id=r.profile.id,{x,z}=activeLocation(r),existing=shades.get(id);
-      const inRange=!g.atHome&&Math.hypot(x-pos.x,z-pos.z)<125;
+      const near=!g.atHome&&id!==g.profile.id&&Math.hypot(x-pos.x,z-pos.z)<125;
       if(s.dead){
         const stones=g.memorials.stones,stone=stones.get(id);
-        if(!inRange&&stone){stone.dispose();stones.delete(id);}
-        if(inRange&&!stone){
+        if(near&&!stone){
           const position=new A(x,Math.max(g.gen.ground(x,z,s.y),g.gen.waterAt(x,z)),z);
           const root=model("tombstone",position);
           root.rotation.y=s.yaw??0;
           stones.set(id,{record:r,position,root,dispose:inscribeStone(root,r)});
+        }else if(!near&&stone){
+          stone.dispose();stones.delete(id);
         }
       }
-      const near=inRange&&id!==g.profile.id;
-      if(!near){if(existing){existing.rig.root.removeFromParent();preview.release(existing);shades.delete(id);}continue;}
+      if(!near||s.dead){if(existing){existing.rig.root.removeFromParent();preview.release(existing);shades.delete(id);}continue;}
       const position=new A(x,Math.max(g.gen.ground(x,z,s.y),s.y??-Infinity),z);
-      if(!s.dead){
-        const shadeAction={position,range:3.5,label:"Help "+r.profile.name,record:r,available:()=>!g.atHome&&!r.state.dead&&g.profile.id!==id,
-          interact(){showHandPanel(g,"Nearby Hand",shadeAction);}};
-        g.interactables.push(shadeAction);
-      }
-      if(existing){existing.rig.root.rotation.y=s.yaw??0;existing.rig.root.position.copy(position);if(s.dead)existing.rig.root.position.y+=.25;continue;}
+      const shadeAction={position,range:3.5,label:"Help "+r.profile.name,record:r,available:()=>!g.atHome&&!r.state.dead&&g.profile.id!==id,
+        interact(){showHandPanel(g,"Nearby Hand",shadeAction);}};
+      g.interactables.push(shadeAction);
+      if(existing){existing.rig.root.rotation.y=s.yaw??0;existing.rig.root.position.copy(position);continue;}
       const shade=preview.model(r.profile,s.main??null,s.off??null,s.worn??{}),root=shade.rig.root;
-      root.traverse(m=>{if(m.isMesh)m.material=s.dead?bodyMat:shadeMat;});
-      root.position.copy(position);if(s.dead)root.position.y+=.25;
-      root.rotation.order="YXZ";root.rotation.y=s.yaw??0;if(s.dead)root.rotation.x=-Math.PI*.49;
+      root.traverse(m=>{if(m.isMesh)m.material=shadeMat;});
+      root.position.copy(position);
+      root.rotation.order="YXZ";root.rotation.y=s.yaw??0;
       g.scene.add(root);shades.set(id,shade);
     }
     g.memorials?.refresh();
@@ -16827,7 +16838,7 @@ function setupFamilyWorld(g,preview){
       if(!r)continue;
       const pose=memoryPose(shade);
       pose.worn={...r.state.worn};
-      actors.push({id:"shade/"+id,profile:{...r.profile},pose,shade:true,fallen:r.state.dead});
+      actors.push({id:"shade/"+id,profile:{...r.profile},pose,shade:true});
     }
     return {objects,actors};
   }
