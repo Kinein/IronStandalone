@@ -20,7 +20,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function b
     recipes, craftAtStation, changeHeldItem, get handGraphs(){return handGraphs;}, talentMaps, skillRoute, talentInfo, zoomTalents, availablePoints,
     abilityProblem,applyAbilities,
     spentPoints, purchaseSkill, resetSkills, levelXp:pl, combatXp:jp, credit,
-    castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
+    ActionBar, castHandAction, advanceFieldCast, releaseSouls, terrain:Qe,
     isSpecialEnemyType, tickHand, handSummary, gliderCruise, CharacterSwitcher,
     acquire:(mob,hand)=>ar.prototype.engage.call(mob,hand,false)};
 `);
@@ -2324,4 +2324,71 @@ test("trial death reports the attacker and coordinates, with opt-in recovery and
       assert.ok(trial.events.some(e=>e.event==="Recovered"));
     }
   }
+});
+
+
+test("Throw must be learned after Cleave and is not placed on the bar automatically",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Oak","soldier");
+  record.state.level=1;
+  const hand=possess(record);
+  assert.equal(hand.actionSlots.length,10);
+  assert.equal(hand.actionSlots.includes("throw"),false);
+  assert.equal(api.purchaseSkill(game,"throw"),false);
+  let projectiles=0;
+  hand.target={dead:false};
+  hand.checkTarget=()=>true;
+  game.fx={proj:{fire:()=>projectiles++}};
+  api.castHandAction(game,"throw");
+  assert.equal(projectiles,0);
+  assert.ok(api.purchaseSkill(game,"strike"));
+  assert.equal(api.purchaseSkill(game,"throw"),false);
+  hand.level=3;
+  assert.ok(api.purchaseSkill(game,"throw"));
+  assert.equal(hand.actionSlots.includes("throw"),false);
+  api.castHandAction(game,"throw");
+  assert.equal(projectiles,1);
+  assert.equal(hand.cd.throw,4);
+});
+
+test("action slots swap, persist per Hand, and reject unlearned or removed talents",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Oak","soldier");
+  const hand=possess(record);
+  const bar=Object.assign(Object.create(api.ActionBar.prototype),{game,render(){},hideTip(){}});
+  bar.place("throw",0);
+  assert.equal(hand.actionSlots[0],"attack");
+  assert.ok(api.purchaseSkill(game,"strike")&&api.purchaseSkill(game,"throw"));
+  bar.place("throw",4);
+  bar.place("throw",0);
+  assert.equal(hand.actionSlots[0],"throw");
+  assert.equal(hand.actionSlots[4],"attack");
+  const other=possess(recruit("Ash","wizard"));
+  assert.equal(other.actionSlots[0],"attack");
+  assert.equal(other.actionSlots[4],null);
+  const loaded=possess(record);
+  assert.equal(loaded.actionSlots[0],"throw");
+  assert.equal(loaded.actionSlots[4],"attack");
+  bar.clear(0);
+  assert.equal(record.state.actionSlots[0],null);
+  bar.place("throw",1);
+  game.fx={ward(){}};
+  assert.ok(api.resetSkills(game));
+  assert.equal(loaded.actionSlots[1],null);
+  assert.ok(game.heroSave.write(loaded));
+  assert.equal(possess(record).actionSlots[1],null);
+});
+
+test("older class projects keep their edits and gain the default Throw talent",()=>{
+  const {api}=fixture();
+  const trees=JSON.parse(JSON.stringify(api.handGraphs));
+  const cleave=trees.soldier.find(n=>n.id==="strike");
+  cleave.price=9;
+  trees.soldier=trees.soldier.filter(n=>n.id!=="throw");
+  if(cleave.links)cleave.links=cleave.links.filter(id=>id!=="throw");
+  const project={format:"aldmere-abilities",version:cleave.links?2:1,trees};
+  assert.ok(api.applyAbilities(project));
+  assert.equal(api.handGraphs.soldier.find(n=>n.id==="strike").price,9);
+  const added=api.handGraphs.soldier.find(n=>n.id==="throw");
+  assert.deepEqual([...(added.links??added.parents)],["strike"]);
 });
