@@ -1734,6 +1734,7 @@ function ability(id,name,points,description,x,y,parents=[],all=false){
 const defaultAbilities={
   soldier:[
     ability("strike","Cleave",3,"Strike all enemies within melee reach.",125,495),
+    ability("throw","Throw",3,"Deal ranged physical damage to an enemy within 24 m to draw it into combat. 4-second cooldown.",125,350,["strike"]),
     ability("edge","Honed edge",1,"Regular weapon swings deal 15% more damage.",355,350,["strike"]),
     ability("whirl","Whirlwind",3,"Spin your weapon against surrounding enemies.",175,195,["strike"]),
     ability("charge","Charge",3,"Rush a target within 16 m and strike it.",490,195,["whirl","edge"]),
@@ -1802,6 +1803,10 @@ function abilityProblem(project,draft=false){
         return title+" has an invalid skill.";
       byId.set(n.id,n);
     }
+    if(role==="soldier"&&!byId.has("throw")&&byId.has("strike")&&nodes.length<256){
+      const node={...original.find(n=>n.id==="throw"),parents:["strike"]};
+      nodes.push(node);byId.set(node.id,node);
+    }
     if(original.some(n=>!byId.has(n.id)))return title+" is missing a built-in ability.";
     const seen=new Set(),visiting=new Set();
     function connected(id){
@@ -1827,6 +1832,7 @@ const talentSymbols={
   wizard:"M2 12 9 9 12 1l3 8 7 3-7 3-3 8-3-8Zm10-4v8M5 4l2 2m10 12 2 2M19 4l-2 2M5 20l2-2",
   strike:"m2 20 6-6m-4-3 9 9m-4-5L20 4l1-2-4 1L7 13m7 4 7-7m-2 7 3-3M4 7l4-4",
   edge:"M3 19 20 2l-4 10-10 9ZM9 19l10-7m-4 7 6-4M7 4v5M4 7h6",
+  throw:"M4 20 20 4m-9 0h9v9M2 12l5-5m1 14 5-5",
   charge:"M2 13h12M6 8h7M1 18h10M12 4l10 8-10 8 5-8Z",
   whirl:"M4 6q12-8 17 2c2 4-6 7-12 5-5-2-2-6 5-4M2 10q0 11 17 6m-14 3 8 2",
   retaliate:"M5 18C-2 8 9 1 17 6l3 3m0-6v6h-6M6 21 19 8M9 10l5 5m-1 5 7-7",
