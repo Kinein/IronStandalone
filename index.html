@@ -1164,6 +1164,7 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
       <dt>V</dt><dd>Stand still to call your horse. Move, press V again or Esc to cancel. Press V while riding to dismount with your momentum.</dd>
       <dt>Riding</dt><dd>Hold W to reach a gallop. Release W to coast to a stop. S brakes, A/D or holding right click steers, and Space jumps.</dd>
       <dt>Glide</dt><dd>Press and hold Space again in midair to glide. During a horse jump this vaults you out of the saddle and opens the glider.</dd>
+      <dt>Falling</dt><dd>Hard landings hurt and can kill. Open your glider early enough to slow down, or aim for water deep enough to swim in.</dd>
       <dt>Ranger climbing</dt><dd>Hold W against a wall to catch it and pull over the rim · A/D traverse · S descends · X drops · Space kicks into a glide. Hanging still saves stamina.</dd>
       <dt>M · R · Wheel</dt><dd>Map · autorun · zoom. Keep moving with the map open. Right click to zoom out, then again to close.</dd>
     </dl>
@@ -9625,6 +9626,26 @@ function up(bridge,mats,world) {
   mesh.castShadow=mesh.receiveShadow=true; mesh.position.set(bridge.ax,base,bridge.az);return mesh;
 }
 
+// Only the downward component at ground contact matters. Normal running
+// jumps (8.4 m/s) and even a full gallop jump (12.5 m/s) land safely.
+const fallCause=Object.freeze({name:"Fall damage"});
+function inFlight(p){
+  return !p.dead&&!p.grounded&&!p.swimming&&!p.climb&&!p.mantle;
+}
+function applyFallDamage(hand,impact){
+  const g=hand.game,safe=14,lethal=30;
+  if(g.godMode||impact<=safe)return;
+  const fraction=Math.min(1,(impact*impact-safe*safe)/(lethal*lethal-safe*safe));
+  const amount=Math.max(1,Math.floor(hand.maxHp*fraction));
+  const previous=hand.hp;
+  hand.hp=Math.max(g.playerHealthFloor??0,previous-amount);
+  if(hand.hp>=previous)return;
+  hand.flash=1;
+  g.fct?.(hand,"Fall −"+Math.ceil(previous-hand.hp),"in");
+  g.activity?.add("Fall damage",hand,null,{amount:previous-hand.hp,impact});
+  if(!hand.hp)hand.die(fallCause);
+}
+
 const rideCruise = 16, rideMaximum = 22, rideGallopSeconds = 8, rideJumpGravity = 34;
 
 // Elliptical sections from tail to nose, in the horse's local coordinates.
@@ -10975,6 +10996,22 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     this.useStam(3);
   }
 
+  enterWater(water) {
+    this.dismount();
+    this.swimming = true;
+    this.grounded = false;
+    this.pos.y = Math.max(this.pos.y,water-1.05);
+    this.vy = 0;
+    this.rollT = -1;
+    this.glide = null;
+    if (this.anim.full) this.anim.clearFull();
+    if (this.casting) this.interruptCast();
+    if (this.eating) {
+      this.eating = null;
+      this.dropApple();
+    }
+  }
+
   stepMantle(dt) {
     const m=this.mantle;
     m.t=Math.min(m.dur,m.t+dt);
@@ -11072,19 +11109,8 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
         this.pos.y += (water-1.05+Math.sin(i.time*2)*.04-this.pos.y)*Math.min(1,e*5);
         this.vy = 0;
       }
-    } else if (depth > 1.4 && (this.grounded || this.pos.y < water-.9)) {
-      this.dismount();
-      this.swimming = true;
-      this.grounded = false;
-      this.vy = 0;
-      this.rollT = -1;
-      this.glide = null;
-      if (this.anim.full) this.anim.clearFull();
-      if (this.casting) this.interruptCast();
-      if (this.eating) {
-        this.eating = null;
-        this.dropApple();
-      }
+    } else if (depth > 1.4 && (this.grounded && this.pos.y <= water+.7 || this.pos.y < water-.9)) {
+      this.enterWater(water);
     }
 
     if (!this.swimming) {
@@ -11102,6 +11128,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
         this.pos.y = floor;
       }
       if (!this.grounded) {
+        const startY=this.pos.y,startVy=this.vy;
         if (this.glide) {
           if (wasGliding) this.vy += (-2.2-this.vy)*Math.min(1,e*3.5);
           this.useStam(tr.glide*e*(knows(this,"climber")?.7:1));
@@ -11113,8 +11140,14 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
         } else this.vy -= 24*e;
         this.pos.y += this.vy*e;
         this.airT += e;
-        if (this.pos.y <= floor) {
-          const impact = -this.vy;
+        // Resolve water first, even if a fast fall crosses the surface
+        // and the bed during a single simulation tick.
+        if (depth > 1.4 && this.pos.y < water-.9) {
+          this.enterWater(water);
+        } else if (this.pos.y <= floor) {
+          const contact=startY>floor?(startY-floor)/(startY-this.pos.y):0;
+          const impact=Math.max(0,-dl(startVy,this.vy,contact));
+          this.pos.y = floor;
           const running = Math.hypot(this.vel.x,this.vel.z) > 3;
           if (this.mount) this.mount.touchDown(this,impact);
           else if (impact > 2.5 || this.glide) {
@@ -11125,11 +11158,16 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
             }
             this.kickDust(amount,running ? 8 : 14);
           }
-          this.pos.y = floor;
           this.grounded = true;
+          // Death snapshots need the exact landing position and incoming
+          // velocity before traversal resets. Stop the rest of this tick on death.
+          this.vy = -impact;
+          this.syncRoot();
+          applyFallDamage(this,impact);
           this.vy = 0;
           this.jumped = false;
           this.glide = null;
+          if(this.dead)return;
         }
       }
     }
@@ -11777,6 +11815,13 @@ function restoreHero(player, record) {
   const start=startFor(record.profile);
   const x = number(state.x,start.x,-worldLimit,worldLimit), z = number(state.z,start.z,-worldLimit,worldLimit);
   placeHand(player,{x,y:state.y,z,yaw:number(state.yaw,start.yaw,-Math.PI*2,Math.PI*2)});
+  const fall=state.fall;
+  if(fall && inFlight(player) && [fall.vx,fall.vy,fall.vz,fall.airT].every(Number.isFinite)){
+    player.vel.set(fall.vx,0,fall.vz);
+    player.vy=fall.vy;
+    player.airT=fall.airT;
+    player.jumped=!!fall.jumped;
+  }
   const flight = state.glide;
   if (flight && !player.dead && !player.grounded && player.stam > 0 &&
       [flight.startSpeed,flight.elapsed,flight.heading,flight.course,flight.vy,flight.airT].every(Number.isFinite) &&
@@ -11796,10 +11841,15 @@ class HeroSave {
       const {startSpeed,elapsed,heading,course} = player.glide;
       state.glide = {startSpeed,elapsed,heading,course,vy:player.vy,airT:player.airT};
     } else state.glide = null;
+    // Repossessing a falling Hand must not erase the speed of the descent.
+    state.fall=inFlight(player)&&!state.glide?{vx:player.vel.x,vy:player.vy,vz:player.vel.z,
+      airT:player.airT,jumped:player.jumped}:null;
     this.record.state={...this.record.state,...state,ailments:player.ailments,skills:player.skills,ward:player.ward,wardT:player.wardT,maxHp:player.maxHp,wearHits:player.wearHits,
       cooldowns:{...player.cd},globalCooldown:player.gcd,stealth:!!player.stealth,
       parryRemaining:Math.max(0,(player.parryUntil??0)-(player.game.time??0))};
-    return persistFamily();
+    const saved=persistFamily();
+    if(saved)player.game.memorials?.recorder?.checkpoint(this.record,player.game);
+    return saved;
   }
 }
 
@@ -12496,6 +12546,8 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
         transformed.x += sway; transformed.z += sway * 0.6;
       #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&!e.atHome&&(!this.locked&&!document.pointerLockElement&&this.lock(),(e.memorials?.replay?.rig??e.camRig).rotate(n,a),t.classList.remove("hov"))}else if(!e.atHome||i.target===t)e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,e.atHome&&Math.abs(i.clientX-this.downX)>65?e.hearth.step(i.clientX<this.downX?1:-1):this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{!e.atHome&&(e.memorials?.replay?.rig??e.camRig).zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(n==="Tab"&&(e.atHome||e.handContext))return;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead, #mapTests")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t,observer=null){let i=this.g,n=observer?{pos:observer}:i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount&&!n.climb&&!n.mantle)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount||n.glide)&&!n.dead){let v=Cl((n.glide?.heading??n.yaw)-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);const horse = n.mount ?? n.casting?.horse;
     const focus = n.casting?.horse ? n.root.position : n.pos;
+    // Ground smoothing can put a fast-falling Hand below the camera.
+    if(n.vy < -10)this.pivY=null;
     let a=this.pivot,r=horse?dl(1.55,2.45,horse.cameraRide):n.swimming?.9:n.dead?.7:1.55,o=focus.y+r;this.pivY=this.pivY==null||Math.abs(o-this.pivY)>6?o:this.pivY+(o-this.pivY)*Math.min(1,e*12),a.set(focus.x,this.pivY,focus.z);
     const site=nearbyVista(i.gen.cellAt(focus.x,focus.z),focus.x,focus.z);
     this.walkWeight=site?qe(site.r,site.r*.61,Math.hypot(focus.x-site.x,focus.z-site.z)):0;
@@ -12800,7 +12852,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     record.state.diedAt=Date.now();
     record.state.deathCause=killer===fallen?"Poison":killer?.name;
     const worn=fallen.equipment;
-    this.activity?.add("Hand died",killer??fallen,fallen);
+    this.activity?.add("Hand died",killer===fallCause?fallCause.name:killer??fallen,fallen);
     this.messages?.stopRecording();this.messages?.suspend();
     if(this.switcher?.open)this.switcher.close();
     for(const point of this.spawns.points)if(released.has(point.key)){
@@ -13102,7 +13154,7 @@ class CharacterSwitcher {
     if(g.player.dead&&!g.memorials?.spirit)return;
     if(!g.heroSave.write(g.player))return;
     g.memorials.leave();
-    g.memorials.recorder.frames=[];
+    g.memorials.recorder.suspend(g);
     g.messages.stopRecording();
     g.messages.suspend();
     g.activity.flushVitals();
@@ -13154,6 +13206,7 @@ class CharacterSwitcher {
     g.profile = f.record.profile;
     g.player = incoming;
     g.heroSave = new HeroSave(f.record);
+    g.memorials.recorder.resume(g);
     g.scene.add(g.player.root);
     if (incoming.glide) {
       // Draw the suspended pose during the descent without advancing the simulation.
@@ -13370,7 +13423,7 @@ function migrateIsland(){
       if(site){discoveries[site.key]=true;trail.add(trailKey(site.x,site.z));}
     }
     const {x,z,yaw}=startFor(profile);
-    Object.assign(state,{x,z,yaw,glide:null,boxes,discoveries,trail:[...trail]});
+    Object.assign(state,{x,z,yaw,glide:null,fall:null,boxes,discoveries,trail:[...trail]});
     delete state.y;delete state.explored;
   }
   family.known={};family.nodes={};
@@ -15277,11 +15330,14 @@ function minimapGraves(sites,pos,scale,radius,mail){
   }
   return marks;
 }
+function deathDescription(cause){
+  return cause===fallCause.name?"Died from a fall":"Killed by "+cause;
+}
 function graveText(sites){
   return sites.map(({record,x,z,cause})=>{
     const why=record.state.deathCause??cause;
     return record.profile.name+" · Level "+(record.state.level??1)+"\n"+
-      (why?"Killed by "+why:"Cause unknown")+" · "+Math.round(x)+", "+Math.round(z);
+      (why?deathDescription(why):"Cause unknown")+" · "+Math.round(x)+", "+Math.round(z);
   }).join("\n");
 }
 function drawGrave(ctx,x,y,scale,count){
@@ -15549,6 +15605,60 @@ function recordedLight(g){
 }
 class LastMoments{
   frames=[];
+  suspended=new WeakMap();
+  savedFlights=new WeakSet();
+  async openFlights(){
+    // Open ahead of time so a pagehide save can start the write synchronously.
+    // Array keys keep provisional tracks separate from completed death clips.
+    const db=this.db=await openReplayDatabase();
+    db.onversionchange=()=>{db.close();this.db=null;};
+    for(const record of livingHands()){
+      const {state,profile}=record;
+      if(!state?.fall&&!state?.glide)continue;
+      this.savedFlights.add(record);
+      const saved=await messageTransaction(db,"deaths","readonly",s=>s.get(["flight",profile.id]));
+      if(saved&&saved.x===state.x&&saved.y===state.y&&saved.z===state.z){
+        // Creature IDs can be reused by an entirely different spawn after reload.
+        for(const frame of saved.frames){
+          for(const mob of frame.mobs)mob.id="prior/"+mob.id;
+          if(frame.hero.target!=null)frame.hero.target="prior/"+frame.hero.target;
+        }
+        this.suspended.set(record,saved);
+      }
+    }
+  }
+  checkpoint(record,g){
+    if(!this.db||record!==g.heroSave.record)return;
+    const flying=inFlight(g.player);
+    if(flying&&!this.frames.length||!flying&&!this.savedFlights.has(record))return;
+    if(flying)this.savedFlights.add(record);
+    else this.savedFlights.delete(record);
+    const key=["flight",record.profile.id],{x,y,z}=g.player.pos;
+    // pagehide may end the event loop before the browser auto-commits.
+    // Keep in-memory suspension usable if this optional write fails.
+    try{
+      const tx=this.db.transaction("deaths","readwrite"),store=tx.objectStore("deaths");
+      if(flying)store.put({x,y,z,frames:this.frames,takeoff:this.takeoff,time:g.time},key);
+      else store.delete(key);
+      tx.commit?.();
+    }catch(error){console.warn("Could not save the airborne replay",error);}
+  }
+  suspend(g){
+    if(inFlight(g.player)&&this.frames.length){
+      this.suspended.set(g.heroSave.record,{frames:this.frames,takeoff:this.takeoff,time:g.time});
+    }
+    this.frames=[];this.takeoff=null;
+  }
+  resume(g){
+    const record=g.heroSave.record,saved=this.suspended.get(record);
+    this.suspended.delete(record);
+    if(!saved||!inFlight(g.player)||!(record.state.fall||record.state.glide))return;
+    // Time spent with a different Hand is not part of this fall.
+    const delta=g.time-saved.time;
+    this.frames=saved.frames;
+    for(const frame of this.frames){frame.time+=delta;frame.hand=g.player.id;}
+    this.takeoff=saved.takeoff==null?null:saved.takeoff+delta;
+  }
   beforeDeath(g,killer){
     // Capture the lethal tick before dismount, traversal reset and soul release.
     try{
@@ -15558,9 +15668,15 @@ class LastMoments{
   }
   sample(g,killer=null,force=false){
     const p=g.player,frames=this.frames,time=g.time,last=frames.at(-1);
-    if(!force&&last&&last.hand===p.id&&time-last.time<.05-1e-6)return;
     if(last&&(last.hand!==p.id||Math.hypot(last.hero.at[0]-p.pos.x,last.hero.at[2]-p.pos.z)>8))frames.length=0;
-    while(frames.length&&time-frames[0].time>10)frames.shift();
+    if(!frames.length)this.takeoff=null;
+    // Keep the last supported pose and the entire airborne track, including
+    // a glide or vault. A safe landing or a different death releases the extra history.
+    if(inFlight(p)&&!force)this.takeoff??=frames.at(-1)?.time??time;
+    else if(killer!==fallCause)this.takeoff=null;
+    if(!force&&frames.length&&time-last.time<.05-1e-6)return;
+    const cutoff=Math.min(time-10,this.takeoff??time);
+    while(frames.length&&frames[0].time<cutoff)frames.shift();
     const frame=this.capture(g,killer);
     if(last?.time===time)frames.pop();
     frames.push(frame);
@@ -15577,7 +15693,7 @@ class LastMoments{
   finish(g,killer){
     if(!this.frames.at(-1)?.hero.dead)this.sample(g,killer,true);
     const {player:p}=g,frames=this.frames;
-    this.frames=[];
+    this.frames=[];this.takeoff=null;
     const start=frames[0].time,full=p.anim.full;
     for(const f of frames){
       f.time-=start;
@@ -15589,16 +15705,19 @@ class LastMoments{
   }
 }
 
-// The death itself is committed synchronously in the family save. Keep large
-// binary pose tracks outside its storage quota and autosave path.
+// Commit the death synchronously in the family save. Binary pose tracks
+// stay in IndexedDB, outside the family save's localStorage quota.
 const replayCache=new Map();
-async function replayStore(id,clip){
-  const db=await new Promise((resolve,reject)=>{
+function openReplayDatabase(){
+  return new Promise((resolve,reject)=>{
     const req=indexedDB.open("aldmere.replays",1);
     req.onupgradeneeded=()=>req.result.createObjectStore("deaths");
     req.onsuccess=()=>resolve(req.result);
     req.onerror=()=>reject(req.error);
   });
+}
+async function replayStore(id,clip){
+  const db=await openReplayDatabase();
   try{
     return await messageTransaction(db,"deaths",clip?"readwrite":"readonly",store=>clip?store.put(clip,id):store.get(id));
   }finally{db.close();}
@@ -15764,7 +15883,8 @@ function memorialDetails(record){
   const seconds=Math.floor(s.playSeconds??0);
   const played=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0")).join(":");
   return ["Created "+date(s.createdAt),"Died "+date(s.diedAt),
-    s.playSeconds==null?"Playtime unknown":(s.createdAt?"Playtime ":"Recorded time ")+played];
+    s.playSeconds==null?"Playtime unknown":(s.createdAt?"Playtime ":"Recorded time ")+played,
+    ...(s.deathCause?[deathDescription(s.deathCause)]:[])];
 }
 
 function inscribeStone(root,record){
@@ -15778,7 +15898,8 @@ function inscribeStone(root,record){
   ctx.font="34px Georgia";ctx.fillText("Level "+record.state.level,192,146);
   ctx.fillRect(105,180,174,3);
   ctx.font="30px Georgia";ctx.fillStyle="#eee2c9";
-  memorialDetails(record).forEach((line,i)=>ctx.fillText(line,192,250+64*i,338));
+  const lines=memorialDetails(record);
+  lines.forEach((line,i)=>ctx.fillText(line,192,lines.length>3?235+55*i:250+64*i,338));
   const map=new Ta(canvas);map.colorSpace=jt;map.anisotropy=4;
   const material=new Yt({map}),plane=new Hn(.76,.89);
   for(const side of [-1,1]){
@@ -15881,7 +16002,7 @@ function replayStatus(p){
   if(p.gliding)states.push("Gliding");
   else if(p.climbing||p.mantle)states.push("Climbing");
   else if(p.swimming)states.push("Swimming");
-  else if(p.grounded===false&&!p.riding)states.push(p.velocity[1]>0?"Jumping":"Falling");
+  else if(p.grounded===false)states.push((p.velocity[1]>0?"Jumping":"Falling")+" "+Math.abs(p.velocity[1]).toFixed(1)+" m/s");
   if(p.stealth)states.push("Hidden");
   if(p.looting)states.push("Looting");
   if(p.exhausted)states.push("Exhausted");
@@ -16064,7 +16185,14 @@ class ReplayWorld{
     if(camera.aspect!==g.camera.aspect||camera.fov!==fov){
       camera.aspect=g.camera.aspect;camera.fov=fov;camera.updateProjectionMatrix();
     }
-    if(!this.recordedCamera)this.rig.update(dt,{},this.focus.copy(this.hero.root.position).lerp(pos,.42));
+    if(!this.recordedCamera){
+      this.focus.copy(this.hero.root.position).lerp(pos,.42);
+      if(frame.hero.velocity?.[1]<-10){
+        this.rig.pivY=null;
+        this.focus.y=this.hero.root.position.y;
+      }
+      this.rig.update(dt,{},this.focus);
+    }
     camera.updateMatrixWorld();this.sky.position.copy(camera.position);
     qp(this.animated,clock,null,false);
     this.fx.ambient.update(dt,camera.position,clock,frame.light?.weather||"none");
@@ -16231,7 +16359,7 @@ class Memorials{
       this.cameraButton.textContent="Recorded camera";
       heroElement("nextGrave").hidden=true;
       const cause=record.state.deathCause??clip.enemy?.name;
-      heroElement("replayTitle").textContent=cause?"Killed by "+cause:"Last moments";
+      heroElement("replayTitle").textContent=cause?deathDescription(cause):"Last moments";
       heroElement("replayProgress").max=clip.duration+2;
       document.body.classList.add("watching");
     }catch(error){
@@ -16590,9 +16718,9 @@ function setupFamilyWorld(g,preview){
     for(const [id,stone] of g.memorials.stones){
       if(id===g.profile.id)continue;
       const {state,profile}=stone.record;
-      const {level,createdAt,diedAt,playSeconds}=state;
+      const {level,createdAt,diedAt,playSeconds,deathCause}=state;
       objects.push({key:"grave/"+id,kind:"tombstone",at:stone.position.toArray(),yaw:stone.root.rotation.y,
-        inscription:{profile:{name:profile.name},state:{level,createdAt,diedAt,playSeconds}}});
+        inscription:{profile:{name:profile.name},state:{level,createdAt,diedAt,playSeconds,deathCause}}});
     }
     residents.forEach((p,i)=>{
       if(p.rig?.root.parent)actors.push({id:"resident/"+i,pose:memoryPose(p),type:p.role==="boar"?"boar":null,
@@ -18159,7 +18287,7 @@ function finishExchange(g,id){
   const p=g.player,r=livingHands().find(r=>r.profile.id===id);
   if(!r||r===g.heroSave.record||p.inCombat||p.dead||g.atHome||!knows(p,"exchange"))return;
   const dest=activeLocation(r);
-  Object.assign(r.state,{x:p.pos.x,y:p.pos.y,z:p.pos.z,yaw:p.yaw,glide:null});
+  Object.assign(r.state,{x:p.pos.x,y:p.pos.y,z:p.pos.z,yaw:p.yaw,glide:null,fall:null});
   placeHand(p,dest);
   g.setTarget(null);p.autoAttack=p.autorun=false;if(g.camRig)g.camRig.yaw=p.yaw;
   g.ui.loot?.close(false);closeHandPanel(g);
@@ -19380,6 +19508,7 @@ function startFamily(){
   g.ui.graveGuide=new TombstoneGuide(g.ui);
   g.trials=new TrialPanel(g);
   g.memorials=new Memorials(g,preview);
+  g.memorials.recorder.openFlights().catch(()=>{});
   g.fieldNotes=new FieldNotes(g,Qe.size);g.familyWorld=setupFamilyWorld(g,preview);
   g.hearth=setupStations(g,()=>{
     if(!g.atHome||livingHands().length>=handCapacity())return;

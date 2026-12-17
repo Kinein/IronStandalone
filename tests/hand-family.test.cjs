@@ -929,6 +929,123 @@ test("opening the Ctrl wheel keeps a held sail and respects Space release",()=>{
   assert.equal(wheel.open,false);
 });
 
+test("fall damage scales with vertical speed and applies once on landing",()=>{
+  const {game,hand,advance}=traversalFixture();
+  const hits=[];
+  game.fct=(who,text,kind)=>hits.push({who,text,kind});
+  const drop=(y,v=0)=>{
+    hand.placeAt(0,0,0);hand.hp=hand.maxHp;hand.grounded=false;hand.pos.y=y;hand.vy=v;
+    hand.vel.x=40;
+    for(let i=0;i<200&&!hand.grounded;i++)advance(1);
+    assert.ok(hand.grounded);
+    return hand.maxHp-hand.hp;
+  };
+  advance(1,{jump:true});advance(55);
+  assert.ok(hand.grounded);assert.equal(hand.hp,hand.maxHp);
+  assert.equal(drop(3),0);
+  const short=drop(6),long=drop(14);
+  assert.ok(short>0&&long>short&&long<hand.maxHp);
+  advance(20);
+  assert.equal(hits.length,2);
+  assert.ok(hits.every(hit=>hit.who===hand&&hit.kind==="in"&&/Fall/.test(hit.text)));
+  game.godMode=true;assert.equal(drop(60),0);
+  game.godMode=false;game.playerHealthFloor=1;
+  assert.equal(drop(60),hand.maxHp-1);assert.ok(!hand.dead);
+});
+
+test("swimming depth cushions high-speed falls and a glider only helps if it slows the landing",()=>{
+  const {game,hand,advance}=traversalFixture();
+  game.gen.waterAt=()=>1.5;
+  hand.pos.y=1.6;hand.vy=-90;hand.grounded=false;
+  advance(1);
+  assert.ok(hand.swimming&&!hand.grounded&&hand.pos.y>0);
+  assert.equal(hand.hp,hand.maxHp);
+  game.gen.waterAt=()=>.5;
+  hand.placeAt(0,0,0);hand.pos.y=1;hand.grounded=false;hand.vy=-21;
+  advance(3);
+  assert.ok(hand.grounded&&hand.hp<hand.maxHp);
+  hand.hp=hand.maxHp;hand.pos.y=18;hand.grounded=false;hand.vy=-23;hand.airT=.6;
+  advance(1,{jump:true,space:true});assert.ok(hand.glide);
+  advance(330,{space:true});
+  assert.ok(hand.grounded&&!hand.glide);assert.equal(hand.hp,hand.maxHp);
+  hand.pos.y=.2;hand.grounded=false;hand.vy=-24;hand.openGlider();
+  advance(1,{space:true});
+  assert.ok(hand.grounded&&hand.hp<hand.maxHp);
+});
+
+test("normal horse jumps are safe and a ridden cliff landing hurts the Hand",()=>{
+  const {game,hand,advance}=traversalFixture();
+  hand.toggleMount();advance(50);advance(600,{fwd:true});
+  advance(1,{fwd:true,jump:true});advance(60,{fwd:true});
+  assert.ok(hand.mount&&hand.grounded);assert.equal(hand.hp,hand.maxHp);
+  const edge=hand.pos.z+.5;
+  game.gen.ground=game.gen.height=(x,z)=>z>edge?-9:0;
+  advance(70,{fwd:true});
+  assert.ok(hand.grounded&&hand.hp<hand.maxHp&&!hand.dead);
+});
+
+test("a fatal fall keeps takeoff through impact, the grave inscription and both maps after reload",()=>{
+  const {api,game,hand}=traversalFixture();
+  const noop=()=>{},recorder=new api.LastMoments();
+  Object.assign(game,{fx:{ward:noop},spawns:{points:[]},input:{unlock:noop,keys:new Set()},lab:{},
+    memorials:{recorder},onPlayerDeath:api.Game.prototype.onPlayerDeath});
+  Object.assign(game.ui,{toggleMap:noop,toggleHelp:noop,togglePanel:noop,showDeath:noop});
+  game.ui.inventory.toggle=noop;
+  const height=1500;
+  game.gen.ground=game.gen.height=(x,z)=>z<=.05?height:0;
+  hand.placeAt(0,0,0);hand.root.position.copy(hand.pos);
+  recorder.sample(game);
+  for(let i=0;i<300&&!hand.dead;i++){
+    game.time+=.05;hand.update(.05,{fwd:true});
+    if(!hand.dead)recorder.sample(game);
+  }
+  assert.ok(hand.dead&&hand.grounded);
+  assert.equal(hand.pos.y,0);
+  const record=game.heroSave.record;
+  assert.equal(record.state.deathCause,"Fall damage");
+  assert.equal(record.state.y,0);
+  const clip=structuredClone(api.replayCache.get("Rider"));
+  assert.equal(clip.enemy,null);
+  assert.ok(clip.duration>10);
+  const first=clip.frames[0],last=clip.frames.at(-1);
+  assert.ok(first.hero.grounded&&first.hero.at[1]===height);
+  assert.ok(clip.frames.some(f=>!f.hero.grounded&&f.hero.velocity[1]<-30));
+  assert.equal(last.hero.at[1],0);assert.ok(last.hero.dead&&last.hero.hp===0);
+  assert.ok(last.hero.velocity[1]<-30);
+  assert.equal(last.time,clip.duration);
+  const {api:loaded}=fixture(JSON.parse(JSON.stringify(api.family)));
+  const guide=new loaded.TombstoneGuide({atlas:{frame:loaded.worldFrame,sheet:{},contains:()=>true},mapCss:640});
+  guide.enabled=true;
+  const mini=loaded.minimapGraves(guide.sites,hand.pos,1.8,98,{x:0,y:-18});
+  assert.ok(loaded.memorialDetails(guide.sites[0].record).includes("Died from a fall"));
+  for(const marker of [guide.marks()[0],mini[0]]){
+    assert.match(loaded.graveText(marker.sites),/Rider.*\nDied from a fall/);
+  }
+});
+
+test("switching Hands in free fall preserves momentum and skips time in stasis",()=>{
+  const {api,game,hand,advance}=traversalFixture();
+  const recorder=new api.LastMoments();
+  hand.grounded=false;hand.pos.y=60;hand.vy=-18;hand.root.position.copy(hand.pos);
+  recorder.sample(game);
+  game.time+=.1;advance(5);recorder.sample(game);
+  const speed=hand.vy;
+  assert.ok(game.heroSave.write(hand));
+  const record=game.heroSave.record;
+  recorder.suspend(game);game.time+=100;
+  const incoming=new api.Player(game,record.profile);
+  api.restoreHero(incoming,record);game.player=incoming;
+  recorder.resume(game);
+  assert.equal(incoming.vy,speed);assert.ok(!incoming.grounded);
+  assert.equal(recorder.frames.length,2);
+  assert.ok(Math.abs(recorder.frames[0].time-game.time+.1)<1e-6);
+  assert.equal(recorder.frames.at(-1).hand,incoming.id);
+  incoming.grounded=true;
+  game.time+=.1;recorder.sample(game);
+  assert.equal(recorder.takeoff,null);
+  assert.ok(game.heroSave.write(incoming));assert.equal(record.state.fall,null);
+});
+
 function traversalFixture(role="soldier"){
   const {api,game,recruit,possess}=fixture();
   const hand=possess(recruit("Rider",role));
