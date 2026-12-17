@@ -27,7 +27,7 @@ Counts include all visible creature geometry and exclude the studio and rig cont
 | [Hedgerow Moth](Brackenford/Hedgerow-Moth/Hedgerow-Moth-LODs.blend) | 18,664 | [5,828](Brackenford/Hedgerow-Moth/Hedgerow-Moth-Nearby.glb) | [2,778](Brackenford/Hedgerow-Moth/Hedgerow-Moth-Distant.glb) |
 | [Meadow Moose](Brackenford/Meadow-Moose/Meadow-Moose-LODs.blend) | 7,070 | [2,910](Brackenford/Meadow-Moose/Meadow-Moose-Nearby.glb) | [1,830](Brackenford/Meadow-Moose/Meadow-Moose-Distant.glb) |
 | [Old Mill Aurochs](Brackenford/Old-Mill-Aurochs/Old-Mill-Aurochs-LODs.blend) | 11,910 | [4,302](Brackenford/Old-Mill-Aurochs/Old-Mill-Aurochs-Nearby.glb) | [2,234](Brackenford/Old-Mill-Aurochs/Old-Mill-Aurochs-Distant.glb) |
-| [Sallow Lynx](Brackenford/Sallow-Lynx/Sallow-Lynx-LODs.blend) | 21,092 | [5,854](Brackenford/Sallow-Lynx/Sallow-Lynx-Nearby.glb) | [2,494](Brackenford/Sallow-Lynx/Sallow-Lynx-Distant.glb) |
+| [Sallow Lynx](Brackenford/Sallow-Lynx/Sallow-Lynx-LODs.blend) | 14,422 | [5,864](Brackenford/Sallow-Lynx/Sallow-Lynx-Nearby.glb) | [2,826](Brackenford/Sallow-Lynx/Sallow-Lynx-Distant.glb) |
 | [Sickle Weasel](Brackenford/Sickle-Weasel/Sickle-Weasel-LODs.blend) | 8,842 | [3,218](Brackenford/Sickle-Weasel/Sickle-Weasel-Nearby.glb) | [1,948](Brackenford/Sickle-Weasel/Sickle-Weasel-Distant.glb) |
 | [Thistle Ram](Brackenford/Thistle-Ram/Thistle-Ram-LODs.blend) | 16,118 | [5,318](Brackenford/Thistle-Ram/Thistle-Ram-Nearby.glb) | [2,760](Brackenford/Thistle-Ram/Thistle-Ram-Distant.glb) |
 
