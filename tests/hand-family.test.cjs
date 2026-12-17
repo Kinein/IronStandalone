@@ -11,6 +11,7 @@ const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function b
   setupFamilyData();
   globalThis.api = {family, HeroSave, restoreHero, clearFamilySaves, Player:vl, Combat:xl, Game:W0, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
+    streamWalks, visitPoint, vistaLocal, vistaPath,
     trailsNear, footRunSpeed, Terrain:Go, trailModel, chunkSize:at,
     mailboxSites, nearestMailbox, mailboxBearing, setupFamilyWorld, exploreLocation, discoverySites, surveyFor,
     atlasZone, atlasRegions, activeLocation, heroLook, quests, worldLimit, createTerrain, terrainWorker, props:a0, enemies:ju, atlasProjection, atlasPoint, worldFrame, chartSketches, chartInks, RegionAtlas,
@@ -1409,6 +1410,56 @@ test("trail sites cover the island and all roads at base running speed",()=>{
     if(gen.coastDistance(x,z)<25||gen.ground(x,z)<gen.waterAt(x,z)||gen.slope>1)continue;
     const points=[...api.trailsNear(x,z),...api.terrain.landmarks,...gen.lakes];
     assert.ok(points.some(p=>Math.hypot(p.x-x,p.z-z)-(p.r??0)<30*api.footRunSpeed),x+","+z);
+  }
+});
+
+test("the ten viewpoints have walkable approaches, including the route from the market into the bakery",()=>{
+  const {api,game:g,recruit,possess}=fixture();
+  const hand=possess(recruit("Walker","ranger"));
+  g.entered=true;g.ui.e={help:{hidden:true}};
+  g.solids=new api.Solids();g.mats={};g.timeU={value:0};
+  g.terrain=new api.Terrain(g.scene,g.gen,null,{},null);
+  hand.footfalls=hand.kickDust=()=>{};
+  const sites=api.terrain.vistas, names=sites.map(v=>v.name);
+  assert.deepEqual([...names],["Brackenford","Bellhaven","Deepwood","Understone","Bakers’ Row",
+    "Mirefen","Goldenreach","Saltwind","Giantsteps","Snowline Camp"]);
+  const path=(id,count)=>Array.from({length:count},(_,i)=>[api.vistaPath(id,-1-i),-1-i]);
+  const bakery=sites.find(v=>v.id==="oven"),market=sites.find(v=>v.id==="gate");
+  const routes={
+    mill:[...path("mill",14),[0,-15],[-5,-15],[-11.2,-15]],
+    gate:[[-1,-3],[-4,-8],[-6,-11],[-6,-16],[-6,-22],[-7,-31],[-7,-41],[-7.55,-51],
+      api.vistaLocal(market,bakery.x,bakery.z)],
+    brook:[[.7,-2],[2,-3],[3.5,-3.6],[5,-4],[7,-5.7]],
+    forge:[[0,-7],[5,-10],[9,-11]],
+    oven:[[0,-4],[0,-9],[0,-12]],
+    fen:path("fen",64),downs:path("downs",39),
+    tide:[[0,-6],[-1.9,-8],[-1.9,-11]],
+    crag:[[0,-4.5]],camp:[[0,-7],[2,-12]]
+  };
+  for(const v of sites){
+    api.streamWalks(g,v.x,v.z);
+    g.solids.prepare(v.x,v.z);
+    const root=g.walks.get(v).root;
+    assert.ok(root.visible&&root.parent===g.scene&&g.solids.live.length,v.name);
+    hand.placeAt(v.x,v.z,v.yaw+Math.PI);
+    assert.ok(hand.pos.y>=g.gen.waterAt(v.x,v.z)-.1,v.name);
+    assert.ok(hand.roomAt(hand.pos.x,hand.pos.y,hand.pos.z),v.name);
+    for(const [u,w] of routes[v.id]){
+      const [x,z]=api.visitPoint(v,u,w);
+      const distance=()=>Math.hypot(x-hand.pos.x,z-hand.pos.z);
+      for(let i=0;i<180&&distance()>.19;i++){
+        hand.yaw=Math.atan2(x-hand.pos.x,z-hand.pos.z);
+        hand.update(.02,{fwd:true});
+        if(v.id!=="tide")assert.ok(!hand.swimming,v.name);
+      }
+      assert.ok(distance()<=.19,v.name+" blocked at "+u+", "+w);
+    }
+    if(v.id==="tide")assert.ok(hand.swimming);
+    if(v.id==="crag")assert.ok(hand.grounded&&hand.pos.y>v.base+4);
+    if(v.id==="fen")assert.ok(hand.grounded&&hand.pos.y>.7);
+    const decks=g.gen.bridges.length;
+    api.streamWalks(g,v.x,v.z);
+    assert.equal(g.gen.bridges.length,decks);
   }
 });
 
