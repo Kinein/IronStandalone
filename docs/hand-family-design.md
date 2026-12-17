@@ -133,7 +133,7 @@ Recordings stay in this browser’s IndexedDB. If storage is unavailable, the re
 
 **Riding.** Hold **W** to reach 16 m/s, then keep holding to reach 22 m/s over another eight seconds. Release **W** to coast to rest in five seconds at cruising speed or six seconds at full gallop. Press **S** to brake. Steer with **A/D** or hold the right mouse button and turn the camera. The horse turns toward that heading at its normal turning speed.
 
-Stand still before calling the horse with **V**, gathering, or starting a timed spell. Moving during a cast interrupts it. Instant spells still work on the move. While riding, press **Space** to jump. Once airborne, press **Space** again and hold it to vault directly into a glide with the horse's momentum. Release **Space** to fold the glider.
+Stand still before calling the horse with **V**, gathering, or starting a timed spell. Moving during a cast interrupts it. Instant spells still work on the move. Press **Space** to jump on foot or on horseback. After going over a ledge, you start falling immediately and can still press **Space** to jump for 0.2 seconds. After that window, or after a jump, press and hold **Space** in midair to glide. In the saddle this vaults you from the horse and carries your momentum into the glide. Release **Space** to fold the glider.
 
 **Fall damage.** On foot or horseback, downward speed at impact determines the damage. Landings at up to 14 m/s are safe. Above that speed, damage rises with the square of the speed and reaches full health at 30 m/s. An injured Hand can die from a shorter drop. Open the glider early enough to slow down, or land in water deep enough to swim in. Switching Hands in midair preserves the descent.
 

@@ -1796,6 +1796,47 @@ test("an exhausted rider stays in the saddle if the glider cannot open",()=>{
   assert.ok(hand.mount&&!hand.glide&&!hand.departingHorse);
 });
 
+function walkOffLedge(mounted){
+  const {game,hand,advance}=traversalFixture();
+  if(mounted){hand.toggleMount();advance(50);assert.ok(hand.mount);advance(120,{fwd:true});}
+  const edge=hand.pos.z+1;
+  game.gen.ground=game.gen.height=(x,z)=>z>edge?-10:0;
+  game.gen.waterAt=()=>-20;
+  for(let i=0;i<60&&hand.grounded;i++)advance(1,{fwd:true});
+  assert.ok(!hand.grounded&&hand.pos.y<0&&hand.vy<0);
+  return {hand,advance};
+}
+
+test("a ledge fall starts immediately and accepts a jump just before 200 ms on foot and in the saddle",()=>{
+  for(const mounted of [false,true]){
+    const {hand,advance}=walkOffLedge(mounted);
+    const firstHeight=hand.pos.y,firstVelocity=hand.vy;
+    advance(8,{fwd:true}); // 180 ms including the first falling tick.
+    assert.ok(hand.pos.y<firstHeight&&hand.vy<firstVelocity);
+    advance(1,{fwd:true,jump:true,space:true});
+    assert.ok(!hand.grounded&&!hand.glide&&hand.vy>0);
+    assert.ok(mounted?hand.mount.jumping:hand.jumped);
+  }
+});
+
+test("a fresh Space after 200 ms deploys the glider from a ledge fall on foot or in the saddle",()=>{
+  for(const mounted of [false,true]){
+    const {hand,advance}=walkOffLedge(mounted);
+    const horse=hand.mount;
+    advance(9,{fwd:true,space:true});
+    advance(1,{fwd:true}); // 220 ms after leaving the ledge.
+    const velocity=hand.vel.clone(),vy=hand.vy;
+    assert.ok(vy<0&&!hand.glide&&!hand.jumped&&!horse?.jumping);
+    assert.equal(hand.mount,horse);
+    advance(1,{jump:true,space:true});
+    assert.ok(hand.glide&&hand.glider?.visible&&!hand.mount);
+    assert.ok(hand.vel.equals(velocity));assert.equal(hand.vy,vy);
+    if(mounted)assert.equal(hand.departingHorse,horse);
+    advance(3,{space:true});assert.ok(hand.glide);
+    advance(1);assert.equal(hand.glide,null);
+  }
+});
+
 test("trail sites cover the island and all roads at base running speed",()=>{
   // Rebuild against the live height field, including the land between stops.
   require("node:child_process").execFileSync(process.execPath,[path.join(__dirname,"../tools/trail-sites.cjs"),"--check"]);
