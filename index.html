@@ -14902,11 +14902,14 @@ function atlasProjection(frame,n){
 // Trace the same warped regions used by terrain generation. Each boundary
 // edge has the region on its right, including islands and the world edge.
 function atlasZone(gen,x,z){
-  return gen.coastDistance(x,z)>0?gen.zoneAt(x,z):-1;
+  return Math.abs(x)<=Js&&Math.abs(z)<=Js&&gen.coastDistance(x,z)>0?gen.zoneAt(x,z):-1;
 }
 function atlasRegions(gen,resolution=384){
   const side=resolution+1,unit=Qe.size/resolution,above=new Int16Array(resolution).fill(-1);
   const regions=Qe.zones.map((zone,id)=>({zone,id,sites:[],edges:new Map(),left:Js,top:Js,right:-Js,bottom:-Js}));
+  // Keep the seaward half of each coastal edge. Individually smoothed
+  // districts can leave tiny gaps at triple junctions, far inland.
+  const coast=regions.coast={id:-1,edges:new Map()};
   // Refine each crossing between sample centres so zoomed borders follow
   // the terrain, even when a short stretch runs almost north/south.
   function crossing(from,to,id){
@@ -14922,8 +14925,7 @@ function atlasRegions(gen,resolution=384){
     return [x+dx*(hi+lo)/2,z+dz*(hi+lo)/2];
   }
   function edge(id,from,to){
-    if(id===-1)return;
-    const region=regions[id];
+    const region=id===-1?coast:regions[id];
     const list=region.edges.get(from)??[];
     list.push(to);region.edges.set(from,list);
   }
@@ -14938,7 +14940,7 @@ function atlasRegions(gen,resolution=384){
       left=id;
     }
   }
-  for(const region of regions){
+  for(const region of [...regions,coast]){
     const {edges}=region;
     const loops=[];
     while(edges.size){
@@ -14952,13 +14954,15 @@ function atlasRegions(gen,resolution=384){
       }while(point!==start);
       loops.push(loop);
     }
+    region.loops=loops;delete region.edges;
+    if(region===coast)continue;
     for(const loop of loops)for(const [x,z] of loop){
       region.left=Math.min(x,region.left);region.right=Math.max(x,region.right);
       region.top=Math.min(z,region.top);region.bottom=Math.max(z,region.bottom);
     }
     const {left,right,top,bottom}=region;
-    region.frame={x:(left+right)/2,z:(top+bottom)/2,span:Math.max(right-left,bottom-top)*1.09};
-    region.loops=loops;delete region.edges;
+    // Leave room to pick the next district even along the widest axis.
+    region.frame={x:(left+right)/2,z:(top+bottom)/2,span:Math.max(right-left,bottom-top)*1.24};
   }
   for(const site of discoverySites){
     const region=regions[gen.zoneAt(site.x,site.z)];
@@ -15013,13 +15017,16 @@ class RegionAtlas{
     c.addEventListener("mousemove",e=>this.hover(e));
     c.addEventListener("mouseleave",()=>this.clearHover());
     c.addEventListener("click",e=>{
-      if(this.editing)return;
+      if(this.editing||this.transition)return;
       const p=this.point(e);
       if(!p)return;
-      if(this.g.godMode&&!this.g.atHome){
-        this.g.teleport(p.x,p.z);this.ui.toggleMap(false);
-      }else if(!this.region){const region=this.regionAt(p);if(region)this.select(region);}
-      else if(this.g.dbg&&!this.g.atHome&&this.contains(p)){
+      if(this.teleport){
+        this.g.teleport(p.x,p.z);this.ui.toggleMap(false);return;
+      }
+      const target=this.destination(p);
+      if(!target)return;
+      if(target!==this.region)this.select(target);
+      else if(this.g.dbg&&!this.g.atHome){
         this.g.teleport(p.x,p.z);this.ui.toggleMap(false);
       }
     });
@@ -15034,6 +15041,7 @@ class RegionAtlas{
     },{passive:false});
   }
   get editing(){return this.g.fieldNotes?.open;}
+  get teleport(){return this.g.godMode&&!this.g.atHome;}
   get frame(){return this.editing?worldFrame:this.region?.frame??worldFrame;}
   current(){
     const {x,z}=this.g.player.pos;
@@ -15049,7 +15057,14 @@ class RegionAtlas{
     }
     return this.regions[atlasZone(this.g.gen,p.x,p.z)]??null;
   }
-  contains(p){return this.editing||!this.region||Math.abs(p.x)<=Js&&Math.abs(p.z)<=Js&&this.regionAt(p)===this.region;}
+  destination(p){
+    const region=this.regionAt(p),gen=this.g.gen;
+    // A flooded inlet can be inside a land boundary. Keep the region for
+    // surveying and lake markers, but don't navigate there on a water click.
+    if(this.region&&region&&region!==this.region&&gen.height(p.x,p.z)<gen.waterAt(p.x,p.z))return null;
+    return region;
+  }
+  contains(p){return this.editing||!this.region||this.regionAt(p)===this.region;}
   open(){
     this.regions??=atlasRegions(this.g.gen);
     this.select(this.g.atHome?null:this.current(),true);
@@ -15058,9 +15073,10 @@ class RegionAtlas{
     this.clearHover();
     this.transition=null;
     if(!instant&&region!==this.region&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
-      const snapshot=chartCanvas(this.canvas.width);
-      snapshot.getContext("2d").drawImage(this.canvas,0,0);
-      this.transition={snapshot,frame:this.frame,start:performance.now()};
+      const pan=this.region&&region?this.region:null;
+      const snapshot=pan?null:chartCanvas(this.canvas.width);
+      if(snapshot)snapshot.getContext("2d").drawImage(this.canvas,0,0);
+      this.transition={pan,snapshot,frame:this.frame,start:performance.now()};
     }
     this.region=region;this.sheet=null;
     this.lastRegion=this.g.atHome?null:this.current();
@@ -15074,9 +15090,9 @@ class RegionAtlas{
     this.world.hidden=!zone;
     this.here.hidden=this.g.atHome||this.region===this.current();
     heroElement("atlasLegend").hidden=!zone||this.g.atHome||this.g.godMode;
-    const teleport=this.g.godMode&&!this.g.atHome;
-    heroElement("atlasHint").textContent=teleport?"Click to teleport · Scroll to zoom":zone?"Right click or scroll out for world map":"Select a location · Right click to close";
-    this.canvas.style.cursor=teleport||zone||this.editing?"crosshair":"pointer";
+    heroElement("atlasHint").textContent=this.teleport?"Click to teleport · Scroll to zoom":zone?
+      "Select nearby land · Right click or scroll out":"Select a location · Right click to close";
+    this.canvas.style.cursor=this.cursor;
     this.canvas.setAttribute("aria-label",zone?zone.name+" location map":"Aldmere world map");
   }
   point(e){
@@ -15084,8 +15100,10 @@ class RegionAtlas{
     if(u<0||u>1||v<0||v>1)return null;
     return {...atlasPoint(this.frame,u,v),r,u,v,unit:this.frame.span/r.width};
   }
+  get cursor(){return this.region||this.editing||this.teleport?"crosshair":"pointer";}
   clearHover(){
     this.pointer=this.highlight=null;this.ui.e.mapTip.style.display="none";
+    this.canvas.style.cursor=this.cursor;
   }
   markWidth(type){
     const n=this.canvas.width,pixel=n/this.ui.mapCss;
@@ -15111,16 +15129,18 @@ class RegionAtlas{
     this.clearHover();
     if(this.editing)return;
     this.pointer={clientX:e.clientX,clientY:e.clientY};
+    if(this.transition)return;
     const p=this.point(e),tip=this.ui.e.mapTip;
     if(!p)return;
-    const grave=this.ui.graveGuide.at(p);
+    const grave=this.ui.graveGuide.at(p),target=this.destination(p);
     if(grave){
       this.ui.graveGuide.inspect(grave.sites);
       tip.textContent=graveText(grave.sites);
     }else if(this.ui.mailGuide.hover(p,tip))return;
-    else if(!this.region){
-      this.highlight=this.regionAt(p);
+    else if(!this.region||!this.teleport&&target&&target!==this.region){
+      this.highlight=target;
       if(!this.highlight)return;
+      if(this.region)this.canvas.style.cursor="pointer";
       const zone=this.highlight.zone;
       tip.textContent=zone.name+"\n"+zoneInfo(zone);
     }else{
@@ -15155,11 +15175,18 @@ class RegionAtlas{
     c.save();
     const t=this.transition;
     if(t&&!this.editing){
-      const k=Gp(0,300,performance.now()-t.start);
+      const k=Gp(0,t.pan?260:300,performance.now()-t.start);
       if(k<1){
         // Keep both charts at the same metres per pixel throughout the zoom.
         const span=dl(t.frame.span,frame.span,k),scale=n/span;
         const x=dl(t.frame.x,frame.x,k),z=dl(t.frame.z,frame.z,k);
+        if(t.pan){
+          // A diagonal pan can reveal land in neither endpoint's canvas.
+          const view={x,z,span};
+          this.paintRegion(c,atlasProjection(view,n),view,t.pan,k);
+          this.compass(c,view);
+          c.restore();return;
+        }
         const layer=(img,f)=>{
           const w=f.span*scale;
           c.drawImage(img,(n-w)/2+(f.x-x)*scale,(n-w)/2+(f.z-z)*scale,w,w);
@@ -15173,10 +15200,11 @@ class RegionAtlas{
         c.restore();return;
       }
       this.transition=null;
+      if(this.pointer)this.hover(this.pointer);
     }
     c.drawImage(this.sheet.paper,0,0);
-    if(this.highlight&&!region&&!this.editing){
-      const path=this.sheet.paths[this.highlight.id];
+    const path=this.highlight&&!this.editing&&this.sheet.paths[this.highlight.id];
+    if(path){
       c.fillStyle="rgba(255,230,161,.12)";c.fill(path);
       c.lineWidth=n/390;c.strokeStyle="#ffe5a0";c.stroke(path);
     }
@@ -15195,35 +15223,93 @@ class RegionAtlas{
     c.restore();
   }
   paint(c,region,r){
-    const n=c.canvas.width,g=this.g,ui=this.ui,frame=this.frame;
-    const gradient=c.createRadialGradient(n/2,n/2,0,n/2,n/2,n*.74);
-    gradient.addColorStop(0,"#293437");gradient.addColorStop(1,"#11181b");
-    c.fillStyle=gradient;c.fillRect(0,0,n,n);
+    const n=c.canvas.width,g=this.g;
     c.lineJoin=c.lineCap="round";
-    const path=region&&regionPath(region,r);
-    c.save();
-    if(path){
-      c.shadowColor="#000";c.shadowBlur=n/36;c.fillStyle="#151c20";c.fill(path);c.shadowBlur=0;
-      c.clip(path);
+    if(region){
+      this.sheet.paths=this.paintRegion(c,r,this.frame);
+      this.neighborNames(c,r);
     }
-    const [left,top]=r(-Js,-Js),size=n*Qe.size/frame.span;
-    if(ui.mapCanvas&&(region||this.editing))c.drawImage(ui.mapCanvas,left,top,size,size);
-    if(!region&&!this.editing){
-      this.paintWorld(c,r);
-    }else{
+    else if(this.editing){
+      c.fillStyle="#151c20";c.fillRect(0,0,n,n);
+      if(this.ui.mapCanvas)c.drawImage(this.ui.mapCanvas,0,0,n,n);
       this.paintDetail(c,r);
-    }
-    c.restore();
-    if(path){
-      c.strokeStyle="#161811";c.lineWidth=n/190;c.stroke(path);
-      c.strokeStyle="#b39a69";c.lineWidth=n/610;c.stroke(path);
-    }
+    }else this.paintWorld(c,r);
     if(region||this.editing)this.paintMarks(c,r,region);
     if(this.editing)return;
     const count=region?.sites??discoverySites;
     heroElement("atlasCount").textContent=g.godMode?"Full map revealed":
       count.filter(site=>this.sheet.survey.found(site)).length+" / "+count.length+" landmarks";
     this.compass(c);
+  }
+  paintRegion(c,r,frame,from=null,k=1){
+    const n=c.canvas.width,base=this.ui.mapCanvas;
+    const a=atlasPoint(frame,0,0),b=atlasPoint(frame,1,1);
+    const land=regionPath(this.regions.coast,r),paths=[];
+    for(const region of this.regions){
+      if(region.right<a.x||region.left>b.x||region.bottom<a.z||region.top>b.z)continue;
+      paths[region.id]=regionPath(region,r);
+    }
+    c.save();
+    c.lineJoin=c.lineCap="round";
+    // Continue the terrain map's deep-water colour beyond its square edges.
+    // The terrain map already fades from bright shallows to the open sea.
+    c.fillStyle="#1d456c";c.fillRect(0,0,n,n);
+    const size=n*Qe.size/frame.span;
+    if(base)c.drawImage(base,...r(-Js,-Js),size,size);
+    c.save();
+    const sea=new Path2D(land);sea.rect(0,0,n,n);
+    c.clip(sea,"evenodd");
+    c.fillStyle="#10303952";c.fillRect(0,0,n,n);
+    for(const [width,color] of [[22,"#6dc8bd33"],[10,"#92decb55"],[4,"#e7e2bb99"]]){
+      c.lineWidth=n*width/800;c.strokeStyle=color;c.stroke(land);
+    }
+    c.restore();
+
+    // Keep the survey continuous across borders, but never fog the ocean.
+    c.clip(land);
+    this.paintDetail(c,r,frame);
+    for(const region of this.regions){
+      const path=paths[region.id];
+      if(!path)continue;
+      const focus=region===this.region?k:region===from?1-k:0;
+      c.globalAlpha=.26-.18*focus;c.fillStyle=region.zone.palette.grassB;c.fill(path);
+      c.globalAlpha=(1-focus)*.41;c.fillStyle="#0d181e";c.fill(path);
+      c.globalAlpha=1;c.strokeStyle="#101515b0";c.lineWidth=n/230;c.stroke(path);
+      c.strokeStyle="#c9bb9166";c.lineWidth=n/720;c.stroke(path);
+    }
+    c.restore();
+    for(const region of [from,this.region]){
+      const path=region&&paths[region.id];
+      if(!path)continue;
+      c.save();c.globalAlpha=region===from?1-k:k;
+      c.strokeStyle="#161811";c.lineWidth=n/240;c.stroke(path);
+      c.strokeStyle="#d2b579";c.lineWidth=n/550;c.stroke(path);
+      c.restore();
+    }
+    return paths;
+  }
+  neighborNames(c,r){
+    const n=c.canvas.width,size=Math.max(n/46,12*n/this.ui.mapCss);
+    c.save();c.textAlign="center";c.textBaseline="middle";
+    c.font="italic "+size+"px Georgia, serif";c.lineWidth=size*.23;
+    c.strokeStyle="#141a18";c.fillStyle="#d6c9aa";
+    for(const region of this.regions){
+      const path=this.sheet.paths[region.id];
+      if(!path||region===this.region)continue;
+      const name=region.zone.name,half=c.measureText(name).width/2+size*.6;
+      const [left,top]=r(region.left,region.top),[right,bottom]=r(region.right,region.bottom);
+      const x=(Math.max(0,left)+Math.min(n,right))/2,y=(Math.max(0,top)+Math.min(n,bottom))/2;
+      const [sx,sy]=r(...region.zone.site);
+      // Only label patches wide enough to contain the name on land.
+      for(const [u,v] of [[x,y],[sx,sy],[x,sy],[sx,y]]){
+        const cx=$s(u,half,n-half),cy=$s(v,size*1.4,n-size*1.4);
+        if(cx-half<n*.18&&(cy<n*.13||cy>n*.88))continue;
+        if(![cx-half,cx,cx+half].every(px=>c.isPointInPath(path,px,cy-size)&&c.isPointInPath(path,px,cy+size)))continue;
+        if(this.destination(atlasPoint(this.frame,cx/n,cy/n))!==region)continue;
+        c.strokeText(name,cx,cy);c.fillText(name,cx,cy);break;
+      }
+    }
+    c.restore();
   }
   paintWorld(c,r){
     const n=c.canvas.width,pixel=n/this.ui.mapCss,compact=this.ui.mapCss<510;
@@ -15332,8 +15418,8 @@ class RegionAtlas{
     this.sheet.labels=labels;
     c.restore();
   }
-  paintDetail(c,r){
-    const g=this.g,n=c.canvas.width,frame=this.frame,scale=n/frame.span;
+  paintDetail(c,r,frame=this.frame){
+    const g=this.g,n=c.canvas.width,scale=n/frame.span;
     for(const road of Qe.roads){
       c.beginPath();
       road.points.forEach(([x,z],j)=>j?c.lineTo(...r(x,z)):c.moveTo(...r(x,z)));
@@ -15405,7 +15491,7 @@ class RegionAtlas{
     c.font=size+"px Georgia, serif";c.lineWidth=size*.23;c.strokeStyle="#151912";
     c.fillStyle=color;c.strokeText(text,x,y);c.fillText(text,x,y);
   }
-  compass(c){
+  compass(c,frame=this.frame){
     const n=c.canvas.width;
     c.save();c.translate(n*.047,n*.064);c.scale(n/700,n/700);
     c.strokeStyle="#e3c991b0";c.fillStyle="#171c1cdf";c.lineWidth=1;
@@ -15418,7 +15504,7 @@ class RegionAtlas{
     }
     c.textAlign="center";this.label(c,"N",0,-26,13);
     c.restore();
-    const length=this.region?250:1000,width=length*n/this.frame.span;
+    const length=this.region?250:1000,width=length*n/frame.span;
     const x=n*.04,y=n*.96;
     c.strokeStyle="#d1bc8a";c.lineWidth=n/600;
     c.beginPath();c.moveTo(x,y-n/125);c.lineTo(x,y);c.lineTo(x+width,y);c.lineTo(x+width,y-n/125);c.stroke();

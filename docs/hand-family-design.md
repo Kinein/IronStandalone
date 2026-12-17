@@ -92,6 +92,8 @@ Both HTML files run offline. After editing the shared ability definitions in `in
 
 Press **M** to open or close the map. A Hand starts on the map of their current location. The Operator starts on the world map. Right-click, scroll out or select **World map** to see Aldmere's 38 locations. Right-click the world map to close it. Hover for a biome and level range, then click or scroll in to inspect that location. **My location** returns to the active Hand's chart. You can keep running, rolling, jumping and riding with the map open. Your own chart follows you across borders. A different location you chose to inspect stays open.
 
+On a location map, hover over the faded land across a border to see its name and level range. Click that land to pan to its map. The shoreline stays visible through the mist, and clicking water leaves the chart in place. In God mode, clicks still teleport the active Hand.
+
 The location map and minimap reveal a soft trail as the Hand travels. The reveal radius is 212.8 metres for most Hands and 265.6 metres for Rangers, up 33% and 66% from the original 160 metres. Saved trails use the radius of the Hand who walked them. Where trails overlap, the wider view remains on the family chart.
 
 Dark mist hides unexplored ground, grey shows routes explored by another Hand, and colour shows this Hand's own travels. Icons and hover details appear only on ground this Hand has uncovered. A black-and-white drawing with a question mark means the landmark is in sight. Discovering it adds colour and reveals its name. For large landmarks the drawing sits on the explored part until the centre is visible. The Operator sees the combined family chart.

@@ -59,7 +59,7 @@ function fixture(savedFamily) {
     game.profile=record.profile;game.player=hand;game.heroSave=new api.HeroSave(record);
     return hand;
   }
-  return {api,game,recruit,possess,storage,listeners};
+  return {api,game,recruit,possess,storage,listeners,context};
 }
 
 test("death fixes the memorial and releases only this Hand's souls even without replay storage",()=>{
@@ -2139,6 +2139,63 @@ test("every biome has a bounded location chart and map coordinates round trip",(
     const [x,y]=project(...zone.site),world=api.atlasPoint(frame,x/720,y/720);
     assert.ok(Math.hypot(world.x-zone.site[0],world.z-zone.site[1])<1e-8);
   }
+});
+
+test("the zoomed atlas previews and pans to the clicked land without following water or revealing pins",()=>{
+  const {api,game,possess,recruit,context}=fixture();
+  context.performance=performance;
+  context.matchMedia=()=>({matches:false});
+  possess(recruit("Ash","ranger"));
+  game.landmarkPins=[];
+  const events={},tip={style:{}},rect={left:35,top:60,width:600,height:600};
+  const canvas={width:1200,style:{},setAttribute(){},getBoundingClientRect:()=>rect,
+    addEventListener(type,fn){events[type]=fn;}};
+  const atlas=new api.RegionAtlas({g:game,mapCss:rect.width,drawWorldMap(){},
+    e:{mapc:canvas,map:{addEventListener(){}},mapTip:tip},graveGuide:{at:()=>null},mailGuide:{hover:()=>false}});
+  atlas.regions=api.atlasRegions(game.gen,128);
+  const region=name=>atlas.regions[game.gen.zoneIndex[name]];
+  const eventAt=(x,z)=>{
+    const [u,v]=api.atlasProjection(atlas.frame,rect.width)(x,z);
+    assert.ok(u>0&&u<rect.width&&v>0&&v<rect.height);
+    return {clientX:rect.left+u,clientY:rect.top+v};
+  };
+  const home=region("greenhollow"),next=region("brine");
+  atlas.select(home,true);
+  const east=eventAt(-4250,-5000);
+  events.mousemove(east);
+  assert.equal(atlas.highlight,next);
+  assert.ok(tip.textContent.includes(next.zone.name));
+  assert.equal(canvas.style.cursor,"pointer");
+  assert.ok(!atlas.contains(atlas.point(east)));
+  assert.equal(api.surveyFor(game).uncovered(-4250,-5000),false);
+  for(const p of [eventAt(-5400,-5200),eventAt(-6000,-5700),eventAt(-5000,-4750)]){
+    events.mousemove(p);events.click(p);
+    assert.equal(atlas.highlight,null);
+    assert.equal(atlas.region,home);
+    assert.equal(atlas.transition,null);
+  }
+  events.click(east);
+  assert.equal(atlas.region,next);
+  assert.equal(atlas.transition.pan,home);
+  assert.equal(atlas.transition.frame,home.frame);
+  assert.equal(tip.style.display,"none");
+  context.matchMedia=()=>({matches:true});
+  atlas.select(home,true);
+  events.click(eventAt(-5150,-3900));
+  assert.equal(atlas.region,region("goldenreach"));
+  assert.equal(atlas.transition,null);
+
+  atlas.select(region("meadows"),true);
+  const river=eventAt(1200,3350);
+  assert.equal(atlas.regionAt(atlas.point(river)),region("brightwater"));
+  events.click(river);
+  assert.equal(atlas.region,region("meadows"));
+  events.click(eventAt(...region("bellhaven").zone.site));
+  assert.equal(atlas.region,region("bellhaven"));
+  atlas.select(region("saltwind"),true);
+  events.click(eventAt(0,6600));
+  assert.equal(atlas.region,region("saltwind"));
+  assert.ok(atlas.regions.coast.loops.length>1);
 });
 
 test("each mapped object has its own drawing and uses the chart palette",()=>{
