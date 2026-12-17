@@ -1242,8 +1242,98 @@ test("canceling a horse call restores the rider and the loose horse runs away",(
   game.terrain.collide=()=>true;
   advance(30);
   assert.equal(hand.departingHorse,null);
+});
+
+test("a horse approaches at an angle when both direct side spots are blocked",()=>{
+  const {game,hand,advance}=traversalFixture();
+  game.terrain.collide=point=>Math.abs(point.x)>1 && Math.abs(point.z)<.4;
+  const origin=hand.pos.clone();
   hand.toggleMount();
-  assert.ok(!hand.casting && !hand.mount);
+  const horse=hand.casting.horse, target=horse.transfer.to;
+  assert.ok(Math.abs(target.z)>.4);
+  assert.ok(Math.abs(target.distanceTo(origin)-1.14)<1e-6);
+  assert.ok(horse.root.position.distanceTo(target)>1);
+  advance(6);
+  assert.ok(Math.abs(hand.root.rotation.y)>0 && Math.abs(hand.root.rotation.y)<Math.abs(horse.root.rotation.y));
+  assert.ok(hand.pos.equals(origin));
+  advance(44);
+  assert.equal(hand.mount,horse);
+  assert.ok(hand.pos.equals(target));
+  assert.equal(hand.yaw,horse.root.rotation.y);
+});
+
+test("a boxed-in call reveals the horse under the hop and can be cancelled or reversed in place",()=>{
+  const {game,hand,advance}=traversalFixture();
+  const origin=hand.pos.clone(),pelvis=hand.rig.bones[hand.rig.B.pelvis];
+  game.terrain.collide=point=>{point.x+=5;return true;};
+  for (const frames of [10,33,49]) {
+    hand.toggleMount();
+    const horse=hand.casting.horse;
+    advance(frames);
+    hand.toggleMount();
+    assert.ok(!hand.casting && !hand.mount && !hand.departingHorse);
+    assert.equal(horse.root.parent,null);
+    assert.ok(hand.root.position.equals(origin));
+    assert.ok(pelvis.position.y<1.2);
+  }
+  hand.toggleMount();
+  const horse=hand.casting.horse;
+  advance(20);
+  assert.equal(horse.material.opacity,0);
+  advance(9);
+  assert.ok(pelvis.position.y>1.85);
+  assert.ok(horse.material.opacity>0 && horse.material.opacity<1);
+  assert.ok(horse.root.position.equals(origin));
+  assert.ok([...horse.reinPoints.array].every(Number.isFinite));
+  advance(21);
+  assert.equal(hand.mount,horse);
+  assert.equal(horse.material.opacity,1);
+  assert.ok(hand.pos.equals(origin));
+  hand.toggleMount();
+  advance(21);
+  assert.equal(horse.material.opacity,0);
+  advance(14);
+  assert.ok(!hand.mount && !hand.departingHorse);
+  assert.equal(horse.root.parent,null);
+  assert.ok(hand.pos.equals(origin));
+  assert.ok(pelvis.position.y<1.2);
+});
+
+test("a call on a small ledge uses the rider's footing instead of the drop or deep water",()=>{
+  const {game,hand,advance}=traversalFixture();
+  game.gen.ground=(x,z)=>Math.hypot(x,z)>.5 ? -4 : 0;
+  game.gen.waterAt=x=>x>0 ? -1 : -10;
+  const origin=hand.pos.clone();
+  hand.toggleMount();
+  const horse=hand.casting.horse;
+  for(let i=0;i<55;i++){
+    advance(1);
+    assert.ok(hand.pos.equals(origin) && horse.root.position.equals(origin));
+  }
+  assert.equal(hand.mount,horse);
+  assert.ok(hand.grounded && !hand.swimming);
+  assert.equal(hand.radius,.68);
+});
+
+test("summoning between close walls keeps the rider centered until the passage opens",()=>{
+  const {api,game,hand,advance}=traversalFixture();
+  game.solids=new api.Solids();
+  for(const sign of [-1,1]){
+    const wall=new api.Mesh(new api.Box(.2,4,4));
+    wall.position.set(sign*.66,2,0);
+    game.solids.add(wall);
+  }
+  game.solids.prepare(0,0);
+  hand.yaw=Math.PI/2;
+  const origin=hand.pos.clone();
+  hand.toggleMount();
+  advance(55);
+  assert.ok(hand.mount && hand.pos.equals(origin));
+  assert.ok(Math.abs(Math.sin(hand.yaw))<.01);
+  assert.equal(hand.radius,.42);
+  advance(65,{fwd:true});
+  assert.ok(Math.abs(hand.pos.z)>3 && Math.abs(hand.pos.x)<.01);
+  assert.equal(hand.radius,.68);
 });
 
 test("a horse coasts to rest in five or six seconds and steers toward the camera without snapping",()=>{

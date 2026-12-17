@@ -9877,28 +9877,35 @@ class RidingHorse {
   }
 
   beginTransfer(kind, player, spot) {
-    const {side, point} = spot;
+    const {side, point, turn, inPlace} = spot;
     this.resetDrive();
     this.mountSide = side;
     const mounting = kind === "mount";
     this.transfer = {
-      kind, side, from:player.pos.clone(), to:point,
+      kind, side, turn, inPlace, from:player.pos.clone(), to:point,
       time:0, duration:mounting ? 1 : .69,
     };
-    this.root.rotation.y = player.yaw;
+    this.root.rotation.y = player.yaw+turn;
     this.root.position.copy(mounting ? point : player.pos);
     if (mounting) {
       // Shorten the run-in near walls, steep drops or water.
       const probe = point.clone();
-      for (let step=1; step<=5; step++) {
+      for (let step=1; !inPlace && step<=5; step++) {
         if (!this.freeStep(player,probe,-.4)) break;
         this.root.position.copy(probe);
       }
       this.transfer.approach = this.root.position.clone();
-      this.material.opacity = 0;
-      this.material.transparent = true;
-      this.material.needsUpdate = true;
+      this.transferOpacity(0);
       this.pose(player,0);
+    }
+  }
+
+  transferOpacity(alpha) {
+    this.root.visible = alpha > 0;
+    this.material.opacity = alpha;
+    if (this.material.transparent !== (alpha < 1)) {
+      this.material.transparent = alpha < 1;
+      this.material.needsUpdate = true;
     }
   }
 
@@ -9921,14 +9928,12 @@ class RidingHorse {
     if (move.time >= move.duration-1e-8) move.time = move.duration;
     const t = move.time/move.duration;
     if (move.kind === "dismount") {
+      if (move.inPlace) this.transferOpacity(Gp(.41,.65,1-t));
       player.pos.lerpVectors(move.from,move.to,Gp(.19,.72,t));
       return;
     }
-    this.material.opacity = Gp(0,.12,t);
-    if (t >= .12 && this.material.transparent) {
-      this.material.transparent = false;
-      this.material.needsUpdate = true;
-    }
+    // In a tight space, wait for the rider to spring clear before revealing the saddle.
+    this.transferOpacity(move.inPlace ? Gp(.41,.65,t) : Gp(0,.12,t));
     const position = this.root.position;
     const x = position.x, z = position.z;
     const approach = 1-(1-Tt(t/.35,0,1))**2;
@@ -9936,7 +9941,7 @@ class RidingHorse {
     this.speed = dt>0 ? Math.hypot(position.x-x,position.z-z)/dt : 0;
     // The Hand's world position stays at the launch point until the cast succeeds.
     player.root.position.lerpVectors(move.from,move.to,Gp(.29,.81,t));
-    player.root.rotation.y = this.root.rotation.y;
+    player.root.rotation.y = this.root.rotation.y-move.turn*(1-Gp(0,.29,t));
   }
 
   startDeparture() {
@@ -10073,9 +10078,14 @@ class RidingHorse {
     const {rig} = player;
     const {transfer} = this;
     const t = transfer ? transfer.time/transfer.duration : 1;
-    const mounting = transfer?.kind === "mount";
-    const exiting = transfer?.kind === "dismount";
-    const rise = mounting ? Tt((t-.15)/.85,0,1) : exiting ? 1-Gp(.32,.77,t) : 1;
+    const inPlace = transfer?.inPlace;
+    const mounting = transfer?.kind === "mount" && !inPlace;
+    const exiting = transfer?.kind === "dismount" && !inPlace;
+    // Reverse the same two-footed hop for a dismount without a landing spot.
+    const hop = inPlace ? (transfer.kind === "mount" ? t : 1-t) : 0;
+    const rise = inPlace ? Gp(.25,.62,hop) : mounting ? Tt((t-.15)/.85,0,1) : exiting ? 1-Gp(.32,.77,t) : 1;
+    const crouch = Gp(.08,.24,hop)*(1-Gp(.24,.38,hop));
+    const lift = Gp(.32,.55,hop)*(1-Gp(.55,.79,hop));
     const gather = mounting ? Gp(.12,.28,t)*(1-Gp(.28,.44,t)) : 0;
     const vault = mounting ? Gp(.29,.57,t)*(1-Gp(.63,.89,t)) : 0;
     const settle = mounting ? Gp(.74,.87,t)*(1-Gp(.87,1,t)) : 0;
@@ -10095,6 +10105,7 @@ class RidingHorse {
     this.seat.y += this.root.position.y-player.root.position.y;
     pelvis.position.lerp(this.seat,mounting ? Gp(.29,.66,t) : Gp(.12,.81,rise));
     pelvis.position.y += -.14*gather+.22*vault-.065*settle;
+    pelvis.position.y += .22*lift-.17*crouch;
     if (mounting) {
       pelvis.position.x -= side*.12*gather;
       pelvis.position.z -= .14*vault;
@@ -10105,7 +10116,7 @@ class RidingHorse {
     pose("chest",-.025+.04*gallop+.05*reach,.12*this.steer+side*.24*climb,.05*bank);
     pose("neck",-.05-.12*tuck-.08*load,0,.04*bank);
     pose("head",-.04-this.body.rotation.x*.26-.07*gallop,.10*this.steer,-.06*bank);
-    rig.bones[rig.B.spine].rotation.x += .27*gather+.16*settle;
+    rig.bones[rig.B.spine].rotation.x += .27*gather+.16*settle+.3*crouch;
     rig.bones[rig.B.spine].rotation.z += side*(.23*gather+.14*vault);
     rig.bones[rig.B.chest].rotation.y -= side*.38*(gather+vault);
 
@@ -10113,6 +10124,11 @@ class RidingHorse {
       pose("thigh"+suffix,-.82-.10*tuck,sign*.08,sign*.69);
       pose("shin"+suffix,.95+.16*tuck,0,-sign*.30);
       pose("foot"+suffix,-.21-.11*tuck,0,sign*.03);
+      if (inPlace) {
+        rig.bones[rig.B["thigh"+suffix]].rotation.x -= .61*crouch+.25*lift;
+        rig.bones[rig.B["shin"+suffix]].rotation.x += 1.18*crouch+.33*lift;
+        rig.bones[rig.B["foot"+suffix]].rotation.x -= .57*crouch;
+      }
       if (mounting) {
         // Plant the near foot, then sweep the opposite leg behind the saddle.
         const stirrup = sign===side ? Gp(.16,.36,t)*(1-Gp(.45,.72,t)) : 0;
@@ -10495,9 +10511,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
       if (this.isMovingDismount()) {
         this.exitSaddle();
       } else {
-        const spot = this.mountSideSpot(false);
-        if (spot) this.mount.beginTransfer("dismount",this,spot);
-        else this.game.error("There’s no room to dismount here.");
+        this.mount.beginTransfer("dismount",this,this.mountSideSpot(false));
       }
       return;
     }
@@ -10506,7 +10520,6 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
         this.whirlT >= 0 || this.swimming || !this.grounded || this.eating || this.looting) return;
     if (!this.canStartCast(true)) return;
     const spot = this.mountSideSpot(true);
-    if (!spot) { this.game.error("There’s no room to call your horse here."); return; }
     this.autorun = this.autoAttack = false;
     this.strideTime = this.stridePause = 0;
     this.anim.stopAction();
@@ -10523,9 +10536,11 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     const {pos,yaw,game} = this;
     const preferred = this.mount?.mountSide ?? -1;
     const radius = mounting ? .68 : .42;
-    for (const side of [preferred,-preferred]) {
+    // Keep the rider beside the saddle even when the approach has to turn.
+    const turns = mounting ? [0,Math.PI/6,-Math.PI/6,Math.PI/3,-Math.PI/3] : [0];
+    for (const turn of turns) for (const side of [preferred,-preferred]) {
       const direction = side*(mounting ? -1 : 1);
-      const dx = Math.cos(yaw)*direction, dz = -Math.sin(yaw)*direction;
+      const dx = Math.cos(yaw+turn)*direction, dz = -Math.sin(yaw+turn)*direction;
       const point = new A(pos.x+dx*1.14,pos.y,pos.z+dz*1.14);
       point.y = this.groundAt(point.x,point.z,pos.y);
       if (Math.abs(point.x)>worldLimit || Math.abs(point.z)>worldLimit || Math.abs(point.y-pos.y)>.48 ||
@@ -10534,9 +10549,27 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
       const blocked = [.55,1.35].some(height =>
         game.solids.ray(pos.x,pos.y+height,pos.z,dx,0,dz,1.14+radius,this._po));
       const overhead = mounting && game.solids.ray(point.x,point.y+.2,point.z,0,1,0,3,this._po);
-      if (!blocked && !overhead) return {side,point};
+      if (blocked || overhead || this.pushOut(point,radius)) continue;
+      if (!mounting || this.horseFitsAlong(point,yaw+turn)) return {side,point,turn};
     }
-    return null;
+    // Stay on the player's known footing. Face along a narrow passage if possible.
+    const turn = mounting ? [...turns,Math.PI/2,-Math.PI/2].find(a=>this.horseFitsAlong(pos,yaw+a)) : 0;
+    return {side:preferred, point:pos.clone(), turn:turn??0, inPlace:true};
+  }
+
+  horseFitsAlong(point,yaw) {
+    const {x,y,z} = point, dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const {solids} = this.game;
+    // The muzzle and rump extend beyond the mounted collision radius.
+    if (solids.ray(x,y+2,z,dx,0,dz,1.65,this._po) ||
+        solids.ray(x,y+1.35,z,-dx,0,-dz,1.1,this._po)) return false;
+    return [-.65,.65].every(d=>Math.abs(this.groundAt(x+dx*d,z+dz*d,y)-y)<=.45);
+  }
+
+  expandMountRadius() {
+    // Don't let the wider collision shape push us off a ledge or through a wall.
+    const probe = this.pos.clone();
+    if (!this.game.terrain.collide(probe,.68,true) && !this.pushOut(probe,.68)) this.radius = .68;
   }
 
   sendHorseAway() {
@@ -10548,7 +10581,10 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
 
   cancelMountCall() {
     this.casting = null;
-    this.sendHorseAway();
+    if (this.horseModel.transfer.inPlace) {
+      this.horseModel.root.removeFromParent();
+      this.horseModel.resetDrive();
+    } else this.sendHorseAway();
     this.vel.set(0,0,0);
     this.speed = this.st.speed = 0;
     this.moving = this.autorun = false;
@@ -10574,14 +10610,17 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     else this.root.position.copy(this.pos);
     horse.pose(this,dt);
     if (move.time >= move.duration) {
-      if (move.kind === "dismount") this.exitSaddle();
-      else {
+      if (move.kind === "dismount") {
+        if (move.inPlace) this.dismount();
+        else this.exitSaddle();
+      } else {
         this.pos.copy(move.to);
-        this.yaw = horse.root.rotation.y;
+        this.yaw = Si(horse.root.rotation.y);
         this.casting = null;
         this.mount = horse;
         horse.transfer = null;
-        this.radius = .68;
+        if (move.inPlace) this.expandMountRadius();
+        else this.radius = .68;
       }
     }
     this.afterAnim();
@@ -10831,7 +10870,24 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     this.mana=Math.min(this.maxMana,this.mana+this.maxMana*(this.role==="wizard"?(t.item.water??0):0)*e);
     i.activity?.vital("Healed",this,this.hp-hp,t.item.name);
     i.activity?.vital("Restored mana",this,this.mana-mana,t.item.name);
-  }if(t.t>=9)this.standUp()}updateCore(e){let t=this.core;if(!t)return;t.t+=e;let i=this.game.gen.ground(t.o.position.x,t.o.position.z);t.o.position.y>i+.03?(t.v.y-=18*e,t.o.position.addScaledVector(t.v,e),t.o.rotation.x+=e*12,t.o.rotation.z+=e*7):(t.o.position.y=i+.03,t.v.set(0,0,0)),t.t>6&&(t.o.parent&&t.o.parent.remove(t.o),this.core=null)}useStam(e){this.stam-=e,this.stamIdle=0,this.stam<=0&&(this.stam=0,this.exhausted||(this.exhausted=!0,this.game.error("You are exhausted.",!0)))}updateStam(e){this.stamIdle+=e,this.stamIdle>.5&&!this.climb&&!this.glide&&!this.mantle&&(this.grounded||this.swimming)&&(this.stam=Math.min(this.stamMax,this.stam+(this.exhausted?28:40)*e),this.stam>=this.stamMax&&(this.exhausted=!1))}groundAt(e,t,i){let n=this.game,a=n.gen.ground(e,t,i),r=n.solids.down(e,t,i+.55);return r>a?r:a}wallAt(e,t,i,n,a,r,o,l){let h=this.game.solids.ray(e-n*.2,t+r,i-a*.2,n,0,a,o+.2,l);if(!h||Math.abs(h.ny)>.6)return null;let c=Math.hypot(h.nx,h.nz)||1;return h.hx=h.nx/c,h.hz=h.nz/c,h}roomAt(e,t,i){return this.game.solids.down(e,i,t+1.7)<t+.25}slopeAt(e,t){let i=this.game.gen,n=.45,a=(i.height(e+n,t)-i.height(e-n,t))/(2*n),r=(i.height(e,t+n)-i.height(e,t-n))/(2*n);return{hx:a,hz:r,s:Math.hypot(a,r)}}pushOut(){let e=this.game.solids;if(!e.live.length)return;let t=this.pos,i=this.radius;for(let n of[.55,1.35])for(let a=0;a<8;a++){let r=a*Oi/8,o=Math.sin(r),l=Math.cos(r),h=e.ray(t.x,t.y+n,t.z,o,0,l,i,this._po);if(h&&Math.abs(h.ny)<.6){let c=Math.hypot(h.nx,h.nz)||1,d=i-h.d;t.x+=h.nx/c*d,t.z+=h.nz/c*d}}}
+  }if(t.t>=9)this.standUp()}updateCore(e){let t=this.core;if(!t)return;t.t+=e;let i=this.game.gen.ground(t.o.position.x,t.o.position.z);t.o.position.y>i+.03?(t.v.y-=18*e,t.o.position.addScaledVector(t.v,e),t.o.rotation.x+=e*12,t.o.rotation.z+=e*7):(t.o.position.y=i+.03,t.v.set(0,0,0)),t.t>6&&(t.o.parent&&t.o.parent.remove(t.o),this.core=null)}useStam(e){this.stam-=e,this.stamIdle=0,this.stam<=0&&(this.stam=0,this.exhausted||(this.exhausted=!0,this.game.error("You are exhausted.",!0)))}updateStam(e){this.stamIdle+=e,this.stamIdle>.5&&!this.climb&&!this.glide&&!this.mantle&&(this.grounded||this.swimming)&&(this.stam=Math.min(this.stamMax,this.stam+(this.exhausted?28:40)*e),this.stam>=this.stamMax&&(this.exhausted=!1))}groundAt(e,t,i){let n=this.game,a=n.gen.ground(e,t,i),r=n.solids.down(e,t,i+.55);return r>a?r:a}wallAt(e,t,i,n,a,r,o,l){let h=this.game.solids.ray(e-n*.2,t+r,i-a*.2,n,0,a,o+.2,l);if(!h||Math.abs(h.ny)>.6)return null;let c=Math.hypot(h.nx,h.nz)||1;return h.hx=h.nx/c,h.hz=h.nz/c,h}roomAt(e,t,i){return this.game.solids.down(e,i,t+1.7)<t+.25}slopeAt(e,t){let i=this.game.gen,n=.45,a=(i.height(e+n,t)-i.height(e-n,t))/(2*n),r=(i.height(e,t+n)-i.height(e,t-n))/(2*n);return{hx:a,hz:r,s:Math.hypot(a,r)}}
+  pushOut(point=this.pos,radius=this.radius) {
+    const {solids} = this.game;
+    if (!solids.live.length) return false;
+    let blocked = false;
+    for (const height of [.55,1.35]) for (let i=0; i<8; i++) {
+      const angle = i*Oi/8;
+      const hit = solids.ray(point.x,point.y+height,point.z,Math.sin(angle),0,Math.cos(angle),radius,this._po);
+      if (hit && Math.abs(hit.ny)<.6) {
+        const length = Math.hypot(hit.nx,hit.nz)||1, depth = radius-hit.d;
+        point.x += hit.nx/length*depth;
+        point.z += hit.nz/length*depth;
+        blocked = true;
+      }
+    }
+    return blocked;
+  }
+
   // A clear rim and a second sample under the landing foot keep thin
   // trim, steep caps and low ceilings from triggering a pull-up.
   climbLedge(hit,baseY) {
@@ -11116,6 +11172,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
     const startX=this.pos.x, startZ=this.pos.z;
     let C=startX+this.vel.x*e,I=startZ+this.vel.z*e,U=!1;if(this.grounded&&!this.swimming){let q=this.pos.y,j=this.groundAt(this.pos.x,this.pos.z,q),$=this.groundAt(C,I,q),ee=Math.hypot(C-this.pos.x,I-this.pos.z);if(ee>1e-5&&($-j)/ee>1.3){U=!0;let ue=this.groundAt(C,this.pos.z,q),he=this.groundAt(this.pos.x,I,q);Math.abs(C-this.pos.x)>1e-5&&(ue-j)/Math.abs(C-this.pos.x)<=1.3?this.pos.x=C:Math.abs(I-this.pos.z)>1e-5&&(he-j)/Math.abs(I-this.pos.z)<=1.3&&(this.pos.z=I)}else this.pos.x=C,this.pos.z=I}else this.pos.x=C,this.pos.z=I;this.steepT=U&&l>0?this.steepT+e:0,i.terrain.collide(this.pos,this.radius,!0),this.pushOut(),this.pos.x=Tt(this.pos.x,-worldLimit,worldLimit),this.pos.z=Tt(this.pos.z,-worldLimit,worldLimit);
     if (this.mount && e > 0) {
+      if (this.radius < .68 && (this.pos.x !== startX || this.pos.z !== startZ)) this.expandMountRadius();
       this.vel.set((this.pos.x-startX)/e,0,(this.pos.z-startZ)/e);
       const progress = this.vel.x*g + this.vel.z*v;
       if (this.grounded && m > .1 && progress < m*.55) this.mount.speed = Math.max(0,progress/this.travelMultiplier);
