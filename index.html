@@ -1182,7 +1182,7 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
       <dt>Space · Shift</dt><dd>Jump · roll in your movement direction</dd>
       <dt>V</dt><dd>Stand still to call your horse. Move, press V again or Esc to cancel. Press V while riding to dismount with your momentum.</dd>
       <dt>Riding</dt><dd>Hold W to reach a gallop. Release W to coast to a stop. S brakes, A/D or holding right click steers, and Space jumps.</dd>
-      <dt>Glide</dt><dd>After going off a ledge on foot or on horseback, Space still jumps for half a second. After that window or after a jump, press and hold Space in midair to glide. In the saddle this also vaults you from the horse.</dd>
+      <dt>Glide</dt><dd>After going off a ledge on foot or on horseback, Space still jumps for 0.2 seconds. After that window or after a jump, press and hold Space in midair to glide. In the saddle this also vaults you from the horse.</dd>
       <dt>Falling</dt><dd>Hard landings hurt and can kill. Open your glider early enough to slow down, or aim for water deep enough to swim in.</dd>
       <dt>Ranger climbing</dt><dd>Hold W against a wall to catch it and pull over the rim · A/D traverse · S descends · X drops · Space kicks into a glide. Hanging still saves stamina.</dd>
       <dt>M · R · Wheel</dt><dd>Map · autorun · zoom. Keep moving with the map open. Right click to zoom out, then again to close.</dd>
@@ -9666,7 +9666,7 @@ function applyFallDamage(hand,impact){
 }
 
 const rideCruise = 16, rideMaximum = 22, rideGallopSeconds = 8, rideJumpGravity = 34;
-const ledgeJumpGrace = .5;
+const ledgeJumpGrace = .2;
 
 // Elliptical sections from tail to nose, in the horse's local coordinates.
 function horseProfile(rings) {
