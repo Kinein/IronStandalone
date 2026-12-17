@@ -440,7 +440,12 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
 #dead{background:radial-gradient(circle,rgba(40,0,0,.35),rgba(0,0,0,.7))}
 #dead .card{padding:24px 30px;text-align:center}
 #dead p{color:var(--dim);margin:0 0 16px}
-.spirit #c{filter:saturate(.38) hue-rotate(26deg) brightness(.93)}
+#replayLabels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:3}
+#memoryStats,.memoryPlate{white-space:pre;text-align:center;color:#e3f3ec;font:600 15px/1.35 "Alegreya Sans",sans-serif}
+#memoryStats:empty{display:none}
+.memoryPlate{position:absolute;top:0;left:0;padding:2px 6px;background:#0d141cd1;border-radius:4px;text-shadow:0 1px 2px #000}
+.memoryPlate.selected{box-shadow:0 0 0 1px #e4ba78;color:#ffe4ad}
+.spirit:not(.watching) #c{filter:saturate(.38) hue-rotate(26deg) brightness(.93)}
 .spirit :is(#hud,#conditions,#familyTracker,#messageMarkers),body:not(.spirit) #spiritGuide,
 .switching-hero :is(#spiritGuide,#memorial),body:not(.watching) #memoryTime,.watching #graveDates{display:none}
 #memorial,#spiritGuide{position:fixed;z-index:4;left:50%;transform:translateX(-50%);text-align:center;
@@ -448,6 +453,9 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
   background:linear-gradient(165deg,#172c34f5,#10161cf5);padding:11px 20px;max-width:92vw;width:max-content;font-size:14px}
 #memorial{top:17%;line-height:1.55}
 .spirit #memorial{top:4%}
+.watching #memorial{left:2%;top:3%;transform:none}
+.watching #memoryStats{min-height:2.7em;white-space:pre-wrap;max-width:min(360px,78vw)}
+#memorial .sbtn[hidden]{display:none}
 #graveName{font:400 22px Marcellus,serif;color:#f8e1ae}
 #spiritGuide{bottom:4%}
 #memorial .sbtn,#spiritGuide .sbtn{margin:6px 4px 0;color:#ffe7b0}
@@ -1135,11 +1143,12 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
 <div id="dead" class="ov" hidden><div class="card panel"><h2>Your Hand has fallen</h2><p>This life has ended. Once you leave the spirit world, you cannot return to this Hand.</p><button class="go" id="release">Leave body as a spirit</button></div></div>
 <aside id="memorial" hidden aria-labelledby="graveName">
   <div id="graveName"></div><div id="graveDates"></div>
-  <div id="memoryTime"><span id="replayTitle"></span><progress id="replayProgress" value="0"></progress></div>
+  <div id="memoryTime"><span id="replayTitle"></span><div id="memoryStats"></div><progress id="replayProgress" value="0"></progress></div>
+  <button class="sbtn" id="memoryView" hidden>Recorded camera</button>
   <button class="sbtn" id="watchDeath" aria-keyshortcuts="G"></button>
   <button class="sbtn" id="nextGrave" hidden>Next grave</button>
 </aside>
-<div id="spiritGuide">Spirit world · WASD to move · Drag to look around
+<div id="spiritGuide">Spirit world · WASD to move · Space to jump · Drag to look around
   <div id="spiritExit">Hold Ctrl to switch Hands <button class="sbtn" id="leaveSpirit">Return to Operator</button></div>
 </div>
 
@@ -7247,7 +7256,7 @@ class WalkBuilder{
       root.add(mesh);
     }
     if(this.bulbs.length)root.add(walkHalos(this.bulbs,g.timeU));
-    this.layers=null;g.scene.add(root);return this;
+    this.layers=null;(g.scenery??g.scene).add(root);return this;
   }
 }
 let walkIco;
@@ -11167,7 +11176,7 @@ function fl(s,e,t){let i=e.pos.x-s.pos.x,n=e.pos.z-s.pos.z,a=Math.hypot(i,n);ret
       M.climbCatch=S.catch*Math.sin(Math.PI*Gp(0,.27,S.age));
     }
     M.combat=this.autoAttack&&_&&!_.dead||n&&this.combatT<5,M.back=y,M.lowerYaw=this.rollT>=0?0:x,M.guard=this.prof.guard,M.carry=this.prof.carry;let T=this.anim.action&&!/^equip/.test(this.anim.action.name);this.mount||this.climb||this.glide||this.mantle||this.eating||this.looting||this.updateSheath(e,M.combat||n||this.autoAttack||T||!!this.labOverride||this.casting&&this.prof.ranged==="wand"),M.lookYaw=0,!S&&!this.mantle&&_&&!_.dead&&Ti(this.pos,_.pos)<34&&(M.lookYaw=Si(Math.atan2(_.pos.x-this.pos.x,_.pos.z-this.pos.z)-this.yaw)),this.applyKnockback(e),this.trackTurn(e),a&&Object.assign(M,a.st),this.anim.update(e,M),this.syncRoot(),this.mount?this.mount.pose(this,e):(this.blendReleasePose(e),this.ground(e,!S&&!this.mantle&&(!this.grounded||!i.solids.live.length||
-      this.pos.y-i.gen.height(this.pos.x,this.pos.z)<.1)),this.footfalls()),this.afterAnim(),this.updateFlash(e)}syncRoot(){let e=this.climb&&this.climb.kind==="terrain"?this.climb.pitch:0;this.pitch+=(e-this.pitch)*Math.min(1,this._dt*10),this.root.position.copy(this.pos),this.root.rotation.order="YXZ",this.root.rotation.set(this.pitch,(this.glide?.heading??this.yaw)+this.spinYaw,0)}onHit(e,t,i){this.flash=1,this.react(e,i),this.combatPing(),this.casting?.id==="mount"?this.interruptCast():this.casting&&Math.random()<.35&&(this.casting.dur+=.35)}stagger(e,t){if(this.dead||this.rollT>=0||this.climb||this.glide||this.mantle||this.whirlT>=0||!this.grounded||this.swimming)return;this.eating&&(this.eating=null,this.dropApple()),this.looting=null,this.casting&&this.interruptCast();let i=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)-this.yaw;this.anim.stopAction(),this.anim.playFull("stagger",{fb:Math.cos(i)>=0?1:-1,dir:Math.sign(Math.sin(i))||1,amt:t.heavy?1:.8}),this.busyT=Math.max(this.busyT,t.heavy?.5:.35),this.autorun=!1}afterAnim(){super.afterAnim();let e=this.game,t=this.gear;t&&!t.stowable&&(this.mount||this.casting?.horse||this.climb||this.glide||this.mantle||this.eating)&&t.setHidden(!0);this.updateGlider();this.whirlT>.15&&this.whirlT<Di-.2&&(t.main&&t.main.userData.tip&&e.fx.trails.add(t.main),t.off&&t.off.userData.tip&&e.fx.trails.add(t.off)),this.updateCore(this._dt)}die(killer){if(this.dead||this.game.godMode)return;(this.climb||this.glide||this.mantle)&&(this.climb=null,this.glide=null,this.mantle=null),this.resetTraversal(),this.dead=!0,this.hp=0,this.autoAttack=!1,this.casting=null,this.rollT=-1,this.ward=0,this.wardT=0,this.game.fx.ward(this,!1),this.anim.stopAction();let e=er[Math.floor(Math.random()*er.length)];this.anim.playFull(e,{dir:Math.random()<.5?1:-1,side:Math.random()<.5?1:-1}),this.gear.setHidden(true),this.game.onPlayerDeath(killer)}
+      this.pos.y-i.gen.height(this.pos.x,this.pos.z)<.1)),this.footfalls()),this.afterAnim(),this.updateFlash(e)}syncRoot(){let e=this.climb&&this.climb.kind==="terrain"?this.climb.pitch:0;this.pitch+=(e-this.pitch)*Math.min(1,this._dt*10),this.root.position.copy(this.pos),this.root.rotation.order="YXZ",this.root.rotation.set(this.pitch,(this.glide?.heading??this.yaw)+this.spinYaw,0)}onHit(e,t,i){this.flash=1,this.react(e,i),this.combatPing(),this.casting?.id==="mount"?this.interruptCast():this.casting&&Math.random()<.35&&(this.casting.dur+=.35)}stagger(e,t){if(this.dead||this.rollT>=0||this.climb||this.glide||this.mantle||this.whirlT>=0||!this.grounded||this.swimming)return;this.eating&&(this.eating=null,this.dropApple()),this.looting=null,this.casting&&this.interruptCast();let i=Math.atan2(e.pos.x-this.pos.x,e.pos.z-this.pos.z)-this.yaw;this.anim.stopAction(),this.anim.playFull("stagger",{fb:Math.cos(i)>=0?1:-1,dir:Math.sign(Math.sin(i))||1,amt:t.heavy?1:.8}),this.busyT=Math.max(this.busyT,t.heavy?.5:.35),this.autorun=!1}afterAnim(){super.afterAnim();let e=this.game,t=this.gear;t&&!t.stowable&&(this.mount||this.casting?.horse||this.climb||this.glide||this.mantle||this.eating)&&t.setHidden(!0);this.updateGlider();this.whirlT>.15&&this.whirlT<Di-.2&&(t.main&&t.main.userData.tip&&e.fx.trails.add(t.main),t.off&&t.off.userData.tip&&e.fx.trails.add(t.off)),this.updateCore(this._dt)}die(killer){if(this.dead||this.game.godMode)return;this.game.memorials?.recorder?.beforeDeath(this.game,killer);(this.climb||this.glide||this.mantle)&&(this.climb=null,this.glide=null,this.mantle=null),this.resetTraversal(),this.dead=!0,this.hp=0,this.autoAttack=!1,this.casting=null,this.rollT=-1,this.ward=0,this.wardT=0,this.game.fx.ward(this,!1),this.anim.stopAction();let e=er[Math.floor(Math.random()*er.length)];this.anim.playFull(e,{dir:Math.random()<.5?1:-1,side:Math.random()<.5?1:-1}),this.gear.setHidden(true),this.game.onPlayerDeath(killer)}
   revive(e,t){if(!this.game.trial)return;this.dead=!1,this.anim.clearFull(),this.recalc(!1),this.hp=Math.round(this.maxHp*.7),this.mana=this.maxMana*.7,this.equip(this.gear.mh,this.gear.oh),this.placeAt(e,t),this.combatT=99}
 },F1=70,B1=9,ar=class extends gl{constructor(e,t,i,n,a,r){super(e);let o=ju[t];this.isMob=!0,this.T=o,this.typeId=t,this.name=o.name,this.family=o.family,this.spawn=n,setEnemyLevel(this,i),this.atkSpeed=o.atkSpeed,this.crit=.05,this.material=y0();let l=o.rig==="quad";this.rig=l?rp(o.look,this.material):x0(o.look,this.material),this.anim=new ja(this.rig,l?_0:gn),this.root=this.rig.root;let h=o.scale||1;if(this.root.scale.setScalar(h),this.height=this.rig.meta.height*h,this.radius=(l?Math.max(this.rig.meta.girth*1.1,this.rig.meta.len*.42):.38*(o.look.bulk||1)*(o.look.height||1)+.05)*h,!l){this.gear=new Ka(this);let c=o.gear,d=c?c[Math.floor(Math.random()*c.length)]:[];this.equip(d[0]||null,d[1]||null),this.gear.setDrawn(!1)}this.home=new A(a,0,r),this.pos.set(a,e.gen.height(a,r),r),this.yaw=Math.random()*Oi,this.state="idle",this.wanderTo=null,this.wanderT=Math.random()*6,this.swingTimer=0,this.fleeT=0,this.fled=!1,this.deadT=0,this.curSpeed=0,this.attacks=0,this.castT=0,this.aggressive=o.aggro>0,this.st={speed:0,grounded:!0,combat:!1,lookYaw:0,pant:l&&(o.look.ears==="pointy"||o.look.ears==="big"),animScale:1/h},this.prof&&(this.st.guard=this.prof.guard,this.st.carry=this.prof.carry),this.syncRoot()}rollDamage(){return this.dmg*(.85+Math.random()*.3)}aggroRange(e){return Tt(this.T.aggro+(this.level-e.level)*1.2,5,this.prof&&this.prof.ranged?34:30)}engage(e,t=!0,reason="proximity"){
     if(e.isPlayer&&(e.wake>0||this.game.atHome||
@@ -12519,7 +12528,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
         float hgt = max(position.y - 1.2, 0.0);
         float sway = (sin(uTime * 1.3 + wp.x * 0.07 + wp.z * 0.05) * 0.6 + sin(uTime * 2.7 + wp.x * 0.21) * 0.25) * hgt * hgt * 0.006;
         transformed.x += sway; transformed.z += sway * 0.6;
-      #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&!e.atHome&&(!this.locked&&!document.pointerLockElement&&this.lock(),e.camRig.rotate(n,a),t.classList.remove("hov"))}else if(!e.atHome||i.target===t)e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,e.atHome&&Math.abs(i.clientX-this.downX)>65?e.hearth.step(i.clientX<this.downX?1:-1):this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{!e.atHome&&e.camRig.zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(n==="Tab"&&(e.atHome||e.handContext))return;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead, #mapTests")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t,observer=null){let i=this.g,n=observer?{pos:observer}:i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount&&!n.climb&&!n.mantle)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount||n.glide)&&!n.dead){let v=Cl((n.glide?.heading??n.yaw)-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);const horse = n.mount ?? n.casting?.horse;
+      #endif`)},e.customProgramCacheKey=()=>"prop-wind",e}var V0=class{constructor(e,t){this.g=e,this.c=t,this.keys=new Set,this.lmb=!1,this.rmb=!1,this.drag=0,this.downX=0,this.downY=0,this.jump=!1,this.locked=!1,t.addEventListener("mousedown",i=>{if(i.button===0)this.lmb=!0;else if(i.button===2)this.rmb=!0;else return;this.downX=i.clientX,this.downY=i.clientY,this.drag=0,t.focus(),i.button===2&&e.camRig.grabFacing(),i.preventDefault()}),window.addEventListener("mousemove",i=>{if(this.lmb||this.rmb){let n=$s(i.movementX||0,-150,150),a=$s(i.movementY||0,-150,150);this.drag+=Math.abs(n)+Math.abs(a),this.drag>4&&!e.atHome&&(!this.locked&&!document.pointerLockElement&&this.lock(),(e.memorials?.replay?.rig??e.camRig).rotate(n,a),t.classList.remove("hov"))}else if(!e.atHome||i.target===t)e.hover(i.clientX,i.clientY)}),window.addEventListener("mouseup",i=>{i.button===0&&this.lmb&&(this.lmb=!1,e.atHome&&Math.abs(i.clientX-this.downX)>65?e.hearth.step(i.clientX<this.downX?1:-1):this.drag<=4&&e.clickSelect(this.downX,this.downY,!1)),i.button===2&&this.rmb&&(this.rmb=!1,this.drag<=4&&e.clickSelect(this.downX,this.downY,!0)),!this.lmb&&!this.rmb&&this.unlock()}),t.addEventListener("contextmenu",i=>i.preventDefault()),t.addEventListener("wheel",i=>{!e.atHome&&(e.memorials?.replay?.rig??e.camRig).zoom(i.deltaY),i.preventDefault()},{passive:!1}),window.addEventListener("keydown",i=>{if(e.messages?.key(i)||i.target?.closest?.("input,textarea,select,#characterGate"))return;let n=i.code;if(n==="Tab"&&(e.atHome||e.handContext))return;if(i.target?.closest?.("#inventory, #btnBag, #arsenal, #corpseLoot, #prompt, #hearth, #handPanel, #handActions, #btnSkills, #notesPanel, #mapHead, #mapTests")&&["Tab","Space","Enter"].includes(n))return;["Tab","Space","F3","Backquote","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(n)&&i.preventDefault(),i.repeat||e.onKey(n,i),n==="Space"&&!i.repeat&&(this.jump=!0),n==="KeyX"&&!i.repeat&&(this.drop=!0),this.keys.add(n)}),window.addEventListener("keyup",i=>this.keys.delete(i.code)),window.addEventListener("blur",()=>{this.keys.clear(),this.lmb=this.rmb=!1,e.player?.mount?.stopDrive(),this.unlock()}),document.addEventListener("pointerlockchange",()=>{this.locked=!!document.pointerLockElement})}lock(){this.locked=!0;try{let e=this.c.requestPointerLock&&this.c.requestPointerLock();e&&e.catch&&e.catch(()=>{})}catch{}}unlock(){if(this.locked=!1,document.pointerLockElement)try{document.exitPointerLock()}catch{}}state(){let e=this.keys;return{fwd:e.has("KeyW")||e.has("ArrowUp"),back:e.has("KeyS")||e.has("ArrowDown"),left:e.has("KeyA")||e.has("ArrowLeft"),right:e.has("KeyD")||e.has("ArrowRight"),strafeL:e.has("KeyQ"),strafeR:e.has("KeyE"),lmb:this.lmb,rmb:this.rmb,jump:this.jump,space:e.has("Space"),drop:this.drop}}},G0=class{constructor(e){this.g=e,this.yaw=0,this.pitch=.32,this.dist=9,this.distT=9,this.pivot=new A,this.shakeT=0}rotate(e,t){this.yaw=Cl(this.yaw-e*.0042),this.pitch=$s(this.pitch+t*.0042,-1.15,1.45)}grabFacing(){}zoom(e){this.distT=$s(this.distT*(1+Math.sign(e)*.12),2.2,32)}update(e,t,observer=null){let i=this.g,n=observer?{pos:observer}:i.player;if(i.lab.open&&i.lab.orbit&&!t.lmb&&!t.rmb)this.yaw=Cl(this.yaw+e*.45);else if(t.rmb&&!n.dead&&!n.mount&&!n.climb&&!n.mantle)n.yaw=this.yaw;else if(!t.rmb&&!t.lmb&&(n.moving||n.mount||n.glide)&&!n.dead){let v=Cl((n.glide?.heading??n.yaw)-this.yaw);this.yaw=Cl(this.yaw+v*Math.min(1,e*2.6))}this.dist+=(this.distT-this.dist)*Math.min(1,e*8);const horse = n.mount ?? n.casting?.horse;
     const focus = n.casting?.horse ? n.root.position : n.pos;
     let a=this.pivot,r=horse?dl(1.55,2.45,horse.cameraRide):n.swimming?.9:n.dead?.7:1.55,o=focus.y+r;this.pivY=this.pivY==null||Math.abs(o-this.pivY)>6?o:this.pivY+(o-this.pivY)*Math.min(1,e*12),a.set(focus.x,this.pivY,focus.z);
     const site=nearbyVista(i.gen.cellAt(focus.x,focus.z),focus.x,focus.z);
@@ -12532,14 +12541,14 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
       const hit=i.solids.ray(a.x,a.y,a.z,h,c,d,u,this._wall??={});
       if(hit&&hit.d>.1)u=Math.max(.56,hit.d-.22);
     }
-    this.colD=this.colD==null?u:u<this.colD?this.colD+(u-this.colD)*Math.min(1,e*22):this.colD+(u-this.colD)*Math.min(1,e*2.5);let f=Math.min(this.colD,this.dist),p=i.camera;p.position.set(a.x+h*f,a.y+c*f,a.z+d*f);let m=i.gen.height(p.position.x,p.position.z);p.position.y=Math.max(p.position.y,m+.4),a.y>.3&&(p.position.y=Math.max(p.position.y,.3));let g=this._look||(this._look=new A);if(g.copy(a),this.shakeT>0){this.shakeT=Math.max(0,this.shakeT-e);let v=this.shakeT*this.shakeT*1.4,y=i.time*47;p.position.x+=Math.sin(y*1.31)*v,p.position.y+=Math.sin(y*1.73+1.2)*v*.8,p.position.z+=Math.sin(y*.97+2.1)*v,g.y+=Math.sin(y*1.13+.4)*v*.4}p.lookAt(g)}},W0=class{constructor(record){this.profile=record.profile;let e=this.canvas=document.getElementById("c"),t=this.renderer=new lo({canvas:e,antialias:!0,powerPreference:"high-performance"});t.setPixelRatio(Math.min(devicePixelRatio||1,1.5)),t.setSize(innerWidth,innerHeight,!1),t.shadowMap.enabled=!0,t.shadowMap.type=wu,t.toneMapping=Su,t.toneMappingExposure=1.05,this.scene=new co,this.scene.fog=new ho(12375784,280,1900),this.camera=new Nt(60,innerWidth/innerHeight,.1,6e3),this.time=0,this.timeU={value:0},this.scaleU={value:1},this.hemi=new Eo(14084351,5918784,1.25),this.sun=new Oa(16773596,2.7),this.sun.castShadow=!0;let i=this.sun.shadow;i.mapSize.set(2048,2048),i.bias=-4e-4,i.normalBias=.04,Object.assign(i.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:500}),i.camera.updateProjectionMatrix(),this.fill=new Oa(13162751,.55),this.fill.position.set(-.6,.35,-.5),this.scene.add(this.hemi,this.sun,this.sun.target,this.fill),this.gen=new Oo,this.pool=new Vo(this.gen,$s((navigator.hardwareConcurrency||4)-1,1,4)),this.mats={terrain:Zu(this.timeU),prop:Z1(this.timeU,workshopPaint()),woodland:groveMaterials(),fire:new Rt({color:16747050,transparent:!0,opacity:.85,blending:Pi,depthWrite:!1}),glowWarm:new Rt({color:16767370}),glowCold:new Rt({color:8052991})},this.terrain=new Go(this.scene,this.gen,this.pool,this.mats,cp()),this.terrain.detailedWalks=true,this.grass=new Wo(this.scene,this.gen,this.timeU),this.water=new jo(this.scene),this.water.addBodies(this.gen),this.sky=new Xo(this.scene),this.mats.puddle=puddleMaterial(this.sky),this.sky.u.sunDir.value.copy(Qp),this.fx={},this.fx.parts=new or(this.scene,this.scaleU),this.fx.dust=new or(this.scene,this.scaleU,600,Po),this.fx.amb=new _l(this.scene,this.scaleU),this.fx.ring=new bl(this.scene,this.gen),this.fx.proj=new Ml(this.scene,this.fx.parts),this.fx.trails=new wl(this.scene),this.fx.spell=new Sl(this.scene,this.fx.parts,this.fx.proj),this.fx.muzzle=(a,r)=>this.fx.spell.muzzle(a,r),this.fx.nova=(a,r)=>this.fx.spell.nova(a,r),this.fx.ward=(a,r,o)=>this.fx.spell.ward(a,r,o),this.timeScale=1,this.lab={open:!1,combat:!1,hold:!1,orbit:!1,st:{},pin:!1},this.solids=new Rl,this.buildLandmarks(),this.player=new vl(this),this.scene.add(this.player.root);restoreHero(this.player,record),this.mobs=[],this.combat=new xl(this),this.spawns=new yl(this),this.camRig=new G0(this),this.camRig.yaw=this.player.yaw,this.interactables=[],this.ui=new Al(this),this.input=new V0(this,e),this.skyMixTarget=new A,this.atmo={top:new me,horizon:new me,fog:new me,water:new me,near:280,far:1900,sun:1,init:!1},this.atmoT=0,this.zoneIdx=-1,this.started=!1,this.entered=!1,this.dbg=!1,this.ray=new Lo,this.hoverT=0,this.hovered=null,this.fps=60,this.loadT=0,this.frameNo=0,this.frustum=new un,this._pv=new Re,this.pool.request({kind:"map",S:1024,cx:0,cz:0,extent:Qe.size},3e3,a=>this.ui.setWorldMap(a)),this.requestTile(),addEventListener("resize",()=>this.resize()),this.resize(),this.clock=new Co,this.renderer.setAnimationLoop(()=>this.frame())}buildLandmarks(){this.landmarkPins=[],this.landmarkFx=[],this.landmarks=[];let e=this.gen.poi.map(n=>({...n}));for(let n of Qe.zones)e.push({type:"waystone",name:"",x:n.graveyard[0],z:n.graveyard[1],zone:n.name});let t=(n,a)=>{let r=1e9,o=0,l=0;for(let h of this.gen.roadSegs){let c=((n-h.ax)*h.dx+(a-h.az)*h.dz)/h.len2;c=$s(c,0,1);let d=h.ax+h.dx*c,u=h.az+h.dz*c,f=Math.hypot(d-n,u-a);f<r&&(r=f,o=d,l=u)}return{d:r,x:o,z:l}},i=new Set(["house","farm","graveyard","keep","temple","windmill","watchtower","hut","ruins","shrine","magetower","ruinedtower","monolith","tower"]);e.forEach((n,a)=>{let r=this.gen.zones[this.gen.zoneAt(n.x,n.z)],o=n.yaw;if(o===void 0)if(["town","village","camp","waystone"].includes(n.type))o=0;else{let d=t(n.x,n.z);o=i.has(n.type)&&d.d<160?Math.atan2(d.x-n.x,d.z-n.z):a*1.37%lr}let l=n.type==="town"?52:n.type==="camp"?30:0,h=[];if(l)for(let d of this.gen.roadSegs){let u=d.ax-n.x,f=d.az-n.z,p=d.len2,m=2*(u*d.dx+f*d.dz),g=u*u+f*f-l*l,v=m*m-4*p*g;if(!(v<0))for(let y of[-1,1]){let x=(-m+y*Math.sqrt(v))/(2*p);x>=0&&x<=1&&h.push(Math.atan2(f+d.dz*x,u+d.dx*x)-o)}}let c={type:n.type,name:n.name,x:n.x,z:n.z,zone:r.name,
+    this.colD=this.colD==null?u:u<this.colD?this.colD+(u-this.colD)*Math.min(1,e*22):this.colD+(u-this.colD)*Math.min(1,e*2.5);let f=Math.min(this.colD,this.dist),p=i.camera;p.position.set(a.x+h*f,a.y+c*f,a.z+d*f);let m=i.gen.height(p.position.x,p.position.z);p.position.y=Math.max(p.position.y,m+.4),a.y>.3&&(p.position.y=Math.max(p.position.y,.3));let g=this._look||(this._look=new A);if(g.copy(a),this.shakeT>0){this.shakeT=Math.max(0,this.shakeT-e);let v=this.shakeT*this.shakeT*1.4,y=i.time*47;p.position.x+=Math.sin(y*1.31)*v,p.position.y+=Math.sin(y*1.73+1.2)*v*.8,p.position.z+=Math.sin(y*.97+2.1)*v,g.y+=Math.sin(y*1.13+.4)*v*.4}p.lookAt(g)}},W0=class{constructor(record){this.profile=record.profile;let e=this.canvas=document.getElementById("c"),t=this.renderer=new lo({canvas:e,antialias:!0,powerPreference:"high-performance"});t.setPixelRatio(Math.min(devicePixelRatio||1,1.5)),t.setSize(innerWidth,innerHeight,!1),t.shadowMap.enabled=!0,t.shadowMap.type=wu,t.toneMapping=Su,t.toneMappingExposure=1.05,this.scene=new co,this.scenery=new _t,this.scene.add(this.scenery),this.scene.fog=new ho(12375784,280,1900),this.camera=new Nt(60,innerWidth/innerHeight,.1,6e3),this.time=0,this.timeU={value:0},this.scaleU={value:1},this.hemi=new Eo(14084351,5918784,1.25),this.sun=new Oa(16773596,2.7),this.sun.castShadow=!0;let i=this.sun.shadow;i.mapSize.set(2048,2048),i.bias=-4e-4,i.normalBias=.04,Object.assign(i.camera,{left:-48,right:48,top:48,bottom:-48,near:1,far:500}),i.camera.updateProjectionMatrix(),this.fill=new Oa(13162751,.55),this.fill.position.set(-.6,.35,-.5),this.scene.add(this.hemi,this.sun,this.sun.target,this.fill),this.gen=new Oo,this.pool=new Vo(this.gen,$s((navigator.hardwareConcurrency||4)-1,1,4)),this.mats={terrain:Zu(this.timeU),prop:Z1(this.timeU,workshopPaint()),woodland:groveMaterials(),fire:new Rt({color:16747050,transparent:!0,opacity:.85,blending:Pi,depthWrite:!1}),glowWarm:new Rt({color:16767370}),glowCold:new Rt({color:8052991})},this.terrain=new Go(this.scenery,this.gen,this.pool,this.mats,cp()),this.terrain.detailedWalks=true,this.grass=new Wo(this.scenery,this.gen,this.timeU),this.water=new jo(this.scenery),this.water.addBodies(this.gen),this.sky=new Xo(this.scene),this.mats.puddle=puddleMaterial(this.sky),this.sky.u.sunDir.value.copy(Qp),this.fx={},this.fx.parts=new or(this.scene,this.scaleU),this.fx.dust=new or(this.scene,this.scaleU,600,Po),this.fx.amb=new _l(this.scene,this.scaleU),this.fx.ring=new bl(this.scene,this.gen),this.fx.proj=new Ml(this.scene,this.fx.parts),this.fx.trails=new wl(this.scene),this.fx.spell=new Sl(this.scene,this.fx.parts,this.fx.proj),this.fx.muzzle=(a,r)=>this.fx.spell.muzzle(a,r),this.fx.nova=(a,r)=>this.fx.spell.nova(a,r),this.fx.ward=(a,r,o)=>this.fx.spell.ward(a,r,o),this.timeScale=1,this.lab={open:!1,combat:!1,hold:!1,orbit:!1,st:{},pin:!1},this.solids=new Rl,this.buildLandmarks(),this.player=new vl(this),this.scene.add(this.player.root);restoreHero(this.player,record),this.mobs=[],this.combat=new xl(this),this.spawns=new yl(this),this.camRig=new G0(this),this.camRig.yaw=this.player.yaw,this.interactables=[],this.ui=new Al(this),this.input=new V0(this,e),this.skyMixTarget=new A,this.atmo={top:new me,horizon:new me,fog:new me,water:new me,near:280,far:1900,sun:1,init:!1},this.atmoT=0,this.zoneIdx=-1,this.started=!1,this.entered=!1,this.dbg=!1,this.ray=new Lo,this.hoverT=0,this.hovered=null,this.fps=60,this.loadT=0,this.frameNo=0,this.frustum=new un,this._pv=new Re,this.pool.request({kind:"map",S:1024,cx:0,cz:0,extent:Qe.size},3e3,a=>this.ui.setWorldMap(a)),this.requestTile(),addEventListener("resize",()=>this.resize()),this.resize(),this.clock=new Co,this.renderer.setAnimationLoop(()=>this.frame())}buildLandmarks(){this.landmarkPins=[],this.landmarkFx=[],this.landmarks=[];let e=this.gen.poi.map(n=>({...n}));for(let n of Qe.zones)e.push({type:"waystone",name:"",x:n.graveyard[0],z:n.graveyard[1],zone:n.name});let t=(n,a)=>{let r=1e9,o=0,l=0;for(let h of this.gen.roadSegs){let c=((n-h.ax)*h.dx+(a-h.az)*h.dz)/h.len2;c=$s(c,0,1);let d=h.ax+h.dx*c,u=h.az+h.dz*c,f=Math.hypot(d-n,u-a);f<r&&(r=f,o=d,l=u)}return{d:r,x:o,z:l}},i=new Set(["house","farm","graveyard","keep","temple","windmill","watchtower","hut","ruins","shrine","magetower","ruinedtower","monolith","tower"]);e.forEach((n,a)=>{let r=this.gen.zones[this.gen.zoneAt(n.x,n.z)],o=n.yaw;if(o===void 0)if(["town","village","camp","waystone"].includes(n.type))o=0;else{let d=t(n.x,n.z);o=i.has(n.type)&&d.d<160?Math.atan2(d.x-n.x,d.z-n.z):a*1.37%lr}let l=n.type==="town"?52:n.type==="camp"?30:0,h=[];if(l)for(let d of this.gen.roadSegs){let u=d.ax-n.x,f=d.az-n.z,p=d.len2,m=2*(u*d.dx+f*d.dz),g=u*u+f*f-l*l,v=m*m-4*p*g;if(!(v<0))for(let y of[-1,1]){let x=(-m+y*Math.sqrt(v))/(2*p);x>=0&&x<=1&&h.push(Math.atan2(f+d.dz*x,u+d.dx*x)-o)}}let c={type:n.type,name:n.name,x:n.x,z:n.z,zone:r.name,
       r:discoveryTypes.has(n.type)?discoveryBoundary(n)+discoveryMargin:n.type==="town"?95:n.type==="village"?60:Math.max(45,(n.flatten||10)*1.8)};this.landmarkPins.push(c),this.landmarks.push({l:n,i:a,yaw:o,gates:h,zone:r,built:!1,group:null})});
     for(const block of cityBlocks(this.gen)){
       const zone=this.gen.zones[this.gen.zoneIndex[block.zone]];
       this.landmarks.push({l:block,i:this.landmarks.length,yaw:0,gates:[],zone,built:false,group:null});
     }
-    this.buildBridges(),this.lmT=0,this.updateLandmarks(!1,700)}buildBridges(){for(let e of this.gen.bridges)e.deck||this.scene.add(up(e,this.mats,this.gen))}buildLandmark(e){let{l:t,i,yaw:n}=e,a=this.gen,r=Math.cos(n),o=Math.sin(n),l=a.height(t.x,t.z),h=(g,v)=>[t.x+g*r+v*o,t.z-g*o+v*r],c=(g,v,y)=>{for(let[x,_]of[[0,0],[y,0],[-y,0],[0,y],[0,-y]]){let[b,M]=h(g+x,v+_);if(a.roadFactor(b,M)>0||a.height(b,M)-a.waterAt(b,M,!0)<.5)return!0}return!1},d=/ashen|scorch|redrock/.test(e.zone.id),u={gates:e.gates,blocked:c,floor:(x,z)=>a.height(...h(x,z))-l,snow:e.zone.paintSlot===2,wet:/^(mirefen|blackwater)$/.test(e.zone.id),woodland:/^(greenhollow|millbrook|goldenreach)$/.test(e.zone.id),name:t.name,houses:t.houses,inland:t.inland,rock:e.zone.palette.rock,stone:d?"#c8b08a":e.zone.id==="cinder"?"#3e3836":"#a8a49a"};if(t.type==="dock"){let g=t.water??a.waterAt(t.x,t.z);u.water=g,u.ground=l,u.deck=g+1-l}const replaced=Qe.vistas.some(v=>v.replace&&v.name===t.name);
-    let{group:f,colliders:p,extras:m}=replaced?{group:new _t(),colliders:[],extras:[]}:dp(t.type,this.mats,i+1,u);f.position.set(t.x,l,t.z),f.rotation.y=n,f.updateMatrixWorld(!0),this.scene.add(f);if(t.type==="ruins"&&u.wet){const pier=marshLanding(a,t,this.mats);if(pier){f.updateMatrixWorld(true);f.attach(pier)}}this.solids.add(f,m);
+    this.buildBridges(),this.lmT=0,this.updateLandmarks(!1,700)}buildBridges(){for(let e of this.gen.bridges)e.deck||(this.scenery??this.scene).add(up(e,this.mats,this.gen))}buildLandmark(e){let{l:t,i,yaw:n}=e,a=this.gen,r=Math.cos(n),o=Math.sin(n),l=a.height(t.x,t.z),h=(g,v)=>[t.x+g*r+v*o,t.z-g*o+v*r],c=(g,v,y)=>{for(let[x,_]of[[0,0],[y,0],[-y,0],[0,y],[0,-y]]){let[b,M]=h(g+x,v+_);if(a.roadFactor(b,M)>0||a.height(b,M)-a.waterAt(b,M,!0)<.5)return!0}return!1},d=/ashen|scorch|redrock/.test(e.zone.id),u={gates:e.gates,blocked:c,floor:(x,z)=>a.height(...h(x,z))-l,snow:e.zone.paintSlot===2,wet:/^(mirefen|blackwater)$/.test(e.zone.id),woodland:/^(greenhollow|millbrook|goldenreach)$/.test(e.zone.id),name:t.name,houses:t.houses,inland:t.inland,rock:e.zone.palette.rock,stone:d?"#c8b08a":e.zone.id==="cinder"?"#3e3836":"#a8a49a"};if(t.type==="dock"){let g=t.water??a.waterAt(t.x,t.z);u.water=g,u.ground=l,u.deck=g+1-l}const replaced=Qe.vistas.some(v=>v.replace&&v.name===t.name);
+    let{group:f,colliders:p,extras:m}=replaced?{group:new _t(),colliders:[],extras:[]}:dp(t.type,this.mats,i+1,u);f.position.set(t.x,l,t.z),f.rotation.y=n,f.updateMatrixWorld(!0),(this.scenery??this.scene).add(f);if(t.type==="ruins"&&u.wet){const pier=marshLanding(a,t,this.mats);if(pier){f.updateMatrixWorld(true);f.attach(pier)}}this.solids.add(f,m);
     const visit=fieldVisits.find(v=>v.region===t.name);
     if(visit)f.attach(buildFieldVisit(this,visit));
     for(let[g,v,y]of p)this.terrain.addStatic(t.x+g*r+v*o,t.z-g*o+v*r,y);if(t.type==="dock"){let g=l+u.deck+.11,[v,y]=h(0,24);a.addDeck({ax:t.x,az:t.z,bx:v,bz:y,h0:g,h1:g,half:1.6})}
@@ -12840,6 +12849,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
       const clip=this.memorials.recorder.finish(this,killer);
       clip.worn=worn;
       saveReplay(record,clip);
+      this.memorials.tail={clip:{...clip,frames:clip.frames.slice()},record,time:this.time};
     }catch(error){console.warn("Could not record this death",error);}
     this.setTarget(null);
     this.ui.loot.close(false);this.ui.inventory.toggle(false);
@@ -12915,7 +12925,13 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     // Project the HUD with the same camera pose that will render this frame.
     this.camera.updateMatrixWorld();
     if(this.walkPreview&&(t.inCombat||t.dead||t.moving||this.currentWalk!==this.walkPreview))this.endWalkPreview();
-    if(!t.dead)this.memorials.recorder.sample(this);
+    try{
+      if(!t.dead)this.memorials.recorder.sample(this);
+      else if(this.memorials.tail)this.memorials.captureTail();
+    }catch(error){
+      if(!this.memorials.captureWarning)console.warn("Could not capture replay frame",error);
+      this.memorials.captureWarning=true;
+    }
     this.activity?.sample();
     this.messages?.update();
     i.update(e);
@@ -15469,41 +15485,141 @@ function setupMailboxGuide(ui){
   };
 }
 
-// Sample the rendered skeletons. No combat callbacks, AI or inventory objects
-// survive into a recording, and viewing one never creates a world spawn.
+// The simulation contains random combat rolls and animation callbacks. Record
+// their results, never references to actors, AI, inventories or live meshes.
+function replayTransform(root){
+  return {at:root.position.toArray(),rotation:root.quaternion.toArray(),scale:root.scale.toArray()};
+}
 function memoryPose(actor){
-  const {rig,root,gear}=actor;
+  const {rig,gear}=actor,root=rig.root;
   const q=new Float32Array(4*rig.n);
   rig.bones.forEach((bone,i)=>bone.quaternion.toArray(q,i*4));
   const offset=rig.bones[0].position.clone().sub(rig.rest[0]).divideScalar(rig.meta.H||1);
-  return {q,p:offset.toArray(),at:root.position.toArray(),rotation:root.quaternion.toArray(),
-    drawn:gear?.drawn,main:gear?.mh,off:gear?.oh};
+  const pose={q,p:offset.toArray(),...replayTransform(root)};
+  if(gear){
+    Object.assign(pose,{drawn:gear.drawn,main:gear.mh,off:gear.oh,hidden:gear.hidden});
+    if(gear.bow){
+      pose.string=gear.bow.line.geometry.attributes.position.array.slice();
+      if(gear.bow.arrow.visible)pose.arrow=replayTransform(gear.bow.arrow);
+    }
+  }
+  if(actor.material)pose.glow=actor.material.emissive.toArray();
+  if(actor.hexForm?.visible)pose.sheep=replayTransform(actor.hexForm);
+  return pose;
+}
+function replayHorse(horse){
+  if(!horse?.root.parent)return;
+  const joints=[];
+  horse.root.traverse(node=>joints.push(...node.position.toArray(),...node.quaternion.toArray(),...node.scale.toArray()));
+  return {joints:new Float32Array(joints),reins:horse.reinPoints.array.slice(),alpha:horse.material.opacity,
+    speed:horse.speed,jumping:horse.jumping};
+}
+function recordedUnit(unit){
+  const pose=memoryPose(unit),cast=unit.casting;
+  const action=unit.anim.full??unit.anim.action;
+  Object.assign(pose,{hp:unit.hp,maxHp:unit.maxHp,level:unit.level,target:unit.target?.id,dead:unit.dead,
+    yaw:unit.yaw,speed:unit.speed??unit.curSpeed,state:unit.state,action:action?.name,progress:action?.t,ward:unit.ward,
+    velocity:unit.vel?[unit.vel.x,unit.vy,unit.vel.z]:
+      [Math.sin(unit.yaw)*(unit.curSpeed||0),0,Math.cos(unit.yaw)*(unit.curSpeed||0)]});
+  if(cast)pose.cast={name:cast.name??cast.id,t:cast.t,dur:cast.dur};
+  if(unit.castT>0)pose.cast={name:unit.castName,t:unit.castMax-unit.castT,dur:unit.castMax};
+  if(unit.isMob){
+    if(unit.dead)Object.assign(pose,{lootable:!!unit.lootable,looted:!!unit.looted,skinned:!!unit.skinned});
+    for(const key of ["burn","chill","hexT","frozenT","fleeT","staggerT"])if(unit[key]>0)pose[key]=unit[key];
+  }else{
+    Object.assign(pose,{worn:{...unit.equipment},mana:unit.mana,maxMana:unit.maxMana,stam:unit.stam,stamMax:unit.stamMax,
+      grounded:unit.grounded,jumping:unit.jumped,airT:unit.airT,swimming:unit.swimming,climbing:!!unit.climb,
+      mantle:!!unit.mantle,rolling:unit.rollT>=0,whirling:unit.whirlT>=0,gliding:!!unit.glide,
+      riding:!!unit.mount,stealth:!!unit.stealth,autoAttack:unit.autoAttack,wake:unit.wake,cursed:unit.cursed,
+      looting:!!unit.looting,snare:unit.snare?.toArray(),swingTimer:unit.swingTimer,exhausted:unit.exhausted,
+      ailments:{...unit.ailments},cooldowns:{...unit.cd},gcd:unit.gcd,wardT:unit.wardT});
+    if(unit.glider?.visible)pose.glider=replayTransform(unit.glider);
+    pose.horse=replayHorse(unit.mount??cast?.horse??unit.departingHorse);
+    if(unit.eating)pose.eating=unit.eating.t;
+    const food=unit.apple??unit.core?.o;
+    if(food)pose.apple={...replayTransform(food),held:!!unit.apple,core:food.userData.core.visible,size:food.userData.fruit.scale.toArray()};
+  }
+  return pose;
+}
+function recordedParticles(system){
+  // Sparse slots keep sparks, impact sprays, footsteps and loot glints cheap.
+  const data=[];
+  for(let i=0;i<system.n;i++){
+    if(system.life[i]<=0)continue;
+    const j=i*3,k=i*4;
+    data.push(i,system.pos[j],system.pos[j+1],system.pos[j+2],system.base[k],system.base[k+1],system.base[k+2],
+      system.base[k+3]*Math.min(1,2.2*system.life[i]/system.max[i]),system.size[i]);
+  }
+  return new Float32Array(data);
+}
+function recordedEffects(g){
+  const fx=g.fx;
+  if(!fx?.spell)return;
+  const transforms=objects=>objects.map(m=>({id:m.id,...replayTransform(m),opacity:m.material.opacity}));
+  return {
+    sparks:recordedParticles(fx.parts),dust:recordedParticles(fx.dust),
+    shots:fx.proj.list.map(p=>({id:p.g.id,style:p.style,...replayTransform(p.g)})),
+    flash:{at:fx.proj.light.position.toArray(),color:fx.proj.light.color.toArray(),power:fx.proj.light.intensity},
+    rings:transforms(fx.spell.rings.map(r=>r.m)),
+    wards:transforms(Array.from(fx.spell.wards.values(),r=>r.m)),
+    trails:Array.from(fx.trails.map.values()).filter(r=>r.mesh.visible).map(r=>({
+      id:r.mesh.id,positions:r.mesh.geometry.attributes.position.array.slice(),
+      colors:r.mesh.geometry.attributes.color.array.slice(),count:r.mesh.geometry.drawRange.count
+    })),
+    hits:g.ui.fcts.map(f=>({at:(f.unit.dead&&f.base||f.unit.root.position).toArray(),text:f.el.textContent,
+      css:f.el.className,height:f.h??f.unit.height,dx:f.x??0,age:f.t/f.dur}))
+  };
+}
+function recordedLight(g){
+  if(!g.sky)return;
+  const light=l=>({at:l.position.toArray(),color:l.color.toArray(),power:l.intensity});
+  return {time:g.time,top:g.sky.u.top.value.toArray(),horizon:g.sky.u.horizon.value.toArray(),
+    weights:g.sky.u.skyWeights.value.toArray(),sunDir:g.sky.u.sunDir.value.toArray(),
+    fog:g.scene.fog.color.toArray(),near:g.scene.fog.near,far:g.scene.fog.far,
+    sun:light(g.sun),hemi:light(g.hemi),ground:g.hemi.groundColor.toArray(),fill:light(g.fill),
+    lamps:[g.campLight,...g.walkLamps??[]].filter(Boolean).map(light),weather:g.atmo.particles,
+    grove:groveMix.value.toArray(),groveSun:groveSun.value.toArray(),water:g.water.mat.color.toArray(),
+    skyFloor:g.sky.u.bottom.value.toArray(),sunTarget:g.sun.target.position.toArray()};
 }
 class LastMoments{
   frames=[];
-  sample(g,killer=null){
+  beforeDeath(g,killer){
+    // Capture the lethal tick before dismount, traversal reset and soul release.
+    try{
+      const frame=this.sample(g,killer,true);
+      frame.hero.hp=0;frame.hero.dead=true;
+    }catch(error){console.warn("Could not capture lethal tick",error);}
+  }
+  sample(g,killer=null,force=false){
     const p=g.player,frames=this.frames,time=g.time,last=frames.at(-1);
-    if(!p.dead&&last&&time-last.time<1/12)return;
-    // Do not interpolate a teleport or a change of possession.
+    if(!force&&last&&last.hand===p.id&&time-last.time<.05-1e-6)return;
     if(last&&(last.hand!==p.id||Math.hypot(last.hero.at[0]-p.pos.x,last.hero.at[2]-p.pos.z)>8))frames.length=0;
     while(frames.length&&time-frames[0].time>10)frames.shift();
-    const enemies=[];
-    if(killer?.isMob)enemies.push(killer);
-    for(const m of g.mobs){
-      if(enemies.length>=4)break;
-      if(!m.dead&&m!==killer&&(m.target===p||m===p.target||Ti(m.pos,p.pos)<12))enemies.push(m);
-    }
-    frames.push({time,hand:p.id,hero:memoryPose(p),mobs:enemies.map(m=>({id:m.id,pose:memoryPose(m)}))});
+    const frame=this.capture(g,killer);
+    if(last?.time===time)frames.pop();
+    frames.push(frame);
+    return frame;
+  }
+  capture(g,killer){
+    const units=killer?.isMob&&!g.mobs.includes(killer)?[...g.mobs,killer]:g.mobs;
+    const mobs=units.map(m=>({id:m.id,type:m.typeId,name:m.name,height:m.height,radius:m.radius,
+      hostile:m.aggressive,pose:recordedUnit(m)}));
+    return {time:g.time,hand:g.player.id,hero:recordedUnit(g.player),mobs,local:g.familyWorld?.snapshot?.(),
+      fx:recordedEffects(g),light:recordedLight(g),
+      camera:g.camera&&{...replayTransform(g.camera),fov:g.camera.fov}};
   }
   finish(g,killer){
-    this.sample(g,killer);
+    if(!this.frames.at(-1)?.hero.dead)this.sample(g,killer,true);
     const {player:p}=g,frames=this.frames;
     this.frames=[];
     const start=frames[0].time,full=p.anim.full;
-    return {duration:g.time-start,
+    for(const f of frames){
+      f.time-=start;
+      f.enemy=f.mobs.find(m=>m.id===killer?.id)?.pose;
+    }
+    return {version:2,duration:g.time-start,frames,
       fall:{name:full.name,dir:full.k.dir,side:full.k.side},
-      enemy:killer?.isMob?{type:killer.typeId,scale:killer.root.scale.x,name:killer.name}:null,
-      frames:frames.map(f=>({time:f.time-start,hero:f.hero,enemy:f.mobs.find(m=>m.id===killer?.id)?.pose}))};
+      enemy:killer?.isMob?{id:killer.id,type:killer.typeId,scale:killer.root.scale.x,name:killer.name}:null};
   }
 }
 
@@ -15524,50 +15640,156 @@ async function replayStore(id,clip){
 function saveReplay(record,clip){
   const id=record.profile.id;
   replayCache.set(id,clip);
-  replayStore(id,clip).then(()=>replayCache.delete(id)).catch(()=>{
+  replayStore(id,clip).then(()=>{
+    if(replayCache.get(id)===clip)replayCache.delete(id);
+  }).catch(()=>{
     clip.sessionOnly=true;
   });
 }
 
-function memoryActor(g,preview,record,clip,enemy=false){
-  const first=clip.frames.find(f=>enemy?f.enemy:f.hero);
-  const pose=enemy?first.enemy:first.hero;
-  let model;
-  if(enemy){
-    const type=ju[clip.enemy.type],quad=type.rig==="quad";
-    const rig=quad?rp(type.look,preview.material):x0(type.look,preview.material);
-    rig.root.scale.setScalar(clip.enemy.scale);
-    const gear=new Ka({rig,game:{scene:preview.scene}});
-    if(!quad)gear.equip(pose.main,pose.off);
-    model={rig,gear};
-  }else model=preview.model(record.profile,pose.main,pose.off,clip.worn);
-  const {rig,gear}=model,root=rig.root;
-  if(rig.n*4!==pose.q.length){preview.release(model);throw Error("Incompatible recording");}
-  g.scene.add(root);
-  const out=new f0(rig.n),rotation=root.quaternion.clone();
-  const anim=enemy?null:new ja(rig,gn);
+function replayMove(root,a,b,t,seconds=0){
+  b??=a;
+  // Hermite interpolation retains vertical velocity through a jump or fall.
+  // Limit tangents on contact with a wall or the ground.
+  for(let i=0;i<3;i++){
+    const delta=b.at[i]-a.at[i];
+    let x=a.at[i]+t*delta;
+    if(seconds&&a.velocity&&b.velocity){
+      // A ballistic arc can have equal heights at both ends of a tick.
+      const limit=Math.abs(delta)*2+(i===1?12*seconds*seconds:.02);
+      const v0=$s(a.velocity[i]*seconds,-limit,limit),v1=$s(b.velocity[i]*seconds,-limit,limit);
+      x+=t*(1-t)*((1-t)*(v0-delta)-t*(v1-delta));
+    }
+    root.position.setComponent(i,x);
+    if(a.scale)root.scale.setComponent(i,Ye(a.scale[i],b.scale[i],t));
+  }
+  root.quaternion.fromArray(a.rotation).slerp(replayRotation.fromArray(b.rotation),t);
+}
+const replayRotation=new Ot(),replayGlow=new me();
+function replayArray(attribute,from,to,t){
+  for(let i=0;i<from.length;i++)attribute.array[i]=Ye(from[i],to?.[i]??from[i],t);
+  attribute.needsUpdate=true;
+}
+function poseHorse(horse,a,b,t){
+  const from=a.joints,to=b?.joints??from;
+  let i=0;
+  horse.root.traverse(node=>{
+    for(let j=0;j<3;j++){
+      node.position.setComponent(j,Ye(from[i+j],to[i+j],t));
+      node.scale.setComponent(j,Ye(from[i+7+j],to[i+7+j],t));
+    }
+    node.quaternion.fromArray(from,i+3).slerp(replayRotation.fromArray(to,i+3),t);
+    i+=10;
+  });
+  replayArray(horse.reinPoints,a.reins,b?.reins,t);
+  horse.material.opacity=a.alpha;
+  if(horse.material.transparent!==(a.alpha<1)){
+    horse.material.transparent=a.alpha<1;horse.material.needsUpdate=true;
+  }
+}
+
+// A display rig has no game actor, update loop, spawn, target or damage handler.
+function memoryActor(world,preview,record,clip,enemy=false){
+  const meta=enemy===true?clip.enemy:enemy;
+  const first=meta?.pose??(enemy?clip.frames.find(f=>f.enemy).enemy:clip.frames[0].hero);
+  const material=y0(),scene=world.scene;
+  const type=meta?.type&&ju[meta.type];
+  const rig=type?(type.rig==="quad"?rp(type.look,material):x0(type.look,material)):
+    x0(heroLook(meta?.profile??record.profile),material);
+  const root=rig.root,gear=new Ka({rig,game:{scene}});
+  if(rig.n*4!==first.q.length){rig.dispose();material.dispose();throw Error("Incompatible recording");}
+  if(!first.scale&&meta?.scale)root.scale.setScalar(meta.scale);
+  if(meta?.shade){
+    material.vertexColors=false;material.color.set(meta.fallen?"#736c64":"#86aea8");
+    if(!meta.fallen){material.transparent=true;material.opacity=.43;material.depthWrite=false;}
+  }
+  scene.add(root);
+  const out=new f0(rig.n),anim=enemy?null:new ja(rig,gn);
+  let worn,horse,sail,food;
+  const form={root,game:{scene},pos:root.position,anim:{stopAction(){}}};
+  function hide(){
+    root.visible=false;
+    for(const obj of [horse?.root,sail,food,form.hexForm,gear.bow?.arrow])if(obj)obj.visible=false;
+  }
   return {
-    root,
-    render(a,b,t,after){
-      root.visible=!!a;
-      if(!a)return;
+    root,rig,hide,
+    render(a,b,t,after,seconds){
+      if(!a)return hide();
       b??=a;
-      for(let i=0;i<3;i++)root.position.setComponent(i,Ye(a.at[i],b.at[i],t));
-      root.quaternion.fromArray(a.rotation).slerp(rotation.fromArray(b.rotation),t);
+      root.visible=true;
+      replayMove(root,a,b,t,seconds);
+      if(a.glow)material.emissive.fromArray(a.glow).lerp(replayGlow.fromArray(b.glow??a.glow),t);
+      if(a.sheep){
+        if(!form.hexForm)setHexForm(form,true);
+        root.visible=false;form.hexForm.visible=true;
+        replayMove(form.hexForm,a.sheep,b.sheep,t);
+      }else if(form.hexForm)form.hexForm.visible=false;
       if(a.drawn!=null){
-        if(gear.mh!==a.main||gear.oh!==a.off)gear.equip(a.main,a.off);
+        if(gear.mh!==a.main||gear.oh!==a.off){
+          releaseMemoryBow(gear.bow);
+          gear.equip(a.main,a.off);
+        }
         gear.setDrawn(a.drawn);
+        gear.setHidden(!!a.hidden||after>=0);
+        if(gear.bow){
+          gear.bow.arrow.visible=!!a.arrow&&!gear.hidden&&root.visible;
+          if(a.arrow)replayMove(gear.bow.arrow,a.arrow,b.arrow,t);
+          if(a.string)replayArray(gear.bow.line.geometry.attributes.position,a.string,b.string,t);
+        }
+      }
+      const clothes=a.worn??(!enemy?clip.worn:null);
+      if(clothes&&(!worn||gearSlots.some(slot=>worn[slot]!==clothes[slot]))){
+        fitWearables(rig,clothes);worn=clothes;
       }
       ei(out,a,b,t);
-      if(anim&&after>=0){
-        if(!anim.full){anim.playFull(clip.fall.name,{...clip.fall});gear.setHidden(true);}
+      // Prefer the actual post-impact animation. Complete it from its
+      // recorded parameters if the viewer left the body before it ended.
+      if(anim&&after>=0&&clip.fall&&a===b){
+        if(!anim.full)anim.playFull(clip.fall.name,{...clip.fall});
         anim.ev(clip.fall.name,anim.P.full,Math.min(after,anim.full.dur),anim.full.k);
-        ei(out,out,anim.P.full,Math.min(1,after*10));
+        const weight=after-Math.max(0,clip.frames.at(-1).time-clip.duration);
+        ei(out,out,anim.P.full,$s(weight*10,0,1));
       }
       rig.apply(out);
+      if(a.horse){
+        if(!horse){horse=new RidingHorse();scene.add(horse.root);}
+        horse.root.visible=true;poseHorse(horse,a.horse,b.horse,t);
+      }else if(horse)horse.root.visible=false;
+      if(a.glider){
+        if(!sail){sail=makeGlider();scene.add(sail);}
+        sail.visible=true;replayMove(sail,a.glider,b.glider,t);
+      }else if(sail)sail.visible=false;
+      if(a.apple){
+        food??=bp();
+        const parent=a.apple.held?rig.bones[rig.B.handR]:scene;
+        if(food.parent!==parent)parent.add(food);
+        food.visible=true;
+        replayMove(food,a.apple,a.apple.held===b.apple?.held?b.apple:null,t);
+        food.userData.fruit.visible=!a.apple.core;food.userData.core.visible=a.apple.core;
+        food.userData.fruit.scale.fromArray(a.apple.size);
+        food.userData.top.position.y=a.apple.core?.015:0;
+        food.userData.fruit.position.z=-.012*(1-a.apple.size[0])/.22;
+      }else if(food)food.visible=false;
     },
-    dispose(){root.removeFromParent();preview.release(model);}
+    dispose(){
+      horse?.dispose();
+      if(sail){
+        sail.removeFromParent();
+        sail.children[0].geometry.dispose();sail.children[0].material.dispose();
+        sail.children[1].geometry.dispose();sail.children[2].material.dispose();
+      }
+      if(food){food.removeFromParent();for(const m of food.children)m.geometry.dispose();}
+      if(form.hexForm){
+        form.hexForm.removeFromParent();
+        for(const mat of new Set(form.hexForm.children.map(m=>m.material)))mat.dispose();
+      }
+      root.removeFromParent();preview.release({rig,gear});material.dispose();
+    }
   };
+}
+function releaseMemoryBow(bow){
+  if(!bow)return;
+  bow.line.geometry.dispose();bow.line.material.dispose();bow.arrow.geometry.dispose();bow.dispose();
 }
 
 function memorialDetails(record){
@@ -15601,6 +15823,324 @@ function inscribeStone(root,record){
   return ()=>{root.removeFromParent();plane.dispose();map.dispose();material.dispose();};
 }
 
+// Display the particle slots that were alive on the recorded tick. Replaying a
+// projectile never schedules a hit, rolls damage or queries a live target.
+function replayParticles(system,a,b,t){
+  system.col.fill(0);
+  for(let i=0,j=0;i<a.length;i+=9){
+    const slot=a[i];
+    while(j<b.length&&b[j]<slot)j+=9;
+    const blend=k=>slot===b[j]?Ye(a[i+k],b[j+k],t):a[i+k];
+    for(let k=0;k<3;k++)system.pos[3*slot+k]=blend(k+1);
+    for(let k=0;k<4;k++)system.col[4*slot+k]=blend(k+4);
+    system.size[slot]=blend(8);
+  }
+  for(const attr of Object.values(system.points.geometry.attributes))attr.needsUpdate=true;
+}
+function replayLight(light,data){
+  light.position.fromArray(data.at);
+  light.color.fromArray(data.color);
+  light.intensity=data.power;
+}
+class ReplayEffects{
+  constructor(scene,g){
+    this.scene=scene;
+    this.sparks=new or(scene,g.scaleU);this.dust=new or(scene,g.scaleU,600,Po);
+    this.ambient=new _l(scene,g.scaleU);
+    this.proj=new Ml(scene,this.sparks);
+    this.spell=new Sl(scene,this.sparks,this.proj);
+    this.trails=new wl(scene);
+    this.ring=new bl(scene,g.gen);
+    this.objects=new Map();
+  }
+  render(a,b,t,time){
+    if(!a)return;
+    const {proj,spell,objects,trails}=this;
+    replayParticles(this.sparks,a.sparks,b.sparks,t);
+    replayParticles(this.dust,a.dust,b.dust,t);
+    replayLight(proj.light,a.flash);
+    for(const m of objects.values())m.visible=false;
+    for(const key of ["shots","rings","wards"]){
+      for(const effect of a[key]){
+        const next=b[key].find(x=>x.id===effect.id);
+        let m=objects.get(effect.id);
+        if(!m){
+          if(key==="shots"){
+            proj.fire(new A(),null,0,null,effect.style);
+            m=proj.list.pop().g;
+          }else{
+            m=key==="rings"?new we(spell.ringGeo,spell.ringMat.clone()):new we(w.sph(20,14),spell.wardMat.clone());
+            if(key==="wards")m.renderOrder=7;
+            this.scene.add(m);
+          }
+          objects.set(effect.id,m);
+        }
+        m.visible=true;
+        replayMove(m,effect,next,t);
+        if(m.material){
+          m.material.opacity=Ye(effect.opacity,next?.opacity??effect.opacity,t);
+          if(m.material.uniforms){
+            m.material.uniforms.uT.value=time;
+            m.material.uniforms.uA.value=m.material.opacity;
+          }
+        }
+      }
+    }
+    for(const r of trails.map.values())r.mesh.visible=false;
+    for(const data of a.trails){
+      const mesh=trails.get(data.id).mesh,next=b.trails.find(r=>r.id===data.id);
+      mesh.visible=true;mesh.geometry.setDrawRange(0,data.count);
+      replayArray(mesh.geometry.attributes.position,data.positions,next?.positions,t);
+      replayArray(mesh.geometry.attributes.color,data.colors,next?.colors,t);
+    }
+  }
+  dispose(){
+    const {ambient,proj,spell,trails,ring}=this;
+    for(const sys of [this.sparks,this.dust,ambient])sys.points.geometry.dispose();
+    for(const m of this.objects.values())m.material?.dispose();
+    for(const r of trails.map.values())r.mesh.geometry.dispose();
+    for(const resource of [ambient.matAdd,ambient.matNorm,this.sparks.points.material,this.dust.points.material,
+      proj.arrowGeo,proj.arrowMat,proj.bulletMat,...Object.values(proj.mats).flat(),spell.ringGeo,spell.ringMat,
+      spell.wardMat,trails.mat,ring.mesh.geometry,ring.mat])resource.dispose();
+  }
+}
+
+function replayStatus(p){
+  if(p.dead)return p.lootable&&!p.looted?"Unlooted":p.skinned?"Skinned":p.looted?"Looted":"Fallen";
+  const states=[];
+  if(p.cast)states.push(p.cast.name+(p.cast.dur?" "+Math.round(100*p.cast.t/p.cast.dur)+"%":""));
+  else if(p.action)states.push(p.action.replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,ch=>ch.toUpperCase()));
+  else if(p.state&&p.state!=="idle")states.push(p.state);
+  if(p.riding)states.push("Mounted");
+  if(p.gliding)states.push("Gliding");
+  else if(p.climbing||p.mantle)states.push("Climbing");
+  else if(p.swimming)states.push("Swimming");
+  else if(p.grounded===false&&!p.riding)states.push(p.velocity[1]>0?"Jumping":"Falling");
+  if(p.stealth)states.push("Hidden");
+  if(p.looting)states.push("Looting");
+  if(p.exhausted)states.push("Exhausted");
+  if(p.cursed)states.push("Cursed");
+  if(p.wake>0)states.push("Protected");
+  if(p.ward>0)states.push("Ward "+Math.ceil(p.ward));
+  for(const [key,value] of Object.entries(p.ailments??{}))if(value>0)states.push(key);
+  for(const key of ["burn","chill","hexT","frozenT","fleeT","staggerT"])if(p[key]>0)states.push(key.replace(/T$/,""));
+  return states.join(" · ");
+}
+class ReplayOverlay{
+  constructor(){
+    this.root=document.createElement("div");
+    this.root.id="replayLabels";document.body.append(this.root);
+    this.stats=heroElement("memoryStats");this.stats.textContent="";
+  }
+  render(run,frame){
+    const hero=frame.hero;
+    const values=[];
+    if(hero.maxHp)values.push(Math.ceil(hero.hp)+" / "+hero.maxHp+" HP");
+    if(hero.maxMana)values.push(Math.ceil(hero.mana)+" "+resourceName(run.record.profile));
+    if(hero.stamMax)values.push(Math.ceil(hero.stam)+" stamina");
+    if(hero.speed>0&&!hero.dead)values.push(hero.speed.toFixed(1)+" m/s");
+    this.stats.textContent=[values.join(" · "),replayStatus(hero)].filter(Boolean).join("\n");
+    let count=0;
+    const point=new A(),cam=run.camera,occupied=[];
+    // Reserve the Hand's silhouette. Stack plates in screen space without
+    // forcing a DOM layout for each creature on every animation frame.
+    const head=run.hero.root.position.clone(),feet=head.clone().project(cam);
+    head.y+=run.hero.rig.meta.height;head.project(cam);
+    if(Math.abs(head.z)<1){
+      const top=(1-head.y)*innerHeight*.5,bottom=(1-feet.y)*innerHeight*.5;
+      occupied.push({x:(head.x+1)*innerWidth*.5,r:Math.max(25,(bottom-top)*.34),top,bottom});
+    }
+    const label=(at,height,text,css,dx=0,dy=0,opacity=1)=>{
+      point.copy(at);point.y+=height;point.project(cam);
+      if(Math.abs(point.z)>1||Math.abs(point.x)>1||Math.abs(point.y)>1)return;
+      let x=(point.x+1)*innerWidth*.5+dx,y=(1-point.y)*innerHeight*.5+dy;
+      if(css.startsWith("memoryPlate")){
+        const lines=text.split("\n"),h=5+21*lines.length;
+        const r=Math.min(innerWidth*.45,12+4.4*Math.max(...lines.map(line=>line.length)));
+        x=$s(x,r+4,innerWidth-r-4);
+        y=Math.min(y,innerHeight-4);
+        let hit;
+        while((hit=occupied.find(box=>Math.abs(x-box.x)<r+box.r&&y>box.top-4&&y-h<box.bottom+4)))y=hit.top-4;
+        if(y<h)return;
+        occupied.push({x,r,top:y-h,bottom:y});
+      }
+      let el=this.root.children[count++];
+      if(!el){el=document.createElement("span");this.root.append(el);}
+      el.hidden=false;el.className=css;el.textContent=text;
+      el.style.transform="translate("+x+"px,"+y+"px) translate(-50%,-100%)";
+      el.style.opacity=opacity;
+    };
+    for(const mob of frame.mobs){
+      const p=mob.pose,target=hero.target===mob.id;
+      const pos=run.actors.get(mob.id).root.position;
+      if(!target&&pos.distanceToSquared(cam.position)>26*26)continue;
+      if(p.dead&&(!p.lootable||p.looted))continue;
+      const name=(p.level?p.level+" · ":"")+mob.name;
+      const hp=!p.dead&&p.maxHp?"  "+Math.ceil(p.hp)+" / "+p.maxHp:"";
+      const text=[name+hp,replayStatus(p)].filter(Boolean).join("\n");
+      label(pos,p.dead?.6:p.sheep?1.1:(mob.height??1.8)+.32,text,"memoryPlate"+(target?" selected":""));
+    }
+    for(const hit of frame.fx?.hits??[]){
+      label(point.fromArray(hit.at),hit.height,hit.text,hit.css,hit.dx*(.3+hit.age),-10-hit.age*70,1-Yp(.6,1,hit.age));
+    }
+    for(let i=count;i<this.root.children.length;i++)this.root.children[i].hidden=true;
+  }
+}
+
+// The backdrop contains only terrain, buildings, water and vegetation. Clone
+// their transforms and instance buffers, sharing read-only geometry and textures.
+// Every mutable occupant comes from the recording, including spent loot states.
+class ReplayWorld{
+  scene=new co();
+  actors=new Map();
+  objects=new Map();
+  lamps=[];
+  time=0;
+  index=0;
+  build(g,preview,record,clip){
+    this.clip=clip;this.record=record;this.preview=preview;
+    if(!clip.version){
+      // Original recordings have just one other actor, no zone or effect tracks.
+      for(const f of clip.frames)f.mobs=f.enemy?[{...clip.enemy,id:0,pose:f.enemy}]:[];
+    }
+    const scene=this.scene;
+    this.camera=g.camera.clone();
+    this.rig=new G0({camera:this.camera,gen:g.gen,solids:g.solids,lab:{}});
+    const {yaw,pitch,dist,distT}=g.camRig;
+    Object.assign(this.rig,{yaw,pitch:Math.max(.28,pitch),dist,distT});
+    this.offset=new A(1.75*Math.cos(yaw),0,-1.75*Math.sin(yaw));
+    this.focus=new A();
+    this.backdrop=new _t();scene.add(this.backdrop);
+    for(const child of g.scenery.children)if(child.visible)this.backdrop.add(child.clone());
+    this.animated=[];
+    this.backdrop.traverse(m=>{
+      if(m.userData.flame||m.userData.sail||m.userData.spin)this.animated.push(m);
+    });
+    scene.fog=g.scene.fog.clone();
+    this.sky=g.sky.mesh.clone();
+    const material=g.sky.mesh.material;
+    this.sky.material=material.clone();
+    // Textures are shared with the static sky, animated values belong to this scene.
+    for(const [key,u] of Object.entries(material.uniforms)){
+      if(!u.value?.isTexture)continue;
+      this.sky.material.uniforms[key].value?.dispose();
+      this.sky.material.uniforms[key].value=u.value;
+    }
+    this.sun=g.sun.clone();this.hemi=g.hemi.clone();this.fill=g.fill.clone();
+    scene.add(this.sky,this.sun,this.sun.target,this.hemi,this.fill);
+    this.hero=memoryActor(this,preview,record,clip);
+    this.fx=new ReplayEffects(scene,g);
+    this.overlay=new ReplayOverlay();
+    this.model=g.familyWorld.model;
+    this.seek(0);
+  }
+  seek(time){
+    const {clip,actors,objects,fx}=this,frames=clip.frames;
+    this.time=time;
+    while(frames[this.index+1]?.time<=time)this.index++;
+    const a=frames[this.index],b=frames[this.index+1]??a,seconds=b.time-a.time;
+    const t=seconds?(time-a.time)/seconds:0,after=time-clip.duration;
+    this.frame=a;
+    if(this.recordedCamera&&a.camera){
+      replayMove(this.camera,a.camera,b.camera,t);
+      this.fov=Ye(a.camera.fov,b.camera.fov,t);
+    }
+    this.hero.render(a.hero,b.hero,t,after,seconds);
+    for(const actor of actors.values())actor.hide();
+    const next=new Map([...b.mobs,...b.local?.actors??[]].map(m=>[m.id,m.pose]));
+    for(const m of [...a.mobs,...a.local?.actors??[]]){
+      let actor=actors.get(m.id);
+      if(!actor){
+        actor=memoryActor(this,this.preview,this.record,clip,m);actors.set(m.id,actor);
+      }
+      actor.render(m.pose,next.get(m.id),t,-1,seconds);
+    }
+    for(const obj of objects.values())obj.visible=false;
+    for(const data of a.local?.objects??[]){
+      let obj=objects.get(data.key);
+      if(!obj){
+        obj=this.model(data.kind,new A().fromArray(data.at),this.scene);
+        if(data.inscription){
+          obj.rotation.y=data.yaw;obj.removeInscription=inscribeStone(obj,data.inscription);
+        }
+        objects.set(data.key,obj);
+      }
+      obj.visible=true;
+    }
+    this.clock=(a.light?.time??a.time)+time-a.time;
+    fx.render(a.fx,b.fx,t,this.clock);
+    const target=a.mobs.find(m=>m.id===a.hero.target);
+    fx.ring.update(target?{pos:actors.get(target.id).root.position,radius:target.radius}:null,
+      target?.pose.dead?"#9a9a9a":target?.hostile?"#ff3a2a":"#ffd93d",this.clock);
+    if(a.light)this.light(a.light);
+  }
+  light(data){
+    const sky=this.sky.material.uniforms,fog=this.scene.fog;
+    for(const key of ["top","horizon","sunDir"])sky[key].value.fromArray(data[key]);
+    sky.bottom.value.fromArray(data.skyFloor);
+    sky.skyWeights.value.fromArray(data.weights);
+    sky.groveWeights.value.fromArray(data.grove);
+    fog.color.fromArray(data.fog);fog.near=data.near;fog.far=data.far;
+    for(const key of ["sun","hemi","fill"])replayLight(this[key],data[key]);
+    this.sun.target.position.fromArray(data.sunTarget);
+    this.hemi.groundColor.fromArray(data.ground);
+    for(const l of this.lamps)l.intensity=0;
+    data.lamps.forEach((lamp,i)=>{
+      if(!this.lamps[i]){
+        this.lamps[i]=new zs(0,0,i?10:26,1.6);this.scene.add(this.lamps[i]);
+      }
+      replayLight(this.lamps[i],lamp);
+    });
+  }
+  draw(g,dt,pos){
+    const {camera,frame,clock}=this;
+    const fov=this.recordedCamera?this.fov:g.camera.fov;
+    if(camera.aspect!==g.camera.aspect||camera.fov!==fov){
+      camera.aspect=g.camera.aspect;camera.fov=fov;camera.updateProjectionMatrix();
+    }
+    if(!this.recordedCamera)this.rig.update(dt,{},this.focus.copy(this.hero.root.position).lerp(pos,.42));
+    camera.updateMatrixWorld();this.sky.position.copy(camera.position);
+    qp(this.animated,clock,null,false);
+    this.fx.ambient.update(dt,camera.position,clock,frame.light?.weather||"none");
+    this.overlay.render(this,frame);
+    // Shared static landscape shaders read these uniforms during rendering.
+    // Restore every value even if WebGL aborts this draw.
+    const time=g.timeU.value,grove=groveMix.value,sun=groveSun.value,water=g.water.mat.color;
+    try{
+      g.timeU.value=clock;
+      if(frame.light){
+        groveMix.value=new A().fromArray(frame.light.grove);
+        groveSun.value=new A().fromArray(frame.light.groveSun);
+        g.water.mat.color=new me().fromArray(frame.light.water);
+      }
+      g.renderer.render(this.scene,camera);
+    }finally{
+      g.timeU.value=time;groveMix.value=grove;groveSun.value=sun;g.water.mat.color=water;
+    }
+  }
+  dispose(){
+    this.overlay?.root.remove();
+    this.hero?.dispose();
+    for(const actor of this.actors.values())actor.dispose();
+    for(const obj of this.objects.values())obj.removeInscription?.();
+    this.fx?.dispose();
+    this.sun?.shadow.dispose();
+    this.sky?.material.dispose();
+    this.backdrop?.traverse(m=>{if(m.isInstancedMesh)m.dispose();});
+    this.scene.clear();
+  }
+}
+
+function stepSpiritJump(view,dt,pressed){
+  const launch=pressed&&!view.lift;
+  if(launch)view.vy=8.4;
+  view.lift+=view.vy*dt-12*dt*dt;
+  view.vy-=24*dt;
+  view.airT+=dt;
+  if(view.lift<=0)view.lift=view.vy=view.airT=0;
+  return launch;
+}
+
 class Memorials{
   recorder=new LastMoments();
   stones=new Map();
@@ -15609,6 +16149,15 @@ class Memorials{
     this.panel=heroElement("memorial");
     this.button=heroElement("watchDeath");
     this.button.onclick=()=>this.toggle();
+    this.cameraButton=heroElement("memoryView");
+    this.cameraButton.onclick=()=>{
+      if(!this.replay)return;
+      const recorded=this.replay.recordedCamera=!this.replay.recordedCamera;
+      this.spirit.model.rig.root.visible=!recorded;
+      heroElement("spiritGuide").hidden=recorded;
+      this.cameraButton.textContent=recorded?"Spirit camera":"Recorded camera";
+      game.canvas.focus();
+    };
     heroElement("nextGrave").onclick=()=>this.refresh(true);
     heroElement("leaveSpirit").onclick=()=>game.switcher.choose("operator");
   }
@@ -15648,9 +16197,32 @@ class Memorials{
     if(p.mount||!p.grounded||p.casting)return "Stand on foot to watch";
     return null;
   }
+  captureTail(){
+    // Follow the fall and surrounding reactions for as long as the field is
+    // running. Exclude replacement spawns and the newly created memorial.
+    const {clip,time}=this.tail,elapsed=this.g.time-time;
+    if(clip.duration+elapsed-clip.frames.at(-1).time>=.05-1e-6){
+      const frame=this.recorder.capture(this.g);
+      const lethal=this.tail.lethal??=clip.frames.at(-1);
+      frame.time=clip.duration+elapsed;
+      frame.hero.worn=clip.worn;
+      frame.mobs=frame.mobs.filter(m=>lethal.mobs.some(old=>old.id===m.id));
+      for(const m of lethal.mobs)if(!frame.mobs.some(x=>x.id===m.id))frame.mobs.push(m);
+      clip.frames.push(frame);
+    }
+    if(elapsed>=1.6)this.endTail();
+  }
+  endTail(){
+    if(!this.tail)return;
+    const {clip,record,lethal}=this.tail;
+    this.tail=null;
+    if(lethal)saveReplay(record,clip);
+  }
   enter(){
     const g=this.g;
     if(this.spirit)return;
+    this.endTail();
+    g.input.jump=g.input.drop=false;
     g.input.keys.clear();g.input.unlock();g.canvas.focus();
     g.ui.showDeath(false);g.messages.suspend();
     const model=this.preview.model(g.profile,null,null,{});
@@ -15660,7 +16232,7 @@ class Memorials{
     const pos=g.player.pos.clone();
     if(g.player.dead&&this.stones.has(g.profile.id))pos.copy(this.stones.get(g.profile.id).position);
     pos.x+=1.75*Math.cos(g.camRig.yaw);pos.z-=1.75*Math.sin(g.camRig.yaw);
-    this.spirit={model,mat,pos,anim:new ja(rig,gn),origin:pos.clone()};
+    this.spirit={model,mat,pos,lift:0,vy:0,airT:0,anim:new ja(rig,gn),origin:pos.clone()};
     if(g.player.dead)this.stone=this.stones.get(g.profile.id);
     g.scene.add(rig.root);
     g.camRig.pivY=null;
@@ -15677,39 +16249,46 @@ class Memorials{
     if(this.loading||!ready())return;
     const {record}=stone,id=record.profile.id,player=g.player;
     this.loading=true;
-    const actors=[];
+    const run=new ReplayWorld();
     try{
       const clip=replayCache.get(id)??await replayStore(id);
       if(player!==g.player||!ready())return;
       if(!clip){stone.missing=true;this.refresh();return;}
-      actors.push(memoryActor(g,this.preview,record,clip));
-      if(clip.enemy)actors.push(memoryActor(g,this.preview,record,clip,true));
+      run.build(g,this.preview,record,clip);
       if(!this.spirit)this.enter();
-      g.fx.ring.update(null,null,g.time);
-      const hidden=[player.root,...g.familyWorld.shadeRoots(),...Array.from(this.stones.values()).map(s=>s.root),
-        ...g.mobs.map(m=>m.root),...g.fx.proj.list.map(p=>p.g)].filter(root=>root?.visible);
-      for(const root of hidden)root.visible=false;
-      this.replay={clip,actors,hidden,time:0,index:0,offset:new A(1.75*Math.cos(g.camRig.yaw),0,-1.75*Math.sin(g.camRig.yaw))};
+      run.returnPos=this.spirit.pos.clone();
+      run.scene.add(this.spirit.model.rig.root);
+      this.replay=run;
+      g.canvas.focus();
       this.button.textContent="G · Stop replay";
+      this.cameraButton.hidden=!clip.frames[0].camera;
+      this.cameraButton.textContent="Recorded camera";
       heroElement("nextGrave").hidden=true;
-      heroElement("replayTitle").textContent=clip.enemy?"Slain by "+clip.enemy.name:"Last moments";
+      const cause=record.state.deathCause??clip.enemy?.name;
+      heroElement("replayTitle").textContent=cause?"Killed by "+cause:"Last moments";
       heroElement("replayProgress").max=clip.duration+2;
       document.body.classList.add("watching");
     }catch(error){
-      for(const actor of actors)actor.dispose();
+      run.dispose();
       stone.missing=true;this.refresh();
       console.warn("Death recording unavailable",error);
     }finally{this.loading=false;}
   }
   stop(){
     if(!this.replay)return;
-    const {actors,hidden}=this.replay;
-    for(const actor of actors)actor.dispose();
-    for(const root of hidden)root.visible=true;
+    const run=this.replay;
     this.replay=null;
+    this.cameraButton.hidden=true;
+    this.spirit.model.rig.root.visible=true;
+    heroElement("spiritGuide").hidden=false;
     document.body.classList.remove("watching");
     if(!this.g.player.dead)this.removeSpirit();
-    else this.spirit.pos.copy(this.spirit.origin);
+    else{
+      const view=this.spirit;
+      view.pos.copy(run.returnPos);view.lift=view.vy=view.airT=0;
+      this.g.scene.add(view.model.rig.root);
+    }
+    run.dispose();
     this.refresh();
   }
   leave(){
@@ -15726,31 +16305,39 @@ class Memorials{
     g.input.unlock();g.canvas.focus();
   }
   frame(elapsed){
+    try{this.updateSpirit(elapsed);}
+    catch(error){
+      if(!this.replay)throw error;
+      console.warn("Playback interrupted",error);
+      this.stop();
+    }
+  }
+  updateSpirit(elapsed){
     const g=this.g,dt=Math.min(elapsed,.1),view=this.spirit,run=this.replay;
     const {pos,model}=view;
-    const input=g.switcher.open?{}:g.input.state(),yaw=g.camRig.yaw;
+    const input=g.switcher.open?{}:g.input.state(),yaw=(run?.rig??g.camRig).yaw;
+    const jump=stepSpiritJump(view,dt,!g.switcher.open&&!!g.input.jump);
+    g.input.jump=g.input.drop=false;
     const forward=Number(!!input.fwd)-Number(!!input.back),right=Number(!!input.right)-Number(!!input.left);
     const movement=run?run.offset:pos;
     const step=dt*5/Math.max(1,Math.hypot(forward,right));
     movement.x+=(forward*Math.sin(yaw)-right*Math.cos(yaw))*step;
     movement.z+=(forward*Math.cos(yaw)+right*Math.sin(yaw))*step;
     if(run){
-      const {actors,clip}=run,frames=clip.frames;
-      run.time+=dt;
-      if(run.time>clip.duration+2)return this.stop();
-      while(frames[run.index+1]?.time<=run.time)run.index++;
-      const a=frames[run.index],b=frames[run.index+1]??a;
-      const t=b===a?0:(run.time-a.time)/(b.time-a.time);
-      actors[0].render(a.hero,b.hero,t,run.time-clip.duration);
-      actors[1]?.render(a.enemy,b.enemy,t);
-      pos.copy(actors[0].root.position).add(run.offset.clampLength(0,12));
+      if(run.time+dt>run.clip.duration+2)return this.stop();
+      run.seek(run.time+dt);
+      pos.copy(run.hero.root.position).add(run.offset.clampLength(0,12));
       heroElement("replayProgress").value=run.time;
     }else{
-      pos.sub(view.origin).clampLength(0,35).add(view.origin);
+      pos.sub(view.origin);pos.y=0;pos.clampLength(0,35).add(view.origin);
     }
-    pos.y=Math.max(g.gen.ground(pos.x,pos.z,pos.y),g.gen.waterAt(pos.x,pos.z))+.22;
+    const floor=Math.max(g.gen.ground(pos.x,pos.z,pos.y),g.gen.waterAt(pos.x,pos.z));
+    pos.y=(run?Math.max(floor,pos.y):floor)+.22+view.lift;
     model.rig.root.position.copy(pos);model.rig.root.rotation.y=yaw;
-    view.anim.update(dt,{grounded:true,speed:forward||right?3:0});
+    const speed=forward||right?5:0;
+    view.anim.update(dt,{grounded:!view.lift,speed,jump,jumpMove:speed/6.5,jumpLead:1,jumpStyle:0,jumpPhase:0,
+      vy:view.vy,airT:view.airT});
+    if(run)return run.draw(g,dt,pos);
     g.pool.pump(8);g.camRig.update(dt,{},pos);
     g.sky.mesh.position.copy(g.camera.position);
     this.refresh();
@@ -15769,8 +16356,8 @@ function setupFamilyWorld(g,preview){
     if(!materials.has(color))materials.set(color,new Yt({color}));
     const m=new we(geometry,materials.get(color));m.scale.set(sx,sy,sz);m.position.set(x,y,z);group.add(m);return m;
   }
-  function model(kind,pos){
-    const root=new _t();root.position.copy(pos);g.scene.add(root);
+  function model(kind,pos,scene=g.scene){
+    const root=new _t();root.position.copy(pos);scene.add(root);
     const add=(...a)=>part(root,...a),stone=w.oct();
     if(kind===0){
       for(let i=0;i<8;i++){
@@ -15812,7 +16399,8 @@ function setupFamilyWorld(g,preview){
       add(w.box(),"#e4c990",0,1.18,.299,.26,.12,.02);
       const site=nearbyVista(g.gen.cellAt(pos.x,pos.z),pos.x,pos.z);
       if(site?.id==="mill"){
-        root.children[1].material=new Yt({color:"#bd3222"});
+        if(!materials.has("#bd3222"))materials.set("#bd3222",new Yt({color:"#bd3222"}));
+        root.children[1].material=materials.get("#bd3222");
         root.children[2].material=root.children[1].material;
         for(const s of [-1,1])for(let i=0;i<3;i++)
           add(w.box(),"#f7ac32",s*(.55+i*.052),1.25+i*.12,0,.32+i*.08,.1,.13).rotation.z=s*.48;
@@ -16026,7 +16614,34 @@ function setupFamilyWorld(g,preview){
     mob.skinAction={position:mob.pos,range:3,label:"Skin "+mob.name,available:()=>mob.looted&&!mob.skinned,
       interact(p){if(!mob.looted||mob.skinned)return;if(!p.inventory.add("bristly_hide"))return g.error("Your bag is full.");wakeAction(p);mob.skinned=true;g.activity?.add("Skinned corpse",p,mob,{item:inventoryItems.bristly_hide.name,quantity:1});p.gainXp(8+p.level,"Skinning");g.heroSave.write(p);g.ui.inventory.render();g.chat("Skinned "+mob.name+".","loot");}};
   }
-  return {refresh,skin,tickResidents,shadeRoots:()=>Array.from(shades.values(),model=>model.rig.root)};
+  // Only the objects that were present on this tick can appear in the replay.
+  // Keep the node factory separate from gathering, traps and persistent saves.
+  function snapshot(){
+    const objects=[],actors=[];
+    for(const n of g.interactables){
+      if(n.kind!=null&&local.get(n.key)?.visible)objects.push({key:n.key,kind:n.kind,at:n.position.toArray()});
+    }
+    for(const [id,stone] of g.memorials.stones){
+      if(id===g.profile.id)continue;
+      const {state,profile}=stone.record;
+      const {level,createdAt,diedAt,playSeconds}=state;
+      objects.push({key:"grave/"+id,kind:"tombstone",at:stone.position.toArray(),yaw:stone.root.rotation.y,
+        inscription:{profile:{name:profile.name},state:{level,createdAt,diedAt,playSeconds}}});
+    }
+    residents.forEach((p,i)=>{
+      if(p.rig?.root.parent)actors.push({id:"resident/"+i,pose:memoryPose(p),type:p.role==="boar"?"boar":null,
+        profile:{role:p.role,face:"oval",color:"Copper",hair:"crop"}});
+    });
+    for(const [id,shade] of shades){
+      const r=family.hands.find(h=>h.profile.id===id);
+      if(!r)continue;
+      const pose=memoryPose(shade);
+      pose.worn={...r.state.worn};
+      actors.push({id:"shade/"+id,profile:{...r.profile},pose,shade:true,fallen:r.state.dead});
+    }
+    return {objects,actors};
+  }
+  return {refresh,skin,tickResidents,model,snapshot};
 }
 
 // Pins and polygon vertices use the same metre-based X/Z coordinates as the terrain.

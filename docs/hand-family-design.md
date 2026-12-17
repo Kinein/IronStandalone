@@ -108,11 +108,13 @@ Choose **Tombstones** on the world or location map to see family graves, even in
 
 ## What survives a death
 
-When a Hand falls, choose **Leave body as a spirit**. Use **WASD** to move around the grave and drag to look around. Hold **Ctrl** to choose a living Hand or the Operator. Leaving the spirit ends control of that Hand permanently. Reloading starts in the Window Hall.
+When a Hand falls, choose **Leave body as a spirit**. Use **WASD** to move around the grave, drag to look around, and press **Space** for a single jump. Spirits cannot use abilities, jump again in midair, or deploy a glider. Hold **Ctrl** to choose a living Hand or the Operator. Leaving the spirit ends control of that Hand permanently. Reloading starts in the Window Hall.
 
 A tombstone marks the death site. It shows the Hand’s name, level, creation date, death date and active playtime. For older saves, unknown dates stay unknown and recorded time begins when tracking starts.
 
-Stand within five metres and press **G** to watch the last ten seconds of this life, or the available portion of that time. A living Hand can also watch while on foot and out of combat. Use **Next grave** if several stones are nearby. The world pauses while you watch the recorded Hand and the creature that dealt the killing blow. You can move alongside them as a spirit. Press **G** or **Esc** to stop early.
+Stand within five metres and press **G** to watch the last ten seconds of this life, or the available portion of that time. A living Hand can also watch while on foot and out of combat. Use **Next grave** if several stones are nearby. The live world pauses. Move and jump beside the recorded Hand as a spirit, or choose **Recorded camera** to see the action from the original player’s viewpoint. Choose **Spirit camera** to return. Press **G** or **Esc** to stop early.
+
+Playback builds a separate scene using the local landscape. New recordings sample movement, velocity, rotations, poses, equipment, mounts, gliders, combat effects, health and conditions up to 20 times per second. Nearby creatures, residents, bodies, resource nodes and earlier graves reflect what was present at the time. Replaying a fight preserves its outcome and cannot deal damage, collect loot, spend resources or change spawns. The original two-actor recordings still play with the information they contain.
 
 Recordings stay in this browser’s IndexedDB. If storage is unavailable, the replay lasts for this session. Earlier deaths have no recording. Clearing family saves also clears death recordings.
 
