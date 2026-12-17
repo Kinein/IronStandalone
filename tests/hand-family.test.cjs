@@ -10,7 +10,7 @@ const moduleBody = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function boot(){")) + `
   setupFamilyData();
   globalThis.api = {family, HeroSave, restoreHero, clearFamilySaves, Player:vl, Combat:xl, Game:W0, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
-    LastMoments, memoryActor, Memorials, memorialDetails, livingHands, replayCache, HeroPortrait, Mob:ar, deathClip:er[0],
+    LastMoments, memoryActor, ReplayWorld, RidingHorse, makeGlider, Memorials, memorialDetails, livingHands, replayCache, HeroPortrait, Mob:ar, deathClip:er[0],
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     streamWalks, visitPoint, vistaLocal, vistaPath,
     trailsNear, footRunSpeed, Terrain:Go, trailModel, chunkSize:at,
@@ -172,6 +172,173 @@ test("minimap marks nearby graves independently of the layer and points to the n
   const far=api.minimapGraves(guide.sites,{x:500,z:0},1.8,98);
   assert.equal(far.length,1);assert.equal(far[0].sites[0].record,b);
   assert.equal(far[0].angle,-90);assert.ok(far[0].x<0&&far[0].x>-98);
+});
+
+test("a spirit has one normal jump, consumes Space, and never invokes Hand movement or abilities",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const hand=possess(recruit("Mist","ranger"));
+  const origin=hand.pos.clone(),root=new api.Group(),states=[];
+  const view={origin,pos:origin.clone(),lift:0,vy:0,airT:0,model:{rig:{root}},anim:{update(dt,st){states.push(st);}}};
+  const noop=()=>{};
+  Object.assign(game,{input:{jump:true,drop:true,state:()=>({jump:true,fwd:true})},camRig:{yaw:0,update:noop},
+    camera:{position:origin},sky:{mesh:new api.Group()},pool:{pump:noop},renderer:{render:noop}});
+  const ghost=Object.assign(Object.create(api.Memorials.prototype),{g:game,spirit:view,refresh(){}});
+  const step=()=>api.Memorials.prototype.frame.call(ghost,.05);
+  step();
+  assert.ok(states[0].jump&&!states[0].grounded&&root.position.y>origin.y);
+  assert.ok(!game.input.jump&&!game.input.drop);
+  const vy=view.vy;
+  game.input.jump=true;step();
+  assert.ok(view.vy<vy&&!states[1].jump);
+  for(let i=0;i<16;i++)step();
+  assert.ok(states.at(-1).grounded);
+  assert.equal(view.lift,0);assert.equal(view.vy,0);
+  assert.equal(states.filter(s=>s.jump).length,1);
+  assert.ok(!states.some(s=>s.glide||s.climb||s.roll));
+  assert.deepEqual(hand.pos,origin);
+  assert.ok(!hand.glide&&!hand.casting&&!hand.mount);
+  game.input.jump=true;step();assert.ok(view.lift>0);
+});
+
+test("a recorded zone owns its actors, corpses, statuses and gathering history",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Elm","ranger"),hand=possess(record);
+  const {x,z}=hand.pos;
+  const corpse=new api.Mob(game,"boar",4,null,x+6,z);
+  const killer=new api.Mob(game,"boar",4,null,x+2,z);
+  const bystander=new api.Mob(game,"boar",4,null,x+40,z);
+  Object.assign(corpse,{dead:true,lootable:true,looted:false});
+  game.mobs.push(corpse,killer,bystander);
+  const preview=Object.assign(Object.create(api.HeroPortrait.prototype),{material:hand.material,scene:new api.Group()});
+  game.familyWorld=api.setupFamilyWorld(game,preview);
+  const recorder=new api.LastMoments();
+  game.memorials={stones:new Map(),refresh(){},recorder};
+  game.familyWorld.refresh();
+  const herb=game.interactables.find(item=>item.kind===2);
+  hand.root.position.copy(hand.pos);
+  hand.ailments.poison=3;hand.target=killer;hand.cd.roll=4;
+  recorder.sample(game);
+  api.family.nodes[herb.key]=Date.now()+60000;
+  game.familyWorld.refresh();
+  corpse.looted=true;hand.ailments.poison=0;hand.cd.roll=0;
+  game.mobs.splice(2,1);game.time+=.1;
+  recorder.beforeDeath(game,killer);
+  hand.dead=true;hand.anim.playFull(api.deathClip,{dir:1,side:-1});
+  const clip=structuredClone(recorder.finish(game,killer));
+  assert.equal(clip.version,2);
+  const [a,b]=clip.frames;
+  assert.equal(a.mobs.length,3);assert.equal(b.mobs.length,2);
+  assert.equal(a.hero.target,killer.id);
+  assert.equal(a.hero.ailments.poison,3);assert.equal(a.hero.cooldowns.roll,4);
+  assert.equal(a.mobs[0].pose.looted,false);assert.equal(b.mobs[0].pose.looted,true);
+  assert.ok(a.local.objects.some(n=>n.key===herb.key));
+  assert.ok(!b.local.objects.some(n=>n.key===herb.key));
+  assert.equal(b.hero.hp,0);
+  const scene=new api.ReplayWorld();
+  const hero=api.memoryActor(scene,preview,record,clip);
+  Object.assign(scene,{hero,clip,record,preview,model:game.familyWorld.model,fx:{render(){},ring:{update(){}},dispose(){}}});
+  const liveChildren=[...game.scene.children];
+  scene.seek(0);
+  assert.equal(scene.objects.get(herb.key).parent,scene.scene);
+  assert.ok(scene.objects.get(herb.key).visible);
+  assert.ok(scene.actors.get(bystander.id).root.visible);
+  assert.notEqual(scene.actors.get(corpse.id).root,corpse.root);
+  scene.seek(b.time);
+  assert.ok(!scene.objects.get(herb.key).visible);
+  assert.ok(!scene.actors.get(bystander.id).root.visible);
+  scene.dispose();
+  assert.equal(scene.scene.children.length,0);
+  assert.deepEqual([...game.scene.children],liveChildren);
+  assert.ok(corpse.looted&&killer.root.visible);
+});
+
+test("a non-combat death preserves vertical velocity, orientation and traversal before reset",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Sky","ranger"),hand=possess(record);
+  const recorder=new api.LastMoments();
+  hand.grounded=false;hand.jumped=true;hand.vel.x=4;hand.vy=2;
+  hand.pos.y+=5;hand.root.position.copy(hand.pos);
+  hand.root.rotation.y=.4;
+  recorder.sample(game);
+  hand.pos.x+=.4;hand.pos.y+=.08;hand.root.position.copy(hand.pos);
+  hand.root.rotation.y=1.2;hand.vy=-.4;game.time+=.1;
+  recorder.beforeDeath(game);
+  hand.vy=0;hand.grounded=true;hand.dead=true;
+  hand.anim.playFull(api.deathClip,{dir:-1,side:1});
+  const clip=structuredClone(recorder.finish(game));
+  const [a,b]=clip.frames;
+  assert.equal(clip.enemy,null);
+  assert.equal(a.hero.jumping,true);assert.equal(b.hero.grounded,false);
+  assert.deepEqual(b.hero.velocity,[4,-.4,0]);
+  const preview=Object.assign(Object.create(api.HeroPortrait.prototype),{scene:new api.Group()});
+  const actor=api.memoryActor(game,preview,record,clip);
+  actor.render(a.hero,b.hero,.5,-1,.1);
+  assert.ok(Math.abs(actor.root.position.y-a.hero.at[1]-.07)<1e-6);
+  assert.ok(Math.abs(actor.root.rotation.y-.8)<1e-6);
+  actor.render(b.hero,b.hero,0,1.9);
+  assert.ok(actor.rig.bones.every(b=>b.quaternion.toArray().every(Number.isFinite)));
+  actor.dispose();
+});
+
+test("a mounted Hand and deployed glider use disposable replay models",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Elm","ranger"),hand=possess(record);
+  const horse=hand.mount=new api.RidingHorse();
+  game.scene.add(horse.root);
+  const recorder=new api.LastMoments();
+  hand.root.position.copy(hand.pos);horse.root.position.copy(hand.pos);
+  horse.root.rotation.y=.5;horse.reinPoints.setXYZ(0,1,2,3);
+  recorder.sample(game);
+  horse.root.rotation.y=1.5;horse.reinPoints.setXYZ(0,2,3,4);
+  game.time+=.1;recorder.sample(game);
+  hand.mount=null;
+  hand.glider=api.makeGlider();game.scene.add(hand.glider);
+  hand.glider.position.set(1,2,3);
+  game.time+=.1;recorder.sample(game);
+  hand.glider.visible=false;
+  game.time+=.1;hand.dead=true;
+  hand.anim.playFull(api.deathClip,{dir:1,side:-1});
+  const clip=structuredClone(recorder.finish(game));
+  const [a,b,c]=clip.frames;
+  assert.equal(a.hero.horse.reins[0],1);assert.equal(b.hero.horse.reins[0],2);
+  const preview=Object.assign(Object.create(api.HeroPortrait.prototype),{scene:new api.Group()});
+  const stage={scene:new api.Group()};
+  const actor=api.memoryActor(stage,preview,record,clip);
+  const base=stage.scene.children.length;
+  actor.render(a.hero,b.hero,.5,-1);
+  const replayHorse=stage.scene.children.at(-1);
+  assert.notEqual(replayHorse,horse.root);
+  assert.ok(Math.abs(replayHorse.rotation.y-1)<1e-6);
+  actor.render(c.hero,c.hero,0,-1);
+  assert.ok(!replayHorse.visible);
+  const sail=stage.scene.children.at(-1);
+  assert.notEqual(sail,hand.glider);assert.equal(sail.position.y,2);
+  assert.ok(sail.visible&&!hand.glider.visible);
+  actor.dispose();
+  assert.ok(base>0);assert.equal(stage.scene.children.length,0);
+  assert.equal(horse.root.parent,game.scene);
+  horse.dispose();
+});
+
+test("original two-actor replays still render without a zone, lighting or velocity track",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Elm","ranger"),hand=possess(record);
+  const boar=new api.Mob(game,"boar",4,null,hand.pos.x+2,hand.pos.z);
+  game.mobs.push(boar);
+  hand.root.position.copy(hand.pos);
+  const recorder=new api.LastMoments();
+  const {hero,mobs}=recorder.sample(game);
+  const old=({q,p,at,rotation,drawn,main,off})=>({q,p,at,rotation,drawn,main,off});
+  const clip={duration:0,fall:{name:api.deathClip,dir:1,side:1},worn:hand.equipment,
+    frames:[{time:0,hero:old(hero),enemy:old(mobs[0].pose)}],
+    enemy:{name:boar.name,type:boar.typeId,scale:boar.root.scale.x}};
+  const preview=Object.assign(Object.create(api.HeroPortrait.prototype),{scene:new api.Group()});
+  const player=api.memoryActor(game,preview,record,clip),enemy=api.memoryActor(game,preview,record,clip,true);
+  player.render(clip.frames[0].hero,null,0,1.8);
+  enemy.render(clip.frames[0].enemy,null,0);
+  assert.ok(player.rig.bones.every(b=>b.quaternion.toArray().every(Number.isFinite)));
+  assert.deepEqual(enemy.root.position,boar.root.position);
+  player.dispose();enemy.dispose();
 });
 
 test("old graves do not invent dates and replay activation requires physical proximity",()=>{
