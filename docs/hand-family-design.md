@@ -106,6 +106,14 @@ The minimap shows the nearest charted mailbox as an envelope. When it lies beyon
 
 ## What survives a death
 
+When a Hand falls, choose **Leave body as a spirit**. Use **WASD** to move around the grave and drag to look around. Hold **Ctrl** to choose a living Hand or the Operator. Leaving the spirit ends control of that Hand permanently. Reloading starts in the Window Hall.
+
+A tombstone marks the death site. It shows the Hand’s name, level, creation date, death date and active playtime. For older saves, unknown dates stay unknown and recorded time begins when tracking starts.
+
+Stand within five metres and press **G** to watch the last ten seconds of this life, or the available portion of that time. A living Hand can also watch while on foot and out of combat. Use **Next grave** if several stones are nearby. The world pauses while you watch the recorded Hand and the creature that dealt the killing blow. You can move alongside them as a spirit. Press **G** or **Esc** to stop early.
+
+Recordings stay in this browser’s IndexedDB. If storage is unavailable, the replay lasts for this session. Earlier deaths have no recording. Clearing family saves also clears death recordings.
+
 | Record | Who owns it | When a Hand dies |
 |---|---|---|
 | Life, level, skills, equipment, and carried loot | The individual Hand | The death is permanent. A visible, unlootable body remains. Its equipment and bag contents are lost. |

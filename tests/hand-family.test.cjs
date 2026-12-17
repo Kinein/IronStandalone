@@ -10,6 +10,7 @@ const moduleBody = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const runtime = new vm.Script(moduleBody.slice(0, moduleBody.indexOf("function boot(){")) + `
   setupFamilyData();
   globalThis.api = {family, HeroSave, restoreHero, clearFamilySaves, Player:vl, Combat:xl, Game:W0, Solids:Rl, Mesh:we, Box:dn, Spawns:yl, Gen:Oo, Group:_t, Vector:A,
+    LastMoments, memoryActor, Memorials, memorialDetails, livingHands, replayCache, HeroPortrait, Mob:ar, deathClip:er[0],
     withinHandReach, createWindowRoom, placeHand, buildBoarbackDen, Camera:Nt,
     streamWalks, visitPoint, vistaLocal, vistaPath,
     trailsNear, footRunSpeed, Terrain:Go, trailModel, chunkSize:at,
@@ -34,7 +35,7 @@ function fixture(savedFamily) {
   }};
   const listeners = {};
   const window = {addEventListener(type,handler){listeners[type]=handler;}};
-  const context = vm.createContext({document,window,console,innerWidth:1280,innerHeight:800,
+  const context = vm.createContext({document,window,console,setTimeout:fn=>fn(),innerWidth:1280,innerHeight:800,
     localStorage:{get length(){return storage.size;},key:i=>[...storage.keys()][i]??null,
       getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}});
   runtime.runInContext(context);
@@ -56,6 +57,95 @@ function fixture(savedFamily) {
   }
   return {api,game,recruit,possess,storage,listeners};
 }
+
+test("death fixes the memorial and releases only this Hand's souls even without replay storage",()=>{
+  const {api,game,recruit,possess,storage}=fixture();
+  const record=recruit("Ash","soldier"),other=recruit("Oak","wizard");
+  Object.assign(record.state,{createdAt:1700000000000,playSeconds:3661});
+  const hand=possess(record);
+  const noop=()=>{};
+  Object.assign(game,{fx:{ward:noop},spawns:{points:[]},input:{unlock:noop,keys:new Set()},lab:{},
+    memorials:{recorder:new api.LastMoments()},onPlayerDeath:api.Game.prototype.onPlayerDeath});
+  Object.assign(game.ui,{toggleMap:noop,toggleHelp:noop,togglePanel:noop,showDeath:noop});
+  game.ui.inventory.toggle=noop;
+  api.family.souls={one:{owner:"Ash"},two:{owner:"Oak"}};
+  hand.coins=4;hand.inventory.add("wayleaf",1);
+  hand.root.position.copy(hand.pos);
+  hand.die(hand);
+  hand.revive(0,0);assert.ok(hand.dead);
+  const saved=JSON.parse(storage.get("aldmere.family.v1"));
+  const state=saved.hands[0].state;
+  assert.ok(state.dead&&state.diedAt>=state.createdAt);
+  assert.equal(state.level,5);assert.equal(state.hp,0);assert.equal(state.coins,0);
+  assert.ok(!state.bag.some(Boolean));assert.deepEqual(state.worn,{});
+  assert.equal(api.memorialDetails(record)[2],"Playtime 01:01:01");
+  assert.equal(saved.souls.one.owner,null);assert.equal(saved.souls.two.owner,"Oak");
+  assert.deepEqual([...api.livingHands()],[other]);
+  assert.equal(api.replayCache.get("Ash").enemy,null);
+  assert.equal(state.frames,undefined);
+  // A stale autosave cannot move a grave or restore a dead Hand.
+  hand.pos.x+=50;hand.dead=false;hand.hp=100;
+  game.heroSave.write(hand);
+  assert.deepEqual(JSON.parse(storage.get("aldmere.family.v1")),saved);
+  const loaded=fixture(saved);
+  assert.equal(loaded.api.livingHands().length,1);
+  assert.equal(loaded.api.livingHands()[0].profile.id,"Oak");
+  const chooser={game:loaded.game,close:noop};
+  loaded.game.profile=other.profile;
+  loaded.api.CharacterSwitcher.prototype.choose.call(chooser,"Ash");
+  assert.equal(chooser.flight,undefined);
+});
+
+test("replay interpolates independent poses for the Hand and lethal creature and cleans them up",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const record=recruit("Elm","ranger"),hand=possess(record);
+  const {x,z}=hand.pos;
+  const boar=new api.Mob(game,"boar",4,null,x+2,z),other=new api.Mob(game,"boar",4,null,x-2,z);
+  game.mobs.push(other,boar);
+  const recorder=new api.LastMoments();
+  for(let i=0;i<140;i++){
+    game.time+=.1;
+    hand.pos.z+=.05;hand.root.position.copy(hand.pos);
+    hand.anim.update(.1,{grounded:true,speed:5});
+    boar.root.position.z+=.05;
+    recorder.sample(game);
+  }
+  hand.dead=true;hand.anim.playFull(api.deathClip,{dir:1,side:-1});
+  const clip=recorder.finish(game,boar);
+  clip.worn=hand.equipment;
+  assert.ok(clip.duration<=10&&clip.duration>9.8);
+  assert.equal(recorder.frames.length,0);
+  const [a,b]=clip.frames;
+  assert.equal(a.enemy.at[0],x+2);
+  assert.notDeepEqual(a.hero.q,b.hero.q);
+  const preview=Object.assign(Object.create(api.HeroPortrait.prototype),{material:hand.material,scene:new api.Group()});
+  const hero=api.memoryActor(game,preview,record,clip),enemy=api.memoryActor(game,preview,record,clip,true);
+  hero.render(a.hero,b.hero,.5,-1);enemy.render(a.enemy,b.enemy,.5);
+  assert.equal(hero.root.position.z,(a.hero.at[2]+b.hero.at[2])/2);
+  assert.equal(enemy.root.position.z,(a.enemy.at[2]+b.enemy.at[2])/2);
+  hero.render(b.hero,b.hero,0,1.3);
+  assert.notEqual(hero.root,hand.root);assert.notEqual(enemy.root,boar.root);
+  assert.equal(game.mobs.length,2);
+  hero.dispose();enemy.dispose();
+  assert.equal(hero.root.parent,null);assert.equal(enemy.root.parent,null);
+});
+
+test("old graves do not invent dates and replay activation requires physical proximity",()=>{
+  const {api,game,recruit,possess}=fixture();
+  const grave=recruit("Stone","soldier");grave.state.dead=true;
+  const p=possess(recruit("Visitor","wizard"));
+  const view=new api.Memorials(game,{});
+  const stone={position:p.pos.clone(),record:grave};
+  view.stones.set("Stone",stone);
+  assert.equal(view.unavailable(stone),"No recording");
+  assert.deepEqual([...api.memorialDetails(grave)],["Created Unknown","Died Unknown","Playtime unknown"]);
+  grave.state.diedAt=Date.now();
+  assert.equal(view.nearby()[0],stone);assert.equal(view.unavailable(stone),null);
+  game.mobs.push({target:p,state:"combat"});
+  assert.equal(view.unavailable(stone),"Leave combat to watch");
+  p.pos.z+=6;assert.equal(view.nearby().length,0);
+  view.spirit={pos:stone.position};assert.equal(view.nearby()[0],stone);
+});
 
 test("possessing a parked Hand restores health, effects and active time",()=>{
   const {api,game,recruit,possess}=fixture();
