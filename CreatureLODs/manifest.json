@@ -101,14 +101,14 @@
     "region": "Brackenford",
     "source": "../Brackenford/Sallow-Lynx/Sallow-Lynx.blend",
     "blend": "Brackenford/Sallow-Lynx/Sallow-Lynx-LODs.blend",
-    "sourceTriangles": 14422,
+    "sourceTriangles": 15328,
     "nearby": {
       "file": "Brackenford/Sallow-Lynx/Sallow-Lynx-Nearby.glb",
-      "triangles": 5864
+      "triangles": 5990
     },
     "distant": {
       "file": "Brackenford/Sallow-Lynx/Sallow-Lynx-Distant.glb",
-      "triangles": 2826
+      "triangles": 2880
     }
   },
   "Sickle-Weasel": {
