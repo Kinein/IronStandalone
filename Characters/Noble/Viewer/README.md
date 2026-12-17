@@ -2,6 +2,8 @@
 
 Open [index.html](index.html) directly in a browser with WebGL 2 and gzip decompression support. Keep the files in this folder together. Everything runs locally.
 
+Browse the [race concept gallery](../../Concepts/index.html) to compare drawings across all six races, or use the [version tables](../../Concepts/README.md) to open individual sheets on GitHub.
+
 The viewer opens with Female 15 and 16 side by side. **Male** loads B12 and B13. Use the menu above either model to compare any pair, including a male and a female. The arrows step through versions in the same series. The middle button swaps the two panes.
 
 Choose **Face** to compare the new nose and chin contours on [Female 16](../../Noble-Female/Iteration-16/) and [Male B13](../../Noble-Male/Iteration-B13/). Turn on **Clay** to see how the silhouettes change in profile.

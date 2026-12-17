@@ -2,7 +2,7 @@
 
 [Open B in Blender](Noble-Male-B.blend) · [Open the viewer](../../Noble/Viewer/index.html)
 
-B uses Blender Studio's male human mesh at its first multiresolution level. All 42,340 quads deform on the rig. The sculpt keeps the original loops around the eyes, mouth, hands and joints. The longer legs, narrower waist, raised cheekbones and swept ears follow the [approved concept](../../../local-specs/race-t-poses-v8/Noble-Male.png).
+B uses Blender Studio's male human mesh at its first multiresolution level. All 42,340 quads deform on the rig. The sculpt keeps the original loops around the eyes, mouth, hands and joints. The longer legs, narrower waist, raised cheekbones and swept ears follow the [approved concept](../../Concepts/Poses/v4/Noble-Male.png).
 
 ## Reviewing the two scenes
 

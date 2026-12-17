@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race concepts · Aldmere</title>
+<style>
+* { box-sizing:border-box }
+:root { color-scheme:dark; font:14px/1.4 system-ui,sans-serif; color:#f5f2e9; background:#141817; --gold:#efcd94; --line:#39413d }
+body { margin:auto; padding:0 clamp(12px,3vw,48px) 18px; max-width:1920px; display:flex; flex-direction:column; height:100vh; height:100dvh }
+header,nav,.tools,.caption { display:flex; align-items:center; flex-wrap:wrap; gap:8px }
+header { border-bottom:1px solid var(--line); padding:18px 0; justify-content:space-between }
+h1 { margin:0; font:normal clamp(24px,3vw,32px)/1.2 Georgia,serif; letter-spacing:-.03em }
+header span { display:block; font-size:11px; text-transform:uppercase; letter-spacing:.25em; color:var(--gold); margin-bottom:3px }
+a { color:var(--gold); text-decoration:none }
+header a:hover { text-decoration:underline }
+button,select { color:#d5d9d5; border:1px solid var(--line); border-radius:6px; background:#202623; cursor:pointer; padding:8px 13px; font:inherit }
+button:hover,select:hover { border-color:#8f836d }
+button[aria-pressed=true] { background:#433928; color:var(--gold); border-color:#89714e }
+:focus-visible { outline:2px solid var(--gold); outline-offset:2px }
+.tools { margin:15px 0; gap:12px }
+nav { flex:1; gap:5px }
+.tools label { color:#bbc3bc }
+select { margin-left:6px; max-width:100% }
+main { display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; flex:1; min-height:340px; gap:14px }
+article { background:#1b201e; border:1px solid var(--line); border-radius:9px; display:flex; flex-direction:column; min-height:0 }
+.caption { justify-content:center; padding:10px; border-bottom:1px solid var(--line) }
+.caption button { padding:5px 12px; font-variant-numeric:tabular-nums }
+article a { position:relative; flex:1; margin:12px; cursor:zoom-in }
+img { position:absolute; width:100%; height:100%; object-fit:contain; inset:0 }
+footer { color:#b5bdb6; padding:12px 0; text-align:center; font-size:13px }
+@media (max-width:800px) {
+  nav { flex-basis:100% }
+  .tools { justify-content:space-between }
+  main { grid-auto-flow:row; grid-auto-rows:minmax(320px,1fr); flex:none; height:60dvh }
+  main:has(article+article) { height:max(95dvh,670px) }
+  button,select,.caption button { font-size:13px; padding:7px 9px }
+  .caption { gap:4px }
+  header { padding:12px 0 }
+}
+</style>
+</head>
+<body>
+<header>
+  <div><span>Aldmere</span><h1>Race concepts</h1></div>
+  <a href="../Noble/Viewer/index.html">Noble 3D viewer ↗</a>
+</header>
+<div class="tools">
+  <nav aria-label="Collection"></nav>
+  <label><span id="field">Race</span><select id="group"></select></label>
+  <button id="compare" aria-pressed="false">Compare</button>
+</div>
+<main></main>
+<footer aria-live="polite"></footer>
+<script>
+// Paths are relative to this page so the collection also works offline.
+const collections = {
+  "Travellers": {
+    "Human": [
+      "Outfits/v1/Human.png",
+      "Outfits/v1/Human.png",
+      "Outfits/v3/Human.png",
+      "../Travellers/Human.png"
+    ],
+    "Non-human": [
+      "Outfits/v1/Non-human.png",
+      "Outfits/v2/Non-human.png",
+      "Outfits/v3/Non-human.png",
+      "../Travellers/Non-human.png"
+    ],
+    "Noble": [
+      "Outfits/v1/Noble.png",
+      "Outfits/v2/Noble.png",
+      "Outfits/v3/Noble.png",
+      "../Travellers/Noble.png"
+    ],
+    "Goblin": [
+      "Outfits/v1/Goblin.png",
+      "Outfits/v2/Goblin.png",
+      "Outfits/v3/Goblin.png",
+      "../Travellers/Goblin.png"
+    ],
+    "Terrapin": [
+      "Outfits/v1/Terrapin.png",
+      "Outfits/v2/Terrapin.png",
+      "Outfits/v3/Terrapin.png",
+      "../Travellers/Terrapin.png"
+    ],
+    "Halfling": [
+      "Outfits/v1/Halfling.png",
+      "Outfits/v1/Halfling.png",
+      "Outfits/v3/Halfling.png",
+      "../Travellers/Halfling.png"
+    ]
+  },
+  "Male T-pose": {
+    "Human": [
+      "Poses/v1/Human-Male.png",
+      "Poses/v2/Human-Male.png",
+      "Poses/v1/Human-Male.png",
+      "Poses/v1/Human-Male.png",
+      "Poses/v5/Human-Male.png",
+      "Poses/v6/Human-Male.png",
+      "Poses/v6/Human-Male.png",
+      "Poses/v6/Human-Male.png"
+    ],
+    "Non-human": [
+      "Poses/v1/Non-human-Male.png",
+      "Poses/v2/Non-human-Male.png",
+      "Poses/v2/Non-human-Male.png",
+      "Poses/v2/Non-human-Male.png",
+      "Poses/v5/Non-human-Male.png",
+      "Poses/v5/Non-human-Male.png",
+      "Poses/v5/Non-human-Male.png",
+      "Poses/v5/Non-human-Male.png"
+    ],
+    "Noble": [
+      "Poses/v1/Noble-Male.png",
+      "Poses/v2/Noble-Male.png",
+      "Poses/v3/Noble-Male.png",
+      "Poses/v4/Noble-Male.png",
+      "Poses/v4/Noble-Male.png",
+      "Poses/v4/Noble-Male.png",
+      "Poses/v4/Noble-Male.png",
+      "Poses/v4/Noble-Male.png"
+    ],
+    "Goblin": [
+      "Poses/v1/Goblin-Male.png",
+      "Poses/v2/Goblin-Male.png",
+      "Poses/v3/Goblin-Male.png",
+      "Poses/v4/Goblin-Male.png",
+      "Poses/v5/Goblin-Male.png",
+      "Poses/v6/Goblin-Male.png",
+      "Poses/v6/Goblin-Male.png",
+      "Poses/v6/Goblin-Male.png"
+    ],
+    "Terrapin": [
+      "Poses/v1/Terrapin-Male.png",
+      "Poses/v2/Terrapin-Male.png",
+      "Poses/v2/Terrapin-Male.png",
+      "Poses/v2/Terrapin-Male.png",
+      "Poses/v5/Terrapin-Male.png",
+      "Poses/v6/Terrapin-Male.png",
+      "Poses/v6/Terrapin-Male.png",
+      "Poses/v6/Terrapin-Male.png"
+    ],
+    "Halfling": [
+      "Poses/v1/Halfling-Male.png",
+      "Poses/v2/Halfling-Male.png",
+      "Poses/v2/Halfling-Male.png",
+      "Poses/v2/Halfling-Male.png",
+      "Poses/v5/Halfling-Male.png",
+      "Poses/v6/Halfling-Male.png",
+      "Poses/v6/Halfling-Male.png",
+      "Poses/v6/Halfling-Male.png"
+    ]
+  },
+  "Female T-pose": {
+    "Human": [
+      "Poses/v1/Human-Female.png",
+      "Poses/v2/Human-Female.png",
+      "Poses/v3/Human-Female.png",
+      "Poses/v3/Human-Female.png",
+      "Poses/v3/Human-Female.png",
+      "Poses/v3/Human-Female.png",
+      "Poses/v3/Human-Female.png",
+      "Poses/v3/Human-Female.png"
+    ],
+    "Non-human": [
+      "Poses/v1/Non-human-Female.png",
+      "Poses/v2/Non-human-Female.png",
+      "Poses/v3/Non-human-Female.png",
+      "Poses/v3/Non-human-Female.png",
+      "Poses/v5/Non-human-Female.png",
+      "Poses/v6/Non-human-Female.png",
+      "Poses/v6/Non-human-Female.png",
+      "Poses/v6/Non-human-Female.png"
+    ],
+    "Noble": [
+      "Poses/v1/Noble-Female.png",
+      "Poses/v2/Noble-Female.png",
+      "Poses/v3/Noble-Female.png",
+      "Poses/v4/Noble-Female.png",
+      "Poses/v5/Noble-Female.png",
+      "Poses/v6/Noble-Female.png",
+      "Poses/v7/Noble-Female.png",
+      "Poses/v8/Noble-Female.png"
+    ],
+    "Goblin": [
+      "Poses/v1/Goblin-Female.png",
+      "Poses/v2/Goblin-Female.png",
+      "Poses/v3/Goblin-Female.png",
+      "Poses/v4/Goblin-Female.png",
+      "Poses/v4/Goblin-Female.png",
+      "Poses/v4/Goblin-Female.png",
+      "Poses/v4/Goblin-Female.png",
+      "Poses/v4/Goblin-Female.png"
+    ],
+    "Terrapin": [
+      "Poses/v1/Terrapin-Female.png",
+      "Poses/v2/Terrapin-Female.png",
+      "Poses/v2/Terrapin-Female.png",
+      "Poses/v2/Terrapin-Female.png",
+      "Poses/v5/Terrapin-Female.png",
+      "Poses/v5/Terrapin-Female.png",
+      "Poses/v5/Terrapin-Female.png",
+      "Poses/v5/Terrapin-Female.png"
+    ],
+    "Halfling": [
+      "Poses/v1/Halfling-Female.png",
+      "Poses/v2/Halfling-Female.png",
+      "Poses/v3/Halfling-Female.png",
+      "Poses/v3/Halfling-Female.png",
+      "Poses/v5/Halfling-Female.png",
+      "Poses/v5/Halfling-Female.png",
+      "Poses/v5/Halfling-Female.png",
+      "Poses/v5/Halfling-Female.png"
+    ]
+  },
+  "Studies": {
+    "Outfits · v2": [
+      [
+        "Mirefen scene",
+        "Outfits/v2/Mirefen.png"
+      ],
+      [
+        "Terrapin study",
+        "Outfits/v2/Terrapin-study.png"
+      ]
+    ],
+    "Outfits · v3": [
+      [
+        "Goblin portraits",
+        "Outfits/v3/Goblin-study.png"
+      ],
+      [
+        "Lower row",
+        "Outfits/v3/Lower.png"
+      ],
+      [
+        "Full roster",
+        "Outfits/v3/Roster.png"
+      ],
+      [
+        "Terrapin hairstyles",
+        "Outfits/v3/Terrapin-hair.png"
+      ],
+      [
+        "Upper row",
+        "Outfits/v3/Upper.png"
+      ]
+    ],
+    "Outfits · v4": [
+      [
+        "Goblin · Study",
+        "Outfits/v4/Goblin.png"
+      ],
+      [
+        "Human · Study",
+        "Outfits/v4/Human.png"
+      ],
+      [
+        "Noble · Study",
+        "Outfits/v4/Noble.png"
+      ],
+      [
+        "Non-human · Study",
+        "Outfits/v4/Non-human.png"
+      ],
+      [
+        "Male lineup",
+        "../Travellers/Men.png"
+      ],
+      [
+        "Female lineup",
+        "../Travellers/Women.png"
+      ]
+    ],
+    "Poses · v5": [
+      [
+        "Goblin Male Face",
+        "Poses/v5/Goblin-Male-Face.png"
+      ],
+      [
+        "Non-human Female Face",
+        "Poses/v5/Non-human-Female-Face.png"
+      ],
+      [
+        "Non-human Male Face",
+        "Poses/v5/Non-human-Male-Face.png"
+      ]
+    ],
+    "Poses · v6": [
+      [
+        "Goblin Male Face",
+        "Poses/v6/Goblin-Male-Face.png"
+      ],
+      [
+        "Non-human Female Face",
+        "Poses/v6/Non-human-Female-Face.png"
+      ],
+      [
+        "Terrapin Male Longer Legs",
+        "Poses/v6/Terrapin-Male-Longer-Legs.png"
+      ]
+    ],
+    "Poses · v7": [
+      [
+        "Noble · Chin study",
+        "Poses/v7/Chin-Study.png"
+      ],
+      [
+        "Noble · Expression study",
+        "Poses/v7/Expression-Study.png"
+      ],
+      [
+        "Noble · Level gaze",
+        "Poses/v7/Level-Gaze.png"
+      ]
+    ],
+    "Poses · v8": [
+      [
+        "Noble Female Face",
+        "Poses/v8/Noble-Female-Face.png"
+      ],
+      [
+        "Noble · Level gaze",
+        "Poses/v8/Level-Gaze.png"
+      ]
+    ],
+    "Overview sheets": [
+      [
+        "Body Overview v5",
+        "Overview/Aldmere-Body-Overview-v5.png"
+      ],
+      [
+        "Fabric Overview",
+        "Overview/Aldmere-Fabric-Overview.png"
+      ],
+      [
+        "Noble Goblin v4",
+        "Overview/Aldmere-Noble-Goblin-v4.png"
+      ],
+      [
+        "Noble Posture v7",
+        "Overview/Aldmere-Noble-Posture-v7.png"
+      ],
+      [
+        "Noble Posture v8",
+        "Overview/Aldmere-Noble-Posture-v8.png"
+      ],
+      [
+        "Revisions v6",
+        "Overview/Aldmere-Revisions-v6.png"
+      ],
+      [
+        "Underwear Overview v3",
+        "Overview/Aldmere-Underwear-Overview-v3.png"
+      ]
+    ]
+  }
+};
+const nav = document.querySelector("nav");
+const group = document.querySelector("#group");
+const compare = document.querySelector("#compare");
+const main = document.querySelector("main");
+let collection, race = "Human", choices = [], comparing = false;
+
+function button(text, onClick) {
+  const b = document.createElement("button");
+  b.textContent = text;
+  b.onclick = onClick;
+  return b;
+}
+
+function sheets() {
+  const entries = collections[collection][group.value];
+  return collection === "Studies" ? entries : entries.map((path, i) => ["v" + (i + 1), path]);
+}
+
+function selectCollection(name) {
+  collection = name;
+  for (const b of nav.children) b.setAttribute("aria-pressed", b.textContent === name);
+  document.querySelector("#field").textContent = name === "Studies" ? "Group" : "Race";
+  group.replaceChildren(...Object.keys(collections[name]).map(key => new Option(key, key)));
+  if (name !== "Studies") group.value = race;
+  selectGroup();
+}
+
+function selectGroup() {
+  if (collection !== "Studies") race = group.value;
+  const entries = sheets();
+  // Compare the latest sheet with the last distinct design by default.
+  let previous = entries.length - 2;
+  while (previous > 0 && entries[previous][1] === entries.at(-1)[1]) previous--;
+  choices = [previous, entries.length - 1];
+  render();
+}
+
+function render() {
+  const entries = sheets();
+  main.replaceChildren();
+  for (const side of comparing ? [0, 1] : [1]) {
+    const pane = document.createElement("article");
+    const bar = document.createElement("div");
+    bar.className = "caption";
+    bar.setAttribute("role", "group");
+    bar.setAttribute("aria-label", comparing ? ["First sheet", "Second sheet"][side] : "Sheet");
+    const link = document.createElement("a");
+    link.target = "_blank";
+    link.rel = "noopener";
+    const image = new Image();
+    link.append(image);
+    function show(i) {
+      choices[side] = i;
+      const [version, path] = entries[i];
+      image.alt = [collection, group.value, version].join(" · ");
+      link.href = image.src = path;
+      Array.from(bar.children).forEach((b, n) => b.setAttribute("aria-pressed", n === i));
+      const same = comparing && entries[choices[0]][1] === entries[choices[1]][1];
+      document.querySelector("footer").textContent =
+        (same ? "Both selections use the same artwork. " : "") + "Open a sheet in a new tab to see it at full resolution.";
+    }
+    entries.forEach(([label], i) => bar.append(button(label, () => show(i))));
+    pane.append(bar, link);
+    main.append(pane);
+    show(choices[side]);
+  }
+}
+
+for (const name of Object.keys(collections)) nav.append(button(name, () => selectCollection(name)));
+compare.onclick = () => {
+  comparing = !comparing;
+  compare.setAttribute("aria-pressed", comparing);
+  render();
+};
+group.onchange = selectGroup;
+selectCollection("Travellers");
+</script>
+</body>
+</html>
