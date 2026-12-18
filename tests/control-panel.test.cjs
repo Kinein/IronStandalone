@@ -8,7 +8,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,"..",file),"utf8");
 const panel=read("control-panel.html").split("<script>")[1].split("</script>")[0];
 const source=read("index.html").match(/<script type="module">([\s\S]*?)<\/script>/)[1].split("function boot(){")[0];
 const api=Function(panel.split("// END CLEAR SIMULATION")[0]+
-  "return {balanceDefaults,catalog,validateBalance,simulateClear,zoneCounts,killReward,fallLoss,curveValue}")();
+  "return {balanceDefaults,catalog,validateBalance,simulateClear,zoneCounts,killReward,fallLoss,curveValue,levelPace,paceThresholds}")();
 const defaults=api.balanceDefaults;
 function draft(){return JSON.parse(JSON.stringify(defaults));}
 function game(data,worker=false){
@@ -114,5 +114,46 @@ test("the imported balance drives game combat, wear, inventory, talents, craftin
     const result=api.simulateClear(data,{1:{minion:2}},1,20);
     assert.deepEqual([hand.level,hand.xp],[result.level,result.xp]);
     assert.deepEqual([hand.level,hand.xp],[2,20]);
+  }
+});
+test("pacing uses time alone, then converts whole kills to a playable threshold",()=>{
+  const data=draft();
+  Object.assign(data.xp.pacing[0],{minutes:2,search:5,dps:20,mobHp:100});
+  assert.deepEqual(api.levelPace(data,1),{hp:100,fight:5,cycle:10,kills:12,minutes:2});
+  data.xp.next.levels[0]=1;
+  data.xp.mob.levels[0]=7;
+  assert.equal(api.levelPace(data,1).kills,12);
+  const next=api.paceThresholds(data,[1]);
+  assert.equal(next.xp.next.levels[0],84);
+  assert.equal(data.xp.next.levels[0],1);
+  assert.deepEqual(next.xp.mob,data.xp.mob);
+  assert.equal(game(next).pl(1),84);
+  const run=api.simulateClear(next,{1:{mob:12}},1,0);
+  assert.equal(run.log.at(-1).before,1);
+  assert.deepEqual([run.level,run.xp],[2,0]);
+  data.xp.pacing[0].minutes=2.01;
+  assert.equal(api.levelPace(data,1).kills,13);
+  data.xp.pacing[0].mobHp=null;
+  assert.equal(api.levelPace(data,1).hp,data.enemy.health);
+  const all=api.paceThresholds(data,Array.from({length:59},(_,i)=>i+1));
+  assert.equal(all.xp.next.levels[59],null);
+  assert.equal(all.xp.next.levels.filter(n=>n!==null).length,59);
+});
+test("pacing accepts old drafts and rejects unusable inputs and partial bulk edits",()=>{
+  const legacy=draft();
+  delete legacy.xp.pacing;
+  legacy.xp.next.levels[0]=456;
+  assert.equal(game(legacy).pl(1),456);
+  assert.deepEqual(api.validateBalance(legacy,defaults).xp.pacing,defaults.xp.pacing);
+  for(const [key,value] of [["minutes",0],["search",-1],["mobHp",0],["dps",0]]){
+    const data=draft();
+    data.xp.pacing[0][key]=value;
+    assert.throws(()=>api.validateBalance(data,defaults));
+  }
+  const data=draft();
+  for(const reward of [0,1e9]){
+    data.xp.mob.levels[1]=reward;
+    assert.throws(()=>api.paceThresholds(data,[1,2]));
+    assert.equal(data.xp.next.levels[0],null);
   }
 });

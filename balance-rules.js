@@ -61,6 +61,10 @@ function balanceRepair(data,item,wear){
 function balanceLimits(path){
   const key=path.split(".").pop();
   const integer=(min=0,max=1000000)=>({min,max,integer:true});
+  if(path.startsWith("xp.pacing.")){
+    if(key==="mobHp")return {...integer(1,1e9),nullable:true};
+    return {min:key==="search"?0:.01,max:100000};
+  }
   if(path.includes(".levels."))return {...integer(path.startsWith("xp.next.")?1:0,1e9),nullable:true};
   if(path.startsWith("xp.percent."))return {min:0,max:100};
   if(key==="price")return {...integer(),nullable:path.startsWith("skills.")};
@@ -77,6 +81,10 @@ function balanceLimits(path){
   return {min:0,max:100000};
 }
 function validateBalance(data,reference){
+  // Earlier version 1 drafts have no planning inputs. Keep their thresholds intact.
+  if(data?.xp && typeof data.xp==="object" && !Array.isArray(data.xp) && !Object.hasOwn(data.xp,"pacing")){
+    data={...data,xp:{...data.xp,pacing:reference.xp.pacing.map(row=>({...row}))}};
+  }
   function visit(value,original,path){
     const fail=reason=>{throw Error((path||"Balance file")+" "+reason);};
     if(path==="version"||path==="format"){

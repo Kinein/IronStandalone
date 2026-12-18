@@ -11,6 +11,14 @@ Open [control-panel.html](../control-panel.html) directly in a browser. Use **Ov
 
 Use the [map and skill constructor](../poi-constructor.html) for layout, names, descriptions and connections. A separately imported ability tree supplies its own point costs and fixed prices. Automatic prices and built-in combat effects still follow the balance file. Descriptive text can contain old numbers after tuning.
 
+## Setting time per level
+
+In **Experience → Level pacing**, set the target minutes, average seconds to find a mob and sustained Hand DPS for each level from 1 through 59. The example inputs start at one minute, five seconds and 10 DPS. Each level adds half a minute and 2 DPS. Replace these estimates with playtest measurements. Leave HP blank to use the standard enemy health curve or enter the average HP of the mobs you expect.
+
+Every kill includes a search, including the first. Divide the target seconds by the sum of search seconds and HP ÷ DPS. Round up to reach the target with whole kills. For example, 100 HP at 20 DPS takes five seconds. With another five seconds to find each mob, two minutes takes 12 kills. The count assumes a fresh level and no other XP sources.
+
+**Apply** writes the count times the existing same-level mob reward into that level’s XP threshold. **Apply all levels** writes all 59 thresholds in one undoable edit. This leaves kill rewards, penalties and the level 60 quest basis unchanged. Reapply after editing inputs or rewards. The plan and applied thresholds travel together in the balance JSON. **Simulation** uses the applied thresholds and accounts for mixed enemy sizes and leftover XP.
+
 ## Reading the numbers
 
 - Hand and enemy base stats start at level 1 and gain one increment per subsequent level. Spell and ward formulas use the actual level. A multiplier of 1 leaves the original amount unchanged. Gear at each wear step retains 75%, 50%, 25% or 0% of each stat, rounded before class bonuses.
