@@ -7,3 +7,17 @@
 /Characters/Noble-Male/*.png
 /Characters/Noble/Shared/Eyes.png
 /Characters/Noble/Viewer/Profiles.png
+
+# Generated creature camera views and contact sheets. Keep source art and models.
+/Brackenford/*/[0-9]-*.png
+/Deepwood/*/[0-9]-*.png
+/Understone/*/[0-9]-*.png
+/Brackenford/Profiles.jpg
+/Brackenford/Three-quarter.jpg
+/Brackenford/Dorsal.jpg
+/Deepwood/Profiles.jpg
+/Deepwood/Three-quarter.jpg
+/Deepwood/Dorsal.jpg
+/Understone/Profiles.jpg
+/Understone/Three-quarter.jpg
+/Understone/Dorsal.jpg
