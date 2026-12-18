@@ -1,0 +1,17 @@
+# GitHub Pages builds from main. Keep the game, editors, GLBs, Noble viewer
+# and concept gallery available at their existing URLs.
+exclude:
+  - "**/*.blend"
+  - Brackenford
+  - Deepwood
+  - Understone
+  - Characters/Noble-Female
+  - Characters/Noble-Male
+  - Characters/Noble/Shared
+  - Characters/Noble/Viewer/export.py
+  - Characters/Noble/Viewer/pack.py
+  - screenshots
+  - local-specs
+  - tests
+  - tools
+  - AGENTS.md
