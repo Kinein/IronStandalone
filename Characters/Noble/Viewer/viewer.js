@@ -3,6 +3,7 @@
 const $ = (query, el=document) => el.querySelector(query);
 const $$ = (query, el=document) => [...el.querySelectorAll(query)];
 const paths = {
+  wheat:'M12 22V8M12 9Q7 6 12 1Q17 6 12 9ZM12 14Q5 14 4 7Q11 8 12 14ZM12 14Q19 14 20 7Q13 8 12 14ZM12 20Q5 20 4 14Q10 14 12 20ZM12 20Q19 20 20 14Q14 14 12 20Z',
   female:'M18 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12 15v7m-3-3h6',
   male:'M15 14.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0M13.2 9.8L21 2m-7 0h7v7',
   art:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 17l5-5 3 3 5-6 5 6M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
@@ -26,10 +27,16 @@ const paths = {
 const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
 const all = {
   f: Array.from({length:16},(_,i)=>'f'+String(i+1).padStart(2,'0')),
-  m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13']
+  m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
+  h:['h01','h02']
 };
-const gender = {f:'Female',m:'Male'};
-const title = id => gender[id[0]]+' '+id.slice(1).replace(/^([12])$/, '0$1');
+const seriesName = {f:'Female',m:'Male',h:'Halfling'};
+const references = {
+  f:{pixels:727,middle:390,front:[0,861,419],side:[861,1194,1025],back:[1194,2061,1636]},
+  m:{pixels:716,middle:371,front:[0,872,432.4],side:[872,1182,1025],back:[1182,2061,1630]},
+  h:{pixels:715,middle:380.5,front:[0,850,402.25],side:[850,1184,1022],back:[1184,2061,1641.1]}
+};
+const title = id => seriesName[id[0]]+' '+id.slice(1).replace(/^([12])$/, '0$1');
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(x,hi));
 const pressed = (el,state) => el.setAttribute('aria-pressed',String(state));
 const camera = () => ({yaw:0,pitch:0,anchor:0,x:0,y:0,zoom:1,focus:'body'});
@@ -45,9 +52,9 @@ const panes = [0,1].map(i=>{
   $('.letter',el).textContent=name;
   const select=$('select',el);
   select.setAttribute('aria-label','Model '+name+' version');
-  for(const [sex,keys] of Object.entries(all)){
+  for(const [series,keys] of Object.entries(all)){
     const group=document.createElement('optgroup');
-    group.label='Noble · '+gender[sex];
+    group.label=series==='h' ? 'Halfling · Male' : 'Noble · '+seriesName[series];
     for(const id of keys) group.append(new Option(title(id),id));
     select.append(group);
   }
@@ -69,9 +76,9 @@ const panes = [0,1].map(i=>{
 for (const el of $$('i[data-icon]')) el.outerHTML=icon(el.dataset.icon);
 if (!document.fullscreenEnabled) $('#full').hidden=true;
 
-function commonSex(){
-  const sex=panes[0].id[0];
-  return sex===panes[1].id[0] ? sex : '';
+function commonSeries(){
+  const series=panes[0].id[0];
+  return series===panes[1].id[0] ? series : '';
 }
 function activate(p){
   active=p.i;
@@ -80,7 +87,7 @@ function activate(p){
 }
 function updateControls(){
   const c=panes[active].cam;
-  for(const b of $$('#sex button')) pressed(b,b.dataset.sex===commonSex());
+  for(const b of $$('#series button')) pressed(b,b.dataset.series===commonSeries());
   for(const b of $$('#angles button'))
     pressed(b,Math.cos(c.yaw-Number(b.dataset.angle)*Math.PI/180)>.99999 && Math.abs(c.pitch)<.005);
   $('#focus').value=c.focus;
@@ -117,20 +124,25 @@ async function choose(p,id){
   }
 }
 function selectVersion(p,id){
+  const seriesChanged=p.id[0]!==id[0];
   activate(p);
   choose(p,id);
-  if(commonSex() || solo!==-1) switchReference(id[0]);
+  if(commonSeries() || solo!==-1) switchReference(id[0]);
+  if(seriesChanged && p.cam.focus) focus(p,p.cam.focus);
+  sync(p);
 }
 
 function unit(p){
   const {clientWidth:w,clientHeight:h}=p.canvas;
-  return Math.max(.1,Math.min((h-38)/2.03,(w-24)/(pose ? 2.03 : .81)));
+  const broad = linked && solo===-1 ? panes.some(q=>q.id.startsWith('h')) : p.id.startsWith('h');
+  const width = broad ? (pose ? 2.18 : 1.24) : (pose ? 2.03 : .81);
+  return Math.max(.1,Math.min((h-38)/2.03,(w-24)/width));
 }
 function scale(p){return unit(p)*p.cam.zoom}
 // Keep a close-up anchored as the camera tilts. Orbit about the model's
 // centerline, except for a framed hand which has its own off-axis pivot.
 function orbit(c,yaw,pitch){
-  const x = c.focus==='hand' ? (pose ? .811 : .282) : 0;
+  const x = c.focus==='hand' ? c.handX : 0;
   const y = c.anchor;
   const projectedY=(a,b)=>Math.cos(b)*y+Math.sin(b)*Math.sin(a)*x;
   c.x+=x*(Math.cos(c.yaw)-Math.cos(yaw));
@@ -140,17 +152,22 @@ function orbit(c,yaw,pitch){
 }
 function focus(p,name){
   const c=p.cam;
-  const [height,width,y,x=0]={
+  const regions=p.id.startsWith('h') ? {
+    body:[2.03,pose?2.18:1.24,0],head:[.48,.55,.734],
+    chest:[.53,1.04,.43],torso:[.80,.96,.275],hips:[.61,.86,-.157],legs:[1.02,.92,-.48],
+    feet:[.39,.94,-.79],hand:pose?[.39,.51,.46,.86]:[.53,.47,-.095,.466]
+  } : {
     body:[2.03,pose?2.03:.81,0],head:[.405,.52,.814],
     chest:[.408,.507,.58],torso:[.86,.8,.405],hips:[.64,.72,.03],legs:[1.34,.66,-.337],
     feet:[.39,.78,-.815],hand:pose?[.36,.42,.535,.811]:[.4,.4,-.085,.282]
-  }[name];
+  };
+  const [height,width,y,x=0]=regions[name];
+  c.handX=x;
   c.anchor=y;
-  c.x=-x;
-  c.y=-y*Math.cos(c.pitch);
+  c.x=-x*Math.cos(c.yaw);
+  c.y=-y*Math.cos(c.pitch)-x*Math.sin(c.pitch)*Math.sin(c.yaw);
   c.zoom=name==='body'?1:clamp(Math.min(p.canvas.clientHeight/height,p.canvas.clientWidth/width)/unit(p),.45,25);
   c.focus=name;
-  if(name==='hand'){c.pitch=c.yaw=0;c.y=-y}
 }
 function axes(canvas,c){
   const ctx=canvas.getContext('2d');
@@ -198,24 +215,24 @@ function sync(p){
   draw();
 }
 function centerArt(){artZoom=1;artX=0;artY=0;draw()}
-function switchReference(sex){
-  if(sex===$('#art-sex').value) return;
-  $('#art-sex').value=sex;
+function switchReference(series){
+  if(series===$('#art-series').value) return;
+  $('#art-series').value=series;
   if(!art.hidden) loadArt();
 }
 async function loadArt(){
-  const sex=$('#art-sex').value;
+  const series=$('#art-series').value;
   const face=$('option[value="face"]',drawing);
-  face.hidden=face.disabled=sex==='m';
+  face.hidden=face.disabled=series!=='f';
   if(face.hidden && drawing.value==='face') drawing.value='auto';
   const serial=++artSerial;
   const status=$('.message',art);
-  $('#art-title').textContent=gender[sex]+' concept';
+  $('#art-title').textContent=seriesName[series]+' concept';
   artImage=null;
   status.hidden=false;status.textContent='Opening concept…';
   centerArt();
   try{
-    const img=await Noble.picture(drawing.value==='face'?'portrait-f':'art-'+sex);
+    const img=await Noble.picture(drawing.value==='face'?'portrait-f':'art-'+series);
     if(artSerial!==serial)return;
     artImage=img;
     status.hidden=true;draw();
@@ -232,20 +249,20 @@ function paintArt(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   ctx.clearRect(0,0,w,h);
   if(!artImage)return;
-  const p=panes[active],cam=p.cam,sex=$('#art-sex').value;
+  const p=panes[active],cam=p.cam,series=$('#art-series').value;
   const raw=drawing.value, isAuto=raw==='auto';
   const cosine=Math.cos(cam.yaw);
   const view=isAuto?(cosine>.707?'front':cosine<-.707?'back':'side'):raw;
   const mirror=isAuto && view==='side' && Math.sin(cam.yaw)>0;
   $('#art-choice').textContent=isAuto ? 'Auto · '+view : drawing.selectedOptions[0].text;
   const img=artImage, full=view==='sheet'||view==='face';
-  const ranges=sex==='f'?{front:[0,861,419],side:[861,1194,1025],back:[1194,2061,1636]}:
-                         {front:[0,872,432.4],side:[872,1182,1025],back:[1182,2061,1630]};
+  const ranges=references[series];
   const [start,end,center]=full?[0,img.width,img.width/2]:ranges[view];
-  const pixels=sex==='f'?727:716;
+  const pixels=ranges.pixels;
   let k=Math.min(w/(end-start), (h-55)/img.height);
   if(!full) {
-    const fit=isAuto ? Math.min(unit(p),(h-38)/2.03) : Math.min((h-38)/2.03,(w-24)/(view==='side' ? .75 : 2.03));
+    const width=view==='side' ? .75 : series==='h' ? 2.18 : 2.03;
+    const fit=isAuto ? Math.min(unit(p),(h-38)/2.03) : Math.min((h-38)/2.03,(w-24)/width);
     k=fit*1.88/pixels;
     if(isAuto)k*=cam.zoom;
   }
@@ -253,7 +270,7 @@ function paintArt(){
   const x=w/2+artX+(isAuto?cam.x*pixels/1.88*k:0);
   const offset = cam.y+cam.anchor*(Math.cos(cam.pitch)-1);
   const y=h/2+artY-(isAuto?offset*pixels/1.88*k:0);
-  const middle=full?img.height/2:sex==='f'?390:371;
+  const middle=full?img.height/2:ranges.middle;
   ctx.translate(x,y);
   ctx.scale(mirror?-k:k,k);
   ctx.drawImage(img,start,0,end-start,img.height,start-center,-middle,end-start,img.height);
@@ -276,7 +293,7 @@ function layout(){
 function toggleArt(){
   art.hidden=!art.hidden;
   if(!art.hidden){
-    $('#art-sex').value=panes[active].id[0];
+    $('#art-series').value=panes[active].id[0];
     loadArt();
   }
   layout();
@@ -395,12 +412,14 @@ for(const p of panes){
   interact(p.canvas,p);
 }
 interact($('canvas',art),null);
-for(const button of $$('#sex button')){
-  button.onclick=()=>{
-    const sex=button.dataset.sex;
-    panes.forEach((p,i)=>choose(p,all[sex].at(i-2)));
-    switchReference(sex);
-  };
+function showSeries(series){
+  panes.forEach((p,i)=>choose(p,all[series].at(i-2)));
+  switchReference(series);
+  for(const p of panes) if(!p.el.hidden && p.cam.focus) focus(p,p.cam.focus);
+  sync(panes[active]);
+}
+for(const button of $$('#series button')){
+  button.onclick=()=>showSeries(button.dataset.series);
 }
 for(const button of $$('#angles button')){
   button.onclick=()=>{
@@ -410,7 +429,7 @@ for(const button of $$('#angles button')){
   };
 }
 $('#concept').onclick=$('#close').onclick=toggleArt;
-$('#art-sex').onchange=drawing.onchange=loadArt;
+$('#art-series').onchange=drawing.onchange=loadArt;
 $('#fit-art').onclick=()=>{
   if(drawing.value==='auto'){
     drawing.value=Math.cos(panes[active].cam.yaw)>.707?'front':Math.cos(panes[active].cam.yaw)<-.707?'back':'side';
@@ -471,4 +490,12 @@ const resize = new ResizeObserver(()=>{
 for(const p of panes)resize.observe(p.canvas);
 resize.observe($('canvas',art));
 layout();
-panes.forEach((p,i)=>choose(p,all.f.at(i-2)));
+function openSeries(){
+  const halfling=location.hash==='#halfling';
+  $('#pose').value=halfling?'1':'0';
+  pose=Number($('#pose').value);
+  $('#pose-label').textContent=$('#pose').selectedOptions[0].text;
+  showSeries(halfling?'h':'f');
+}
+window.addEventListener('hashchange',openSeries);
+openSeries();

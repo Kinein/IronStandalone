@@ -2,6 +2,7 @@
 from pathlib import Path
 from base64 import b64encode
 import gzip
+import hashlib
 import json
 import sys
 
@@ -32,6 +33,12 @@ def image_asset(img, name):
     data = img.packed_file.data
     assert data.startswith(b'\x89PNG')
     register(name, 'data:image/png;base64,' + b64encode(data).decode())
+
+
+def shared_texture(image, prefix):
+    name = prefix + '-' + hashlib.sha256(image.packed_file.data).hexdigest()[:10]
+    image_asset(image, name)
+    return name
 
 
 def attribute(m, key):
@@ -153,7 +160,26 @@ def unpack_mesh(obj, key, appearance, planes):
     uv = np.zeros((len(loop), 2), 'f')
     strength = np.zeros(len(m.vertices))
     kind = 0
-    if obj.name.startswith('01'):
+    halfling = key.startswith('h')
+    if halfling:
+        # These meshes use a painting masked by vertex alpha, two repeating
+        # fabrics and a separate iris map. Preserve unwrapped tiling across seams.
+        layer = m.uv_layers.active
+        if layer:
+            uv = read(layer.data, 'uv', 2)
+        if 'Glaze' in m.color_attributes:
+            kind = 9
+            glaze = read(m.color_attributes['Glaze'].data, 'color', 4)
+            strength = glaze[:, 3]
+        elif obj.name.startswith(('Shorts', 'Waistband')):
+            kind = 10 if obj.name.startswith('Shorts') else 11
+            assert np.max(np.abs(uv)) <= 8
+            uv = uv/16 + .5
+        elif obj.name.startswith('Eyes') and layer:
+            kind = 12
+        elif obj.name.startswith('Piping'):
+            kind = 13
+    elif obj.name.startswith('01'):
         if 'Silk' in m.uv_layers:
             kind = 1
             uv = read(m.uv_layers['Silk'].data, 'uv', 2)
@@ -176,6 +202,10 @@ def unpack_mesh(obj, key, appearance, planes):
 
     uv = np.rint(uv.clip(0, 1) * 65535).astype('<u2')
     codes = (loop.astype('uint64') << 32) + (uv[:, 0].astype('uint64') << 16) + uv[:, 1]
+    if halfling and len(m.materials) > 1:
+        slots = np.repeat(read(m.polygons, 'material_index', 1, 'i').ravel(),
+                          read(m.polygons, 'loop_total', 1, 'i').ravel())
+        codes |= slots.astype('uint64') << 48
     _, first, indices = np.unique(codes, return_index=True, return_inverse=True)
     split = loop[first]
     tris = indices[triangles]
@@ -191,9 +221,18 @@ def unpack_mesh(obj, key, appearance, planes):
     if not appearance:
         return p, n, tris
 
-    colors = (surface(m, loop, key.startswith('f')) if obj.name.startswith('01')
-              else read(m.color_attributes['Color'].data, 'color', 4)[:, :3])
-    color_bytes = np.rint(np.clip(colors[split], 0, 1)**(1/2.2)*255).astype('u1')
+    if halfling:
+        if kind == 9:
+            colors = glaze[split, :3]
+        elif 'Hair' in m.color_attributes:
+            colors = read(m.color_attributes['Hair'].data, 'color', 4)[split, :3]
+        else:
+            palette = np.array([mat.diffuse_color[:3] for mat in m.materials])
+            colors = palette[slots[first]] if len(palette) > 1 else np.broadcast_to(palette, (len(split), 3))
+    else:
+        colors = (surface(m, loop, key.startswith('f')) if obj.name.startswith('01')
+                  else read(m.color_attributes['Color'].data, 'color', 4)[:, :3])[split]
+    color_bytes = np.rint(np.clip(colors, 0, 1)**(1/2.2)*255).astype('u1')
     extra = np.column_stack((color_bytes, np.full(len(split), kind, 'B'),
                              np.rint(strength[split].clip(0, 1)*255).astype('B')))
     if planes:
@@ -260,7 +299,7 @@ def export(key, path):
     p, n, tri, colors, uv, *projection = pose(sc, objs, key, first, True, planes)
     q, normal, standing = pose(sc, objs, key, 41, False)
     assert q.shape == p.shape and standing.shape == tri.shape and len(p) < 65535
-    assert np.ptp(p[:, 0]) > 1.6 and np.ptp(q[:, 0]) < .9
+    assert np.ptp(p[:, 0]) > 1.6 and np.ptp(q[:, 0]) < (1.35 if key.startswith('h') else .9)
     ao = occlusion(q, normal, standing)
     ao_t = occlusion(p, n, tri)
     # Column-major lanes help gzip. Each pose has its own evaluated triangulation.
@@ -277,14 +316,24 @@ def export(key, path):
         image_asset(next(i for i in bpy.data.images if 'approved v8' in i.name), 'art-'+key[0])
         if key == 'f10':
             image_asset(next(i for i in bpy.data.images if 'portrait study' in i.name), 'portrait-f')
-    garment = body if baked else next(o for o in objs if o.name.startswith('Royal'))
-    img = next(node.image for node in garment.data.materials[0].node_tree.nodes
-               if node.type == 'TEX_IMAGE' and ('Silk' not in garment.data.uv_layers or 'Court silk' in node.image.name))
-    import hashlib
-    name = 'silk-' + hashlib.sha256(img.packed_file.data).hexdigest()[:10]
-    image_asset(img, name)
+    details = None
+    if key.startswith('h'):
+        def layer(prefix):
+            image = next(im for im in bpy.data.images if im.name.startswith(prefix))
+            return shared_texture(image, 'halfling')
+
+        image_asset(next(i for i in bpy.data.images if i.name.startswith('Reference')), 'art-h')
+        name, skin = layer('Shirting'), 'art-h'
+        details = [layer(tag) for tag in ('Embroidery', 'Eyes', 'Pigment')]
+    else:
+        garment = body if baked else next(o for o in objs if o.name.startswith('Royal'))
+        img = next(node.image for node in garment.data.materials[0].node_tree.nodes
+                   if node.type == 'TEX_IMAGE' and ('Silk' not in garment.data.uv_layers or 'Court silk' in node.image.name))
+        name = shared_texture(img, 'silk')
     packed = gzip.compress(raw, 6, mtime=0)
     asset = dict(count=len(p), triangles=len(tri), texture=name, data=b64encode(packed).decode())
+    if details:
+        asset['details'] = details
     if planes:
         assert baked and not skin
         skin = 'planes-' + key
@@ -300,6 +349,8 @@ def export(key, path):
 def build():
     requested = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else set()
     paths = {
+        'h01': CHARACTERS/'Halfling-Male/Iteration-01/Halfling-Male-01.blend',
+        'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'm1': CHARACTERS/'Noble-Male/Iteration-01/Noble-Male-01.blend',
         'm2': CHARACTERS/'Noble-Male/Noble-Male.blend',
     }

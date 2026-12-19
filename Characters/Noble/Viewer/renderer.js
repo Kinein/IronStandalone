@@ -22,7 +22,10 @@ const Noble = (() => {
       });
       cache.set(key, job);
       job.catch(() => cache.delete(key));
-      if (cache.size > 9) cache.delete(cache.keys().next().value);
+      for (const id of cache.keys()) {
+        if (cache.size <= 12) break;
+        if (!waiting.has(id)) cache.delete(id);
+      }
     }
     return cache.get(key);
   }
@@ -35,11 +38,11 @@ const Noble = (() => {
   }
 
   async function model(key) {
-    const {count, triangles, texture, skin, data, planes} = await source(key);
+    const {count, triangles, texture, skin, data, planes, details=[]} = await source(key);
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    const [image, skinMap, buffer] = await Promise.all([
-      picture(texture), skin ? picture(skin) : null, new Response(stream).arrayBuffer()
+    const [buffer,...images] = await Promise.all([
+      new Response(stream).arrayBuffer(), picture(texture), skin ? picture(skin) : null, ...details.map(picture)
     ]);
     const hasPlanes = planes !== undefined;
     if (buffer.byteLength !== count*(hasPlanes ? 38 : 29) + triangles*12) throw Error('Incomplete model ' + key);
@@ -81,7 +84,7 @@ const Noble = (() => {
       }
       return {indices, vertex};
     });
-    return {poses, image, skinMap, count, triangles, planeOffset, planes};
+    return {poses, images, count, triangles, planeOffset, planes};
   }
 
   const vs = `#version 300 es
@@ -122,7 +125,7 @@ const Noble = (() => {
     in vec2 tex;
     in float weight, ao;
     flat in int mat;
-    uniform sampler2D silk, skin;
+    uniform sampler2D silk, skin, wheat, iris, freckles;
     uniform float planeStrength;
     uniform bool clay;
     out vec4 pixel;
@@ -131,7 +134,19 @@ const Noble = (() => {
       vec4 pattern = texture(silk,tex);
       vec3 base = linearColor(vColor);
       float cloth = 0.;
-      if (mat==8 && tex.x>0.) {
+      if (mat==9) {
+        vec2 face = (tex * vec2(2061.,763.) - vec2(338.25,10.)) / vec2(128.,160.);
+        base = mix(base,linearColor(texture(skin,tex).rgb),weight);
+        base *= linearColor(texture(freckles,face).rgb);
+      } else if (mat==10 || mat==11) {
+        vec2 weave = (tex-.5)*16.;
+        base = linearColor(mat==10 ? texture(silk,weave).rgb : texture(wheat,weave).rgb);
+        cloth = 1.;
+      } else if (mat==12) {
+        base = linearColor(texture(iris,tex).rgb);
+      } else if (mat==13) {
+        cloth = 1.;
+      } else if (mat==8 && tex.x>0.) {
         base = linearColor(texture(skin,tex).rgb);
       } else if (mat==1) {
         cloth = pattern.a;
@@ -156,7 +171,7 @@ const Noble = (() => {
       vec3 facet = normalize(cross(dFdx(vPosition),dFdy(vPosition)));
       vec3 n = normalize(vNormal);
       if(!gl_FrontFacing) n=-n;
-      n = normalize(mix(n,facet,mat==7 ? 1. : mat==2 ? .42 : .025));
+      n = normalize(mix(n,facet,mat==7 ? 1. : mat==2 ? .42 : mat==9 ? .48 : .025));
       vec3 key = normalize(vec3(-.57,.82,.83));
       float keyLight = max(0.,(dot(n,key)+.24)/1.24);
       float bounce = max(0.,dot(n,normalize(vec3(.87,.1,.76))));
@@ -165,7 +180,7 @@ const Noble = (() => {
       float shade = (.36 + .05*n.y + .655*keyLight + .20*bounce);
       if(clay) shade = .21 + .69*keyLight + .19*bounce + .105*n.y;
       // The baked skin carries the shadow planes from the painted material.
-      if(mat==8 && !clay) shade=mix(shade,1.,.28);
+      if((mat==8 || mat==9) && !clay) shade=mix(shade,1.,.28);
       vec3 light = vec3(shade) + vec3(.08,.11,.15)*rim;
       vec3 shaded = base*light*(1.-edge*.35);
       float spec = pow(max(0.,dot(n,normalize(key+vec3(0,0,1)))),32.);
@@ -174,7 +189,8 @@ const Noble = (() => {
         float glint = pow(max(0.,dot(n,normalize(vec3(-.19,.25,1)))),340.);
         shaded = base*(.88+.23*keyLight) + vec3(glint);
       }
-      float contact = (mat==8 && !clay) ? .73 : 1.;
+      if(mat==12 && !clay) shaded = base*(.93+.18*keyLight);
+      float contact = (mat==8 && !clay) ? .73 : (mat==9 || mat==12) && !clay ? .48 : 1.;
       shaded *= 1.-min(ao,.98)*contact*vec3(.67,.74,.83);
       pixel = vec4(pow(max(shaded,vec3(0)),vec3(1./2.2)),1.);
     }`;
@@ -200,7 +216,8 @@ const Noble = (() => {
       gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer());
       const aniso=gl.getExtension('EXT_texture_filter_anisotropic');
-      for (const [unit, sampler] of ['silk','skin'].entries()) {
+      this.samplers=['silk','skin','wheat','iris','freckles'];
+      for (const [unit, sampler] of this.samplers.entries()) {
         gl.activeTexture(gl.TEXTURE0+unit);
         gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
         gl.uniform1i(gl.getUniformLocation(program,sampler),unit);
@@ -217,16 +234,17 @@ const Noble = (() => {
       this.mesh=asset;
       this.pose=-1;
       gl.uniform1f(this.u.planeStrength,asset.planes ?? 0);
-      gl.activeTexture(gl.TEXTURE1);
-      if (asset.skinMap) {
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,asset.skinMap);
-      } else {
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      for (const [unit, sampler] of this.samplers.entries()) {
+        gl.activeTexture(gl.TEXTURE0+unit);
+        const img=asset.images[unit];
+        const repeat=sampler==='wheat' || (unit===0 && asset.images.length>2);
+        const wrap=repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
+        if (img) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+        else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        gl.generateMipmap(gl.TEXTURE_2D);
       }
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,asset.image);
-      gl.generateMipmap(gl.TEXTURE_2D);
     }
     draw(cam,pose,scale,clay) {
       if(!this.mesh) return;

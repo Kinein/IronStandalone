@@ -1,10 +1,12 @@
-# Noble model viewer
+# Aldmere model viewer
 
 Open [index.html](index.html) directly in a browser with WebGL 2 and gzip decompression support. Keep the files in this folder together. Everything runs locally.
 
 Browse the [race concept gallery](../../Concepts/index.html) to compare drawings across all six races, or use the [version tables](../../Concepts/README.md) to open individual sheets on GitHub.
 
-The viewer opens with Female 15 and 16 side by side. **Male** loads B12 and B13. Use the menu above either model to compare any pair, including a male and a female. The arrows step through versions in the same series. The middle button swaps the two panes.
+The viewer opens with Noble Female 15 and 16 side by side. **Noble Male** loads B12 and B13. Use the menu above either model to compare any pair. The arrows step through versions in the same series. The middle button swaps the two panes.
+
+Choose **Halfling** for the two male models, or [open 01 and 02 in T-pose](index.html#halfling). Turn on **Concept art** and choose **Face** to check the smile and eyelids against the drawing. **Side** shows the revised nose, ear and chest. Choose **Feet** for the new toe shapes. Both characters use the same provisional 1.88 m comparison scale.
 
 Choose **Face** to compare the new nose and chin contours on [Female 16](../../Noble-Female/Iteration-16/) and [Male B13](../../Noble-Male/Iteration-B13/). Turn on **Clay** to see how the silhouettes change in profile.
 
@@ -19,7 +21,7 @@ Keyboard shortcuts include **C** for concept art, **L** for camera linking, **S*
 
 ## Source and regeneration
 
-The 31 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. B8 through B13 use baked skin color from Blender. Earlier versions retain their original viewer shading, so use **Clay** to compare the shapes separately from the paint. Use the original Blender files for rig controls, animations and material editing.
+The 33 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. Noble B8 through B13 use baked skin color from Blender. The Halfling models share the v6 painting, freckles, iris, plaid and embroidery maps. Use **Clay** to compare the shapes separately from the paint. Use the original Blender files for rig controls, animations and material editing.
 
 | Series | Source |
 | --- | --- |
@@ -27,15 +29,16 @@ The 31 models are snapshots of the visible Blender geometry in two poses. Lighti
 | Male 01 | [Original sculpt](../../Noble-Male/Iteration-01/Noble-Male-01.blend) |
 | Male 02 | [Second sculpt](../../Noble-Male/Noble-Male.blend) |
 | Male B and B2–B13 | [Male iterations](../../Noble-Male/) |
+| Halfling male 01–02 | [First model](../../Halfling-Male/Iteration-01/) · [Second pass](../../Halfling-Male/Iteration-02/) |
 
 The concept sheets and female portrait are packed in the latest Blender files. The B series and female models derive from *Body Male – Realistic* in *Human Base Meshes 1.4.1* by Blender Studio and community contributors, CC0.
 
 Run these commands from the repository root to regenerate selected assets and then build a portable HTML copy. Omit the IDs after `--` to export everything, including the original male version. Exporting reads the Blender files without saving changes to them.
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 6 -P Characters/Noble/Viewer/export.py -- f15 f16 mB12 mB13
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 6 -P Characters/Noble/Viewer/export.py -- h01 h02
 mkdir -p local-specs
 python3 Characters/Noble/Viewer/pack.py local-specs/noble-model-viewer.html
 ```
 
-The portable copy embeds all assets. Rebuild it after changing the viewer or exporting new geometry. Keep the portable copy and still renders in `local-specs/` so Git stores only the working viewer and its assets.
+Use `f15 f16` or `mB12 mB13` for the latest Noble pairs. The portable copy embeds all assets. Rebuild it after changing the viewer or exporting new geometry. Keep the portable copy and still renders in `local-specs/` so Git stores only the working viewer and its assets.

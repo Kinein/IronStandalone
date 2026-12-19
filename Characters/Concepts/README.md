@@ -1,6 +1,6 @@
 # Aldmere race concepts
 
-Open [the offline gallery](index.html) to compare versions or [the Noble viewer](../Noble/Viewer/index.html) to inspect the 3D models.
+Open [the offline gallery](index.html) to compare drawings or inspect the 3D [Nobles](../Noble/Viewer/index.html) and [Halflings](../Noble/Viewer/index.html#halfling) in the model viewer.
 
 These tables link to the original full-resolution sheets. When a design carries over unchanged, its version links to the same file. The fourth traveller collection lives in [Travellers](../Travellers/).
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Noble · Model viewer</title>
+  <title>Aldmere · Model viewer</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="studio.css">
   <script defer src="renderer.js"></script>
@@ -16,11 +16,12 @@
         <path fill="currentColor" d="M21 2l4.3 9-4.3 8-4.3-8zM1 8l12.5 8L21 28l7.5-12L41 8l-7.5 18L21 32 8.5 26z"/>
         <path d="M10 30l11 6 11-6" fill="none" stroke="currentColor" stroke-width="2"/>
       </svg>
-      <h1>Noble</h1><span>Model viewer</span>
+      <h1>Aldmere</h1><span>Model viewer</span>
     </div>
-    <div class="seg" id="sex" role="group" aria-label="Select both characters">
-      <button data-sex="f" aria-pressed="true"><i data-icon="female"></i><span>Female</span></button>
-      <button data-sex="m" aria-pressed="false"><i data-icon="male"></i><span>Male</span></button>
+    <div class="seg" id="series" role="group" aria-label="Model series">
+      <button data-series="f" aria-pressed="true"><i data-icon="female"></i><span><span class="race">Noble </span>Female</span></button>
+      <button data-series="m" aria-pressed="false"><i data-icon="male"></i><span><span class="race">Noble </span>Male</span></button>
+      <button data-series="h" aria-pressed="false"><i data-icon="wheat"></i><span>Halfling</span></button>
     </div>
     <div class="right">
       <button id="concept" class="outlined" aria-pressed="false" title="Show or hide the reference sheet (C)"><i data-icon="art"></i><span>Concept<span class="long"> art</span></span></button>
@@ -54,7 +55,7 @@
     <section id="art" hidden aria-label="Concept art">
       <div class="bar">
         <label class="picker"><i data-icon="art"></i><span id="art-title">Concept</span><i data-icon="down"></i>
-          <select id="art-sex" aria-label="Concept character"><option value="f">Female concept</option><option value="m">Male concept</option></select>
+          <select id="art-series" aria-label="Concept character"><option value="f">Noble female</option><option value="m">Noble male</option><option value="h">Halfling male</option></select>
         </label>
         <button id="close" title="Hide concept" aria-label="Hide concept"><i data-icon="close"></i></button>
       </div>
