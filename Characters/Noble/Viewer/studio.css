@@ -110,11 +110,11 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   .label {min-width:0}
   .versions button:has(>svg:only-child){width:21px}
 }
-@media(max-width:1180px){
+@media(max-width:1310px){
   #series button {padding:0 10px;gap:5px}
   .brand span {display:none}
 }
-@media(max-width:960px){
+@media(max-width:1050px){
   #series .icon {display:none}
   header {display:flex;justify-content:space-between}
 }
@@ -127,7 +127,7 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   footer {padding:10px 12px}
   .tools {display:flex;justify-content:space-between;gap:5px}
 }
-@media(max-width:800px){
+@media(max-width:900px){
   #series button {font-size:12px;line-height:1.15}
   #series .race {display:block;font-size:11px;color:var(--mute)}
   #series button[aria-pressed=true] .race {color:var(--gold)}
@@ -175,12 +175,12 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
 }
 @media(max-width:420px) {
   .brand svg {width:32px}
-  #series button {padding:0 6px}
+  #series button {padding:0 4px}
   #concept span {display:none}
   .group .picker {padding:0 4px}
   .group .picker .icon:not(.glyph-down) {display:none}
 }
-@media(max-width:360px) {
+@media(max-width:375px) {
   .brand {display:none}
 }
 @media(pointer:coarse) and (min-height:630px){.touch-help{display:block;font-size:11px;padding-top:7px}.help{display:none}}

@@ -42,7 +42,7 @@ const Noble = (() => {
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const [buffer,...images] = await Promise.all([
-      new Response(stream).arrayBuffer(), picture(texture), skin ? picture(skin) : null, ...details.map(picture)
+      new Response(stream).arrayBuffer(), picture(texture), skin ? picture(skin) : null, ...details.map(key => key ? picture(key) : null)
     ]);
     const hasPlanes = planes !== undefined;
     if (buffer.byteLength !== count*(hasPlanes ? 38 : 29) + triangles*12) throw Error('Incomplete model ' + key);
@@ -250,7 +250,11 @@ const Noble = (() => {
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
         if (img) gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
-        else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        else {
+          // A missing pigment map must leave the underlying skin unchanged.
+          const fallback=sampler==='freckles' ? new Uint8Array([255,255,255,255]) : null;
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,fallback);
+        }
         gl.generateMipmap(gl.TEXTURE_2D);
       }
     }

@@ -28,19 +28,21 @@ const all = {
   f: Array.from({length:16},(_,i)=>'f'+String(i+1).padStart(2,'0')),
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
   hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10','hf12','hf13'],
-  h:['h01','h02','h03']
+  h:['h01','h02','h03'],
+  hu:['hu01']
 };
-const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male'};
-const seriesOf = id => id.startsWith('hf') ? 'hf' : id[0];
+const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male',hu:'Human Male'};
+const seriesOf = id => id.startsWith('hu') || id.startsWith('hf') ? id.slice(0,2) : id[0];
 const references = {
   f:{pixels:727,middle:390,front:[0,861,419],side:[861,1194,1025],back:[1194,2061,1636]},
   m:{pixels:716,middle:371,front:[0,872,432.4],side:[872,1182,1025],back:[1182,2061,1630]},
   hf:{pixels:721,middle:380.5,front:[0,850,399.8],side:[850,1184,1018],back:[1184,2061,1657]},
+  hu:{pixels:724,middle:380,front:[0,850,408.65],side:[850,1184,1009],back:[1184,2061,1641.6]},
   h:{pixels:715,middle:380.5,front:[0,850,402.25],side:[850,1184,1022],back:[1184,2061,1641.1]}
 };
 function title(id){
   const series=seriesOf(id);
-  const prefix={f:'Female ',m:'Male ',hf:'Halfling F',h:'Halfling M'};
+  const prefix={f:'Female ',m:'Male ',hf:'Halfling F',h:'Halfling M',hu:'Human M'};
   return prefix[series]+id.slice(series.length).replace(/^([12])$/, '0$1');
 }
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(x,hi));
@@ -160,7 +162,12 @@ function orbit(c,yaw,pitch){
 }
 function focus(p,name){
   const c=p.cam;
-  const regions=p.id.startsWith('h') ? {
+  const regions=p.id.startsWith('hu') ? {
+    body:[2.03,pose?2.18:1.24,0],head:[.36,.40,.80],
+    chest:[.42,.84,.53],torso:[.76,.86,.37],hips:[.56,.74,.02],legs:[1.1,.81,-.44],
+    arm:pose?[.43,.88,.53,.59]:[.86,.52,.225,.31],
+    feet:[.35,.76,-.81],hand:pose?[.35,.48,.53,.858]:[.48,.5,-.05,.34]
+  } : p.id.startsWith('h') ? {
     body:[2.03,pose?2.18:1.24,0],head:[.48,.55,.734],
     chest:[.53,1.04,.43],torso:[.80,.96,.275],hips:[.61,.86,-.157],legs:[1.02,.92,-.48],
     arm:pose?[.43,.93,.46,.56]:[.86,.52,.205,.374],
@@ -423,13 +430,29 @@ for(const p of panes){
 }
 interact($('canvas',art),null);
 function showSeries(series){
-  panes.forEach((p,i)=>choose(p,all[series].at(i-2)));
+  const versions=all[series];
+  const single=versions.length===1;
+  panes.forEach((p,i)=>choose(p,versions.at(i-2) ?? versions[0]));
+  if(single){
+    solo=active;
+    if(art.hidden)toggleArt();
+    else layout();
+  } else if(solo!==-1){
+    solo=-1;
+    layout();
+  }
   switchReference(series);
   for(const p of panes) if(!p.el.hidden && p.cam.focus) focus(p,p.cam.focus);
   sync(panes[active]);
 }
 for(const button of $$('#series button')){
-  button.onclick=()=>showSeries(button.dataset.series);
+  button.onclick=()=>{
+    if(button.dataset.series==='hu'){
+      $('#pose').value='1';
+      $('#pose').dispatchEvent(new Event('change'));
+    }
+    showSeries(button.dataset.series);
+  };
 }
 for(const button of $$('#angles button')){
   button.onclick=()=>{
@@ -502,7 +525,9 @@ resize.observe($('canvas',art));
 layout();
 function openSeries(){
   const standing=location.hash==='#halfling-female-relaxed';
-  const series=standing || location.hash==='#halfling-female'?'hf':location.hash==='#halfling'?'h':'f';
+  const series=standing ? 'hf' : ({
+    '#human':'hu', '#halfling-female':'hf', '#halfling':'h'
+  }[location.hash] ?? 'f');
   $('#pose').value=series.startsWith('h') && !standing?'1':'0';
   pose=Number($('#pose').value);
   $('#pose-label').textContent=$('#pose').selectedOptions[0].text;
