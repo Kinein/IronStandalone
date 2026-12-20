@@ -135,7 +135,7 @@ const Noble = (() => {
       vec4 pattern = texture(silk,tex);
       vec3 base = linearColor(vColor);
       float cloth = 0.;
-      bool halflingSkin = mat==9 || mat==14;
+      bool halflingSkin = mat==9 || mat==14 || mat==15;
       if (halflingSkin) {
         vec2 face = (tex * vec2(2061.,763.) - facePaint.xy) / vec2(128.,160.);
         base = mix(base,linearColor(texture(skin,tex).rgb),weight);
