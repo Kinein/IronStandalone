@@ -258,16 +258,16 @@ def unpack_mesh(obj, key, appearance, planes):
         # share the buffer but have no contribution from the skin material.
         coords = np.zeros((len(split), 3), '<u2')
         weights = np.zeros((len(split), 3), 'u1')
+        # Match smooth skin across F12's Basewear seams and on all F13 skin,
+        # including its reduced ear rims. Only painted clothing samples the atlas.
+        if (key == 'hf12' and has_layer) or (key == 'hf13' and kind == 9):
+            extra[:, 3] = 15
         if kind == 1:
             coords[:] = np.rint(attribute(m, 'Plane coordinates')[split].clip(0, 1)*65535)
             weights[:] = np.rint(attribute(m, 'Plane weights')[split].clip(0, 1)*255)
         elif has_layer:
             # The halfling uses the optional projection buffer for its second UV set.
             coords[:, :2] = layer[first]
-            if key == 'hf12':
-                # Match the smooth normals on both sides of the Basewear UV boundary.
-                # Keep bare skin distinct so it never samples the clothing atlas.
-                extra[:, 3] = 15
             extra[np.any(coords[:, :2], axis=1), 3] = 14
         return p, n, tris, extra, uv[first], coords, weights
     return p, n, tris, extra, uv[first]
@@ -404,6 +404,7 @@ def build():
         'hf09': CHARACTERS/'Halfling-Female/Iteration-09/Halfling-Female-09.blend',
         'hf10': CHARACTERS/'Halfling-Female/Iteration-10/Halfling-Female-10.blend',
         'hf12': CHARACTERS/'Halfling-Female/Iteration-12/Halfling-Female-12.blend',
+        'hf13': CHARACTERS/'Halfling-Female/Iteration-13/Halfling-Female-13.blend',
         'h01': CHARACTERS/'Halfling-Male/Iteration-01/Halfling-Male-01.blend',
         'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',
