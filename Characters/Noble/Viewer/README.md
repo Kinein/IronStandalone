@@ -6,9 +6,9 @@ Browse the [race concept gallery](../../Concepts/index.html) to compare drawings
 
 The viewer opens with Noble Female 15 and 16 side by side. **Noble Male** loads B12 and B13. Use the menu above either model to compare any pair. The arrows step through versions in the same series. The middle button swaps the two panes.
 
-Choose **Halfling Female** or [compare F02 and F03 with the drawing](index.html#halfling-female). The link opens both T-poses alongside the v5 drawing retained through v8. Choose **Face** and **¾** to compare the ears, smile and cheeks. Switch to **Side** for the profile or **Relaxed** for the resting expression. For the overhead view, choose **T-pose**, **Arm** and **Top**, then **Hand** to inspect the thumb and fingers. The drawing has no overhead view, so Auto keeps the front reference at this angle. F01 remains available in either menu.
+Choose **Halfling Female** or [compare F03 and F04 with the drawing](index.html#halfling-female). The link opens both T-poses alongside the v5 drawing retained through v8. Choose **Face** and **¾** to compare the open smile, cheeks and chin. Switch to **Side** for the profile or **Relaxed** for the resting expression. For the overhead view, choose **T-pose**, **Arm** and **Top**, then **Hand** to inspect the thumb and fingers. The drawing has no overhead view, so Auto keeps the front reference at this angle. Select F02 in the left menu to compare the two open smiles. F01 also remains available.
 
-Choose **Halfling Male** or [open M02 and M03 in T-pose](index.html#halfling). Turn on **Concept art** and choose **Face** to compare the eyes and smile with the drawing. Select **M01** from either menu to see the first version. Use **Chest** for the pectorals and shoulders, then **Legs** and **Side** for the seat, knees and ankles. All six halflings use the same provisional 1.88 m comparison scale.
+Choose **Halfling Male** or [open M02 and M03 in T-pose](index.html#halfling). Turn on **Concept art** and choose **Face** to compare the eyes and smile with the drawing. Select **M01** from either menu to see the first version. Use **Chest** for the pectorals and shoulders, then **Legs** and **Side** for the seat, knees and ankles. All seven halflings use the same provisional 1.88 m comparison scale.
 
 Choose **Face** to compare the new nose and chin contours on [Female 16](../../Noble-Female/Iteration-16/) and [Male B13](../../Noble-Male/Iteration-B13/). Turn on **Clay** to see how the silhouettes change in profile.
 
@@ -23,7 +23,7 @@ Keyboard shortcuts include **C** for concept art, **L** for camera linking, **S*
 
 ## Source and regeneration
 
-The 37 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. Noble B8 through B13 use baked skin color from Blender. The halflings share an iris map. The female and male series each have their own painting, freckles, plaid and embroidery. Use **Clay** to compare the shapes separately from the paint. Use the original Blender files for rig controls, animations and material editing.
+The 38 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. Noble B8 through B13 use baked skin color from Blender. The halflings share an iris map. The female and male series each have their own painting, freckles, plaid and embroidery. Use **Clay** to compare the shapes separately from the paint. Use the original Blender files for rig controls, animations and material editing.
 
 | Series | Source |
 | --- | --- |
@@ -31,7 +31,7 @@ The 37 models are snapshots of the visible Blender geometry in two poses. Lighti
 | Male 01 | [Original sculpt](../../Noble-Male/Iteration-01/Noble-Male-01.blend) |
 | Male 02 | [Second sculpt](../../Noble-Male/Noble-Male.blend) |
 | Male B and B2–B13 | [Male iterations](../../Noble-Male/) |
-| Halfling female 01–03 | [First model](../../Halfling-Female/Iteration-01/) · [Second pass](../../Halfling-Female/Iteration-02/) · [Third pass](../../Halfling-Female/Iteration-03/) |
+| Halfling female 01–04 | [First model](../../Halfling-Female/Iteration-01/) · [Second pass](../../Halfling-Female/Iteration-02/) · [Third pass](../../Halfling-Female/Iteration-03/) · [Fourth pass](../../Halfling-Female/Iteration-04/) |
 | Halfling male 01–03 | [First model](../../Halfling-Male/Iteration-01/) · [Second pass](../../Halfling-Male/Iteration-02/) · [Third pass](../../Halfling-Male/Iteration-03/) |
 
 The concept sheets and female portrait are packed in the latest Blender files. The B series and female models derive from *Body Male – Realistic* in *Human Base Meshes 1.4.1* by Blender Studio and community contributors, CC0.
@@ -39,7 +39,7 @@ The concept sheets and female portrait are packed in the latest Blender files. T
 Run these commands from the repository root to regenerate selected assets and then build a portable HTML copy. Omit the IDs after `--` to export everything, including the original male version. Exporting reads the Blender files without saving changes to them.
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 6 -P Characters/Noble/Viewer/export.py -- hf02 hf03
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 3 --python-exit-code 6 -P Characters/Noble/Viewer/export.py -- hf03 hf04
 mkdir -p local-specs
 python3 Characters/Noble/Viewer/pack.py local-specs/noble-model-viewer.html
 ```
