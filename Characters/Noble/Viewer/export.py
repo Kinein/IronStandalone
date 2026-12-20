@@ -230,6 +230,8 @@ def unpack_mesh(obj, key, appearance, planes):
     if halfling:
         if kind == 9:
             colors = glaze[split, :3]
+        elif 'Expression tint' in m.color_attributes:
+            colors = read(m.color_attributes['Expression tint'].data, 'color', 4)[split, :3]
         elif 'Hair' in m.color_attributes:
             colors = read(m.color_attributes['Hair'].data, 'color', 4)[split, :3]
         else:
@@ -374,6 +376,7 @@ def build():
         'hf02': CHARACTERS/'Halfling-Female/Iteration-02/Halfling-Female-02.blend',
         'hf03': CHARACTERS/'Halfling-Female/Iteration-03/Halfling-Female-03.blend',
         'hf04': CHARACTERS/'Halfling-Female/Iteration-04/Halfling-Female-04.blend',
+        'hf05': CHARACTERS/'Halfling-Female/Iteration-05/Halfling-Female-05.blend',
         'h01': CHARACTERS/'Halfling-Male/Iteration-01/Halfling-Male-01.blend',
         'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',
