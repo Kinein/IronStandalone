@@ -27,7 +27,7 @@ const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBo
 const all = {
   f: Array.from({length:16},(_,i)=>'f'+String(i+1).padStart(2,'0')),
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
-  hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09'],
+  hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10'],
   h:['h01','h02','h03']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male'};
@@ -501,12 +501,13 @@ for(const p of panes)resize.observe(p.canvas);
 resize.observe($('canvas',art));
 layout();
 function openSeries(){
-  const series=location.hash==='#halfling-female'?'hf':location.hash==='#halfling'?'h':'f';
-  $('#pose').value=series.startsWith('h')?'1':'0';
+  const standing=location.hash==='#halfling-female-relaxed';
+  const series=standing || location.hash==='#halfling-female'?'hf':location.hash==='#halfling'?'h':'f';
+  $('#pose').value=series.startsWith('h') && !standing?'1':'0';
   pose=Number($('#pose').value);
   $('#pose-label').textContent=$('#pose').selectedOptions[0].text;
   showSeries(series);
-  if(series==='hf' && art.hidden)toggleArt();
+  if(series==='hf' && art.hidden!==standing)toggleArt();
 }
 window.addEventListener('hashchange',openSeries);
 openSeries();
