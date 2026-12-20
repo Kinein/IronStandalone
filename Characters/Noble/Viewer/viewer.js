@@ -27,7 +27,7 @@ const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBo
 const all = {
   f: Array.from({length:16},(_,i)=>'f'+String(i+1).padStart(2,'0')),
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
-  hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10','hf11'],
+  hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10'],
   h:['h01','h02','h03']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male'};
@@ -160,9 +160,8 @@ function orbit(c,yaw,pitch){
 }
 function focus(p,name){
   const c=p.cam;
-  const withHair=p.id==='hf11' || (linked && solo===-1 && panes.some(q=>q.id==='hf11'));
   const regions=p.id.startsWith('h') ? {
-    body:[2.03,pose?2.18:1.24,0],head:withHair?[.57,.65,.734]:[.48,.55,.734],
+    body:[2.03,pose?2.18:1.24,0],head:[.48,.55,.734],
     chest:[.53,1.04,.43],torso:[.80,.96,.275],hips:[.61,.86,-.157],legs:[1.02,.92,-.48],
     arm:pose?[.43,.93,.46,.56]:[.86,.52,.205,.374],
     feet:[.39,.94,-.79],hand:pose?[.39,.51,.46,.86]:[.53,.47,-.095,.466]
