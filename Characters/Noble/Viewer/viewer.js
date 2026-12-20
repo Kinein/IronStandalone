@@ -27,7 +27,7 @@ const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBo
 const all = {
   f: Array.from({length:16},(_,i)=>'f'+String(i+1).padStart(2,'0')),
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
-  hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07'],
+  hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08'],
   h:['h01','h02','h03']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male'};
