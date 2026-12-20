@@ -3,7 +3,6 @@
 const $ = (query, el=document) => el.querySelector(query);
 const $$ = (query, el=document) => [...el.querySelectorAll(query)];
 const paths = {
-  wheat:'M12 22V8M12 9Q7 6 12 1Q17 6 12 9ZM12 14Q5 14 4 7Q11 8 12 14ZM12 14Q19 14 20 7Q13 8 12 14ZM12 20Q5 20 4 14Q10 14 12 20ZM12 20Q19 20 20 14Q14 14 12 20Z',
   female:'M18 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0M12 15v7m-3-3h6',
   male:'M15 14.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0M13.2 9.8L21 2m-7 0h7v7',
   art:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 17l5-5 3 3 5-6 5 6M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
@@ -28,15 +27,22 @@ const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBo
 const all = {
   f: Array.from({length:16},(_,i)=>'f'+String(i+1).padStart(2,'0')),
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
+  hf:['hf01','hf02'],
   h:['h01','h02','h03']
 };
-const seriesName = {f:'Female',m:'Male',h:'Halfling'};
+const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male'};
+const seriesOf = id => id.startsWith('hf') ? 'hf' : id[0];
 const references = {
   f:{pixels:727,middle:390,front:[0,861,419],side:[861,1194,1025],back:[1194,2061,1636]},
   m:{pixels:716,middle:371,front:[0,872,432.4],side:[872,1182,1025],back:[1182,2061,1630]},
+  hf:{pixels:721,middle:380.5,front:[0,850,399.8],side:[850,1184,1018],back:[1184,2061,1657]},
   h:{pixels:715,middle:380.5,front:[0,850,402.25],side:[850,1184,1022],back:[1184,2061,1641.1]}
 };
-const title = id => seriesName[id[0]]+' '+id.slice(1).replace(/^([12])$/, '0$1');
+function title(id){
+  const series=seriesOf(id);
+  const prefix={f:'Female ',m:'Male ',hf:'Halfling F',h:'Halfling M'};
+  return prefix[series]+id.slice(series.length).replace(/^([12])$/, '0$1');
+}
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(x,hi));
 const pressed = (el,state) => el.setAttribute('aria-pressed',String(state));
 const camera = () => ({yaw:0,pitch:0,anchor:0,x:0,y:0,zoom:1,focus:'body'});
@@ -54,7 +60,7 @@ const panes = [0,1].map(i=>{
   select.setAttribute('aria-label','Model '+name+' version');
   for(const [series,keys] of Object.entries(all)){
     const group=document.createElement('optgroup');
-    group.label=series==='h' ? 'Halfling · Male' : 'Noble · '+seriesName[series];
+    group.label=seriesName[series];
     for(const id of keys) group.append(new Option(title(id),id));
     select.append(group);
   }
@@ -77,8 +83,8 @@ for (const el of $$('i[data-icon]')) el.outerHTML=icon(el.dataset.icon);
 if (!document.fullscreenEnabled) $('#full').hidden=true;
 
 function commonSeries(){
-  const series=panes[0].id[0];
-  return series===panes[1].id[0] ? series : '';
+  const series=seriesOf(panes[0].id);
+  return series===seriesOf(panes[1].id) ? series : '';
 }
 function activate(p){
   active=p.i;
@@ -96,7 +102,7 @@ function updateControls(){
 async function choose(p,id){
   const serial=++p.serial;
   p.id=p.select.value=id;
-  const versions=all[id[0]];
+  const versions=all[seriesOf(id)];
   $('.label',p.el).textContent=title(id);
   $('.prev',p.el).disabled=id===versions[0];
   $('.next',p.el).disabled=id===versions.at(-1);
@@ -124,10 +130,10 @@ async function choose(p,id){
   }
 }
 function selectVersion(p,id){
-  const seriesChanged=p.id[0]!==id[0];
+  const seriesChanged=seriesOf(p.id)!==seriesOf(id);
   activate(p);
   choose(p,id);
-  if(commonSeries() || solo!==-1) switchReference(id[0]);
+  if(commonSeries() || solo!==-1) switchReference(seriesOf(id));
   if(seriesChanged && p.cam.focus) focus(p,p.cam.focus);
   sync(p);
 }
@@ -261,7 +267,7 @@ function paintArt(){
   const pixels=ranges.pixels;
   let k=Math.min(w/(end-start), (h-55)/img.height);
   if(!full) {
-    const width=view==='side' ? .75 : series==='h' ? 2.18 : 2.03;
+    const width=view==='side' ? .75 : series.startsWith('h') ? 2.18 : 2.03;
     const fit=isAuto ? Math.min(unit(p),(h-38)/2.03) : Math.min((h-38)/2.03,(w-24)/width);
     k=fit*1.88/pixels;
     if(isAuto)k*=cam.zoom;
@@ -293,7 +299,7 @@ function layout(){
 function toggleArt(){
   art.hidden=!art.hidden;
   if(!art.hidden){
-    $('#art-series').value=panes[active].id[0];
+    $('#art-series').value=seriesOf(panes[active].id);
     loadArt();
   }
   layout();
@@ -395,7 +401,7 @@ function interact(canvas,p){
 
 for(const p of panes){
   const at=s=>$(s,p.el);
-  const step=i=>{const list=all[p.id[0]];selectVersion(p,list[list.indexOf(p.id)+i])};
+  const step=i=>{const list=all[seriesOf(p.id)];selectVersion(p,list[list.indexOf(p.id)+i])};
   p.select.onchange=()=>selectVersion(p,p.select.value);
   p.el.onpointerdown=()=>{activate(p);draw()};
   at('.prev').onclick=()=>step(-1);
@@ -406,7 +412,7 @@ for(const p of panes){
   at('.solo').onclick=()=>{
     solo=solo===-1?p.i:-1;
     activate(p);
-    if(solo!==-1)switchReference(p.id[0]);
+    if(solo!==-1)switchReference(seriesOf(p.id));
     layout();
   };
   interact(p.canvas,p);
@@ -491,11 +497,12 @@ for(const p of panes)resize.observe(p.canvas);
 resize.observe($('canvas',art));
 layout();
 function openSeries(){
-  const halfling=location.hash==='#halfling';
-  $('#pose').value=halfling?'1':'0';
+  const series=location.hash==='#halfling-female'?'hf':location.hash==='#halfling'?'h':'f';
+  $('#pose').value=series.startsWith('h')?'1':'0';
   pose=Number($('#pose').value);
   $('#pose-label').textContent=$('#pose').selectedOptions[0].text;
-  showSeries(halfling?'h':'f');
+  showSeries(series);
+  if(series==='hf' && art.hidden)toggleArt();
 }
 window.addEventListener('hashchange',openSeries);
 openSeries();

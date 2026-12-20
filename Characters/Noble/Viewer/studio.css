@@ -110,12 +110,16 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   .label {min-width:0}
   .versions button:has(>svg:only-child){width:21px}
 }
-@media(max-width:1080px){
-  #series .race {display:none}
+@media(max-width:1180px){
+  #series button {padding:0 10px;gap:5px}
+  .brand span {display:none}
+}
+@media(max-width:960px){
+  #series .icon {display:none}
+  header {display:flex;justify-content:space-between}
 }
 @media(max-width:1000px){
   header {padding:0 15px;height:62px}
-  .brand span {display:none}
   .group {gap:4px}
   .group button,.group .picker {padding:0 7px;gap:5px}
   .seg button {padding:0 12px}
@@ -124,6 +128,9 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   .tools {display:flex;justify-content:space-between;gap:5px}
 }
 @media(max-width:800px){
+  #series button {font-size:12px;line-height:1.15}
+  #series .race {display:block;font-size:11px;color:var(--mute)}
+  #series button[aria-pressed=true] .race {color:var(--gold)}
   .tools {flex-wrap:wrap}
   .help {gap:13px;font-size:11px}
   #angles button {min-width:36px;padding:0 8px}
@@ -137,8 +144,8 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   .brand {gap:5px}
   .brand h1 {font-size:22px}
   .brand svg {width:27px}
-  #series button {padding:0 10px}
-  #series .icon,#full,.help {display:none}
+  #series button {padding:0 8px}
+  #full,.help {display:none}
   #concept {padding:0 8px;gap:4px;font-size:12px}
   #angles {order:4;flex-basis:100%}
   #angles button {flex:1;height:31px}
@@ -168,14 +175,13 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
 }
 @media(max-width:420px) {
   .brand svg {width:32px}
-  #series button {padding:0 7px;font-size:12px}
+  #series button {padding:0 6px}
   #concept span {display:none}
   .group .picker {padding:0 4px}
   .group .picker .icon:not(.glyph-down) {display:none}
 }
 @media(max-width:360px) {
   .brand {display:none}
-  header {grid-template-columns:auto 1fr}
 }
 @media(pointer:coarse) and (min-height:630px){.touch-help{display:block;font-size:11px;padding-top:7px}.help{display:none}}
 @media(max-height:600px){

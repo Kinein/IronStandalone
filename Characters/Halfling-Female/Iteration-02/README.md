@@ -1,6 +1,6 @@
 # Aldmere · Female Halfling 02
 
-[Open Female 02](Halfling-Female-02.blend) · [T-pose drawing](../../Concepts/Poses/v5/Halfling-Female.png) · [Female 01](../Iteration-01/)
+[Compare 01, 02 and the concept](../../Noble/Viewer/index.html#halfling-female) · [Open Female 02](Halfling-Female-02.blend) · [T-pose drawing](../../Concepts/Poses/v5/Halfling-Female.png) · [Female 01](../Iteration-01/)
 
 Frame **17** matches the smiling T-pose in the v5 drawing retained through v8. This pass reshapes the nose, smile, ear folds and jawline, separates the shoulders from the upper arms, and refines the knees, calves and feet. The shoulder straps and gold-trimmed shorts follow the revised contours.
 

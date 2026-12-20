@@ -38,7 +38,7 @@ const Noble = (() => {
   }
 
   async function model(key) {
-    const {count, triangles, texture, skin, data, planes, details=[]} = await source(key);
+    const {count, triangles, texture, skin, data, planes, facePaint, details=[]} = await source(key);
     const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const [buffer,...images] = await Promise.all([
@@ -84,7 +84,7 @@ const Noble = (() => {
       }
       return {indices, vertex};
     });
-    return {poses, images, count, triangles, planeOffset, planes};
+    return {poses, images, count, triangles, planeOffset, planes, facePaint};
   }
 
   const vs = `#version 300 es
@@ -126,6 +126,7 @@ const Noble = (() => {
     in float weight, ao;
     flat in int mat;
     uniform sampler2D silk, skin, wheat, iris, freckles;
+    uniform vec4 facePaint; // pigment map origin in drawing pixels, pigment gain, iris gamma
     uniform float planeStrength;
     uniform bool clay;
     out vec4 pixel;
@@ -135,15 +136,15 @@ const Noble = (() => {
       vec3 base = linearColor(vColor);
       float cloth = 0.;
       if (mat==9) {
-        vec2 face = (tex * vec2(2061.,763.) - vec2(338.25,10.)) / vec2(128.,160.);
+        vec2 face = (tex * vec2(2061.,763.) - facePaint.xy) / vec2(128.,160.);
         base = mix(base,linearColor(texture(skin,tex).rgb),weight);
-        base *= linearColor(texture(freckles,face).rgb);
+        base *= linearColor(texture(freckles,face).rgb) * facePaint.z;
       } else if (mat==10 || mat==11) {
         vec2 weave = (tex-.5)*16.;
         base = linearColor(mat==10 ? texture(silk,weave).rgb : texture(wheat,weave).rgb);
         cloth = 1.;
       } else if (mat==12) {
-        base = linearColor(texture(iris,tex).rgb);
+        base = pow(linearColor(texture(iris,tex).rgb),vec3(facePaint.w));
       } else if (mat==13) {
         cloth = 1.;
       } else if (mat==8 && tex.x>0.) {
@@ -227,13 +228,14 @@ const Noble = (() => {
         if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       }
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-      this.u = Object.fromEntries(['orbit','projection','pan','clay','planeStrength'].map(k=>[k,gl.getUniformLocation(program,k)]));
+      this.u = Object.fromEntries(['orbit','projection','pan','clay','planeStrength','facePaint'].map(k=>[k,gl.getUniformLocation(program,k)]));
     }
     set(asset) {
       const {gl}=this;
       this.mesh=asset;
       this.pose=-1;
       gl.uniform1f(this.u.planeStrength,asset.planes ?? 0);
+      gl.uniform4fv(this.u.facePaint,asset.facePaint ?? [338.25,10,1,1]);
       for (const [unit, sampler] of this.samplers.entries()) {
         gl.activeTexture(gl.TEXTURE0+unit);
         const img=asset.images[unit];

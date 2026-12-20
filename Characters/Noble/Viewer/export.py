@@ -171,13 +171,19 @@ def unpack_mesh(obj, key, appearance, planes):
             kind = 9
             glaze = read(m.color_attributes['Glaze'].data, 'color', 4)
             strength = glaze[:, 3]
-        elif obj.name.startswith(('Shorts', 'Waistband')):
-            kind = 10 if obj.name.startswith('Shorts') else 11
+        elif obj.name.startswith(('Shorts', 'Bodice', 'Waistband', 'Underband')):
+            kind = 10 if obj.name.startswith(('Shorts', 'Bodice')) else 11
+            if np.max(np.abs(uv)) > 8:
+                # The female waistband spans 18 repeats. Shift whole polygons
+                # by integer tiles so interpolation across each face is intact.
+                starts = read(m.polygons, 'loop_start', 1, 'i').ravel()
+                sizes = read(m.polygons, 'loop_total', 1, 'i').ravel()
+                uv -= np.repeat(np.rint(uv[starts] / 8) * 8, sizes, axis=0)
             assert np.max(np.abs(uv)) <= 8
             uv = uv/16 + .5
         elif obj.name.startswith('Eyes') and layer:
             kind = 12
-        elif obj.name.startswith('Piping'):
+        elif obj.name.startswith(('Piping', 'Shoulder tape')):
             kind = 13
     elif obj.name.startswith('01'):
         if 'Silk' in m.uv_layers:
@@ -233,7 +239,11 @@ def unpack_mesh(obj, key, appearance, planes):
         colors = (surface(m, loop, key.startswith('f')) if obj.name.startswith('01')
                   else read(m.color_attributes['Color'].data, 'color', 4)[:, :3])[split]
     color_bytes = np.rint(np.clip(colors, 0, 1)**(1/2.2)*255).astype('u1')
-    extra = np.column_stack((color_bytes, np.full(len(split), kind, 'B'),
+    kinds = np.full(len(split), kind, 'B')
+    if halfling and obj.name.startswith('Bodice'):
+        # The same mesh carries both repeating checks and solid neckline binding.
+        kinds[slots[first] == 1] = 13
+    extra = np.column_stack((color_bytes, kinds,
                              np.rint(strength[split].clip(0, 1)*255).astype('B')))
     if planes:
         # Carry rest-space projections across both poses. Eyes, lashes and brows
@@ -322,8 +332,9 @@ def export(key, path):
             image = next(im for im in bpy.data.images if im.name.startswith(prefix))
             return shared_texture(image, 'halfling')
 
-        image_asset(next(i for i in bpy.data.images if i.name.startswith('Reference')), 'art-h')
-        name, skin = layer('Shirting'), 'art-h'
+        skin = 'art-hf' if key.startswith('hf') else 'art-h'
+        image_asset(next(i for i in bpy.data.images if i.name.startswith('Reference')), skin)
+        name = layer('Shirting')
         details = [layer(tag) for tag in ('Embroidery', 'Eyes', 'Pigment')]
     else:
         garment = body if baked else next(o for o in objs if o.name.startswith('Royal'))
@@ -334,6 +345,16 @@ def export(key, path):
     asset = dict(count=len(p), triangles=len(tri), texture=name, data=b64encode(packed).decode())
     if details:
         asset['details'] = details
+        if key.startswith('hf'):
+            # The female face is centered at x=399.8 on v5. Her pigment map
+            # uses a gain after sampling, and 02 adds gamma to the iris.
+            nodes = body.data.materials[0].node_tree.nodes
+            gain = next(n.inputs['Scale'].default_value for n in nodes
+                        if n.type == 'VECT_MATH' and n.operation == 'SCALE')
+            eyes = next(o for o in objs if o.name.startswith('Eyes') and o.data.uv_layers.active)
+            gamma = next((n.inputs[1].default_value for n in eyes.data.materials[0].node_tree.nodes
+                          if n.type == 'GAMMA'), 1.)
+            asset['facePaint'] = [399.8 - 64, 10, round(gain, 4), round(gamma, 4)]
     if planes:
         assert baked and not skin
         skin = 'planes-' + key
@@ -349,6 +370,8 @@ def export(key, path):
 def build():
     requested = set(sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else set()
     paths = {
+        'hf01': CHARACTERS/'Halfling-Female/Iteration-01/Halfling-Female-01.blend',
+        'hf02': CHARACTERS/'Halfling-Female/Iteration-02/Halfling-Female-02.blend',
         'h01': CHARACTERS/'Halfling-Male/Iteration-01/Halfling-Male-01.blend',
         'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',
