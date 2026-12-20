@@ -208,7 +208,13 @@ def unpack_mesh(obj, key, appearance, planes):
 
     uv = np.rint(uv.clip(0, 1) * 65535).astype('<u2')
     codes = (loop.astype('uint64') << 32) + (uv[:, 0].astype('uint64') << 16) + uv[:, 1]
-    if halfling and len(m.materials) > 1:
+    has_layer = halfling and 'Basewear' in m.uv_layers
+    if has_layer:
+        # Split on seams in either UV set, in the same order in both poses.
+        layer = read(m.uv_layers['Basewear'].data, 'uv', 2)
+        layer = np.rint(layer.clip(0, 1) * 65535).astype('<u2')
+        codes = np.rec.fromarrays([codes, layer[:, 0], layer[:, 1]])
+    elif halfling and len(m.materials) > 1:
         slots = np.repeat(read(m.polygons, 'material_index', 1, 'i').ravel(),
                           read(m.polygons, 'loop_total', 1, 'i').ravel())
         codes |= slots.astype('uint64') << 48
@@ -255,6 +261,10 @@ def unpack_mesh(obj, key, appearance, planes):
         if kind == 1:
             coords[:] = np.rint(attribute(m, 'Plane coordinates')[split].clip(0, 1)*65535)
             weights[:] = np.rint(attribute(m, 'Plane weights')[split].clip(0, 1)*255)
+        elif has_layer:
+            # The halfling uses the optional projection buffer for its second UV set.
+            coords[:, :2] = layer[first]
+            extra[np.any(coords[:, :2], axis=1), 3] = 14
         return p, n, tris, extra, uv[first], coords, weights
     return p, n, tris, extra, uv[first]
 
@@ -307,7 +317,8 @@ def export(key, path):
     baked = 'Silk' in body.data.uv_layers
     skin = bake_skin(body, sc, key) if key in {'mB8', 'mB9', 'mB10', 'mB11', 'mB12', 'mB13'} else None
     first = 1 if key in ('m1', 'm2', 'mB', 'mB2') else 17
-    planes = 'Plane coordinates' in body.data.attributes
+    basewear = 'Basewear' in body.data.uv_layers
+    planes = basewear or 'Plane coordinates' in body.data.attributes
     p, n, tri, colors, uv, *projection = pose(sc, objs, key, first, True, planes)
     q, normal, standing = pose(sc, objs, key, 41, False)
     assert q.shape == p.shape and standing.shape == tri.shape and len(p) < 65535
@@ -336,7 +347,11 @@ def export(key, path):
 
         skin = 'art-hf' if key.startswith('hf') else 'art-h'
         image_asset(next(i for i in bpy.data.images if i.name.startswith('Reference')), skin)
-        name = layer('Shirting')
+        if basewear:
+            nodes = body.data.materials[0].node_tree.nodes
+            name = shared_texture(nodes['Painted layer'].image, 'halfling')
+        else:
+            name = layer('Shirting')
         details = [layer(tag) for tag in ('Embroidery', 'Eyes', 'Pigment')]
     else:
         garment = body if baked else next(o for o in objs if o.name.startswith('Royal'))
@@ -357,7 +372,9 @@ def export(key, path):
             gamma = next((n.inputs[1].default_value for n in eyes.data.materials[0].node_tree.nodes
                           if n.type == 'GAMMA'), 1.)
             asset['facePaint'] = [399.8 - 64, 10, round(gain, 4), round(gamma, 4)]
-    if planes:
+    if basewear:
+        asset['planes'] = 0
+    elif planes:
         assert baked and not skin
         skin = 'planes-' + key
         nodes = body.data.materials[0].node_tree.nodes
@@ -378,6 +395,7 @@ def build():
         'hf04': CHARACTERS/'Halfling-Female/Iteration-04/Halfling-Female-04.blend',
         'hf05': CHARACTERS/'Halfling-Female/Iteration-05/Halfling-Female-05.blend',
         'hf06': CHARACTERS/'Halfling-Female/Iteration-06/Halfling-Female-06.blend',
+        'hf07': CHARACTERS/'Halfling-Female/Iteration-07/Halfling-Female-07.blend',
         'h01': CHARACTERS/'Halfling-Male/Iteration-01/Halfling-Male-01.blend',
         'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',
