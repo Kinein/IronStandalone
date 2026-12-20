@@ -135,10 +135,16 @@ const Noble = (() => {
       vec4 pattern = texture(silk,tex);
       vec3 base = linearColor(vColor);
       float cloth = 0.;
-      if (mat==9) {
+      bool halflingSkin = mat==9 || mat==14;
+      if (halflingSkin) {
         vec2 face = (tex * vec2(2061.,763.) - facePaint.xy) / vec2(128.,160.);
         base = mix(base,linearColor(texture(skin,tex).rgb),weight);
         base *= linearColor(texture(freckles,face).rgb) * facePaint.z;
+        if (mat==14) {
+          vec4 layer = texture(silk,planeUV.xy);
+          cloth = layer.a;
+          base = mix(base,linearColor(layer.rgb),cloth);
+        }
       } else if (mat==10 || mat==11) {
         vec2 weave = (tex-.5)*16.;
         base = linearColor(mat==10 ? texture(silk,weave).rgb : texture(wheat,weave).rgb);
@@ -181,7 +187,7 @@ const Noble = (() => {
       float shade = (.36 + .05*n.y + .655*keyLight + .20*bounce);
       if(clay) shade = .21 + .69*keyLight + .19*bounce + .105*n.y;
       // The baked skin carries the shadow planes from the painted material.
-      if((mat==8 || mat==9) && !clay) shade=mix(shade,1.,.28);
+      if((mat==8 || halflingSkin) && !clay) shade=mix(shade,1.,.28);
       vec3 light = vec3(shade) + vec3(.08,.11,.15)*rim;
       vec3 shaded = base*light*(1.-edge*.35);
       float spec = pow(max(0.,dot(n,normalize(key+vec3(0,0,1)))),32.);
@@ -191,7 +197,7 @@ const Noble = (() => {
         shaded = base*(.88+.23*keyLight) + vec3(glint);
       }
       if(mat==12 && !clay) shaded = base*(.93+.18*keyLight);
-      float contact = (mat==8 && !clay) ? .73 : (mat==9 || mat==12) && !clay ? .48 : 1.;
+      float contact = (mat==8 && !clay) ? .73 : (halflingSkin || mat==12) && !clay ? .48 : 1.;
       shaded *= 1.-min(ao,.98)*contact*vec3(.67,.74,.83);
       pixel = vec4(pow(max(shaded,vec3(0)),vec3(1./2.2)),1.);
     }`;
@@ -239,7 +245,7 @@ const Noble = (() => {
       for (const [unit, sampler] of this.samplers.entries()) {
         gl.activeTexture(gl.TEXTURE0+unit);
         const img=asset.images[unit];
-        const repeat=sampler==='wheat' || (unit===0 && asset.images.length>2);
+        const repeat=sampler==='wheat' || (unit===0 && asset.images.length>2 && !asset.planeOffset);
         const wrap=repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
