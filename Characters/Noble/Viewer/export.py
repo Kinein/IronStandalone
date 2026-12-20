@@ -377,6 +377,7 @@ def build():
         'hf03': CHARACTERS/'Halfling-Female/Iteration-03/Halfling-Female-03.blend',
         'hf04': CHARACTERS/'Halfling-Female/Iteration-04/Halfling-Female-04.blend',
         'hf05': CHARACTERS/'Halfling-Female/Iteration-05/Halfling-Female-05.blend',
+        'hf06': CHARACTERS/'Halfling-Female/Iteration-06/Halfling-Female-06.blend',
         'h01': CHARACTERS/'Halfling-Male/Iteration-01/Halfling-Male-01.blend',
         'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',
