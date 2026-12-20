@@ -372,6 +372,7 @@ def build():
     paths = {
         'hf01': CHARACTERS/'Halfling-Female/Iteration-01/Halfling-Female-01.blend',
         'hf02': CHARACTERS/'Halfling-Female/Iteration-02/Halfling-Female-02.blend',
+        'hf03': CHARACTERS/'Halfling-Female/Iteration-03/Halfling-Female-03.blend',
         'h01': CHARACTERS/'Halfling-Male/Iteration-01/Halfling-Male-01.blend',
         'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',

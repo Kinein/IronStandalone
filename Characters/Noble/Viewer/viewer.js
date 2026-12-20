@@ -27,7 +27,7 @@ const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBo
 const all = {
   f: Array.from({length:16},(_,i)=>'f'+String(i+1).padStart(2,'0')),
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
-  hf:['hf01','hf02'],
+  hf:['hf01','hf02','hf03'],
   h:['h01','h02','h03']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male'};
@@ -45,7 +45,7 @@ function title(id){
 }
 const clamp = (x,lo,hi) => Math.max(lo,Math.min(x,hi));
 const pressed = (el,state) => el.setAttribute('aria-pressed',String(state));
-const camera = () => ({yaw:0,pitch:0,anchor:0,x:0,y:0,zoom:1,focus:'body'});
+const camera = () => ({yaw:0,pitch:0,anchor:0,pivotX:0,x:0,y:0,zoom:1,focus:'body'});
 const main=$('main'), art=$('#art'), drawing=$('#drawing');
 let pose=0, linked=true, clay=false, active=1, solo=-1;
 let artZoom=1, artX=0, artY=0, artImage=null, artSerial=0;
@@ -91,11 +91,13 @@ function activate(p){
   for (const q of panes) q.el.classList.toggle('active',!linked && p===q && solo===-1);
   updateControls();
 }
+const angleOf = button => Number(button.dataset.angle)*Math.PI/180;
+const pitchOf = button => Number(button.dataset.pitch || 0)*Math.PI/180;
 function updateControls(){
   const c=panes[active].cam;
   for(const b of $$('#series button')) pressed(b,b.dataset.series===commonSeries());
   for(const b of $$('#angles button'))
-    pressed(b,Math.cos(c.yaw-Number(b.dataset.angle)*Math.PI/180)>.99999 && Math.abs(c.pitch)<.005);
+    pressed(b,Math.cos(c.yaw-angleOf(b))>.99999 && Math.abs(c.pitch-pitchOf(b))<.005);
   $('#focus').value=c.focus;
   $('#focus-label').textContent=$('#focus').selectedOptions[0]?.text || 'Custom';
 }
@@ -146,9 +148,9 @@ function unit(p){
 }
 function scale(p){return unit(p)*p.cam.zoom}
 // Keep a close-up anchored as the camera tilts. Orbit about the model's
-// centerline, except for a framed hand which has its own off-axis pivot.
+// centerline, except for an arm or hand which has its own off-axis pivot.
 function orbit(c,yaw,pitch){
-  const x = c.focus==='hand' ? c.handX : 0;
+  const x = c.focus ? c.pivotX : 0;
   const y = c.anchor;
   const projectedY=(a,b)=>Math.cos(b)*y+Math.sin(b)*Math.sin(a)*x;
   c.x+=x*(Math.cos(c.yaw)-Math.cos(yaw));
@@ -161,14 +163,16 @@ function focus(p,name){
   const regions=p.id.startsWith('h') ? {
     body:[2.03,pose?2.18:1.24,0],head:[.48,.55,.734],
     chest:[.53,1.04,.43],torso:[.80,.96,.275],hips:[.61,.86,-.157],legs:[1.02,.92,-.48],
+    arm:pose?[.43,.93,.46,.56]:[.86,.52,.205,.374],
     feet:[.39,.94,-.79],hand:pose?[.39,.51,.46,.86]:[.53,.47,-.095,.466]
   } : {
     body:[2.03,pose?2.03:.81,0],head:[.405,.52,.814],
     chest:[.408,.507,.58],torso:[.86,.8,.405],hips:[.64,.72,.03],legs:[1.34,.66,-.337],
+    arm:pose?[.41,.94,.55,.55]:[.93,.48,.25,.27],
     feet:[.39,.78,-.815],hand:pose?[.36,.42,.535,.811]:[.4,.4,-.085,.282]
   };
   const [height,width,y,x=0]=regions[name];
-  c.handX=x;
+  c.pivotX=x;
   c.anchor=y;
   c.x=-x*Math.cos(c.yaw);
   c.y=-y*Math.cos(c.pitch)-x*Math.sin(c.pitch)*Math.sin(c.yaw);
@@ -371,7 +375,7 @@ function interact(canvas,p){
       c.focus='';
       if(Math.abs(c.pitch)<.7)c.anchor=clamp(-c.y/Math.cos(c.pitch),-.93,.93);
     } else {
-      orbit(c,c.yaw+dx*.009,clamp(c.pitch+dy*.008,-1.54,1.54));
+      orbit(c,c.yaw+dx*.009,clamp(c.pitch+dy*.008,-Math.PI/2,Math.PI/2));
     }
     sync(p);
   };
@@ -393,7 +397,7 @@ function interact(canvas,p){
     if(x||y) {
       e.preventDefault();
       if(e.shiftKey){p.cam.x+=x*24/scale(p);p.cam.y-=y*24/scale(p);p.cam.focus=''}
-      else orbit(p.cam,p.cam.yaw+x*Math.PI/12,clamp(p.cam.pitch+y*Math.PI/12,-1.54,1.54));
+      else orbit(p.cam,p.cam.yaw+x*Math.PI/12,clamp(p.cam.pitch+y*Math.PI/12,-Math.PI/2,Math.PI/2));
       sync(p);
     }
   };
@@ -430,7 +434,7 @@ for(const button of $$('#series button')){
 for(const button of $$('#angles button')){
   button.onclick=()=>{
     const p=panes[active];
-    orbit(p.cam,Number(button.dataset.angle)*Math.PI/180,0);
+    orbit(p.cam,angleOf(button),pitchOf(button));
     sync(p);
   };
 }
