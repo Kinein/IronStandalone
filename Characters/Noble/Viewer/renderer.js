@@ -135,12 +135,16 @@ const Noble = (() => {
       vec4 pattern = texture(silk,tex);
       vec3 base = linearColor(vColor);
       float cloth = 0.;
-      bool halflingSkin = mat==9 || mat==14 || mat==15;
-      if (halflingSkin) {
+      bool paintedSkin = mat==9 || mat==14 || mat==15 || mat==16;
+      if (paintedSkin) {
         vec2 face = (tex * vec2(2061.,763.) - facePaint.xy) / vec2(128.,160.);
         base = mix(base,linearColor(texture(skin,tex).rgb),weight);
         base *= linearColor(texture(freckles,face).rgb) * facePaint.z;
-        if (mat==14) {
+        if (mat==16) {
+          // Human skin details use the texture slot otherwise used for embroidery.
+          vec4 accent = texture(wheat,planeUV.xy);
+          base = mix(base,linearColor(accent.rgb),accent.a);
+        } else if (mat==14) {
           vec4 layer = texture(silk,planeUV.xy);
           cloth = layer.a;
           base = mix(base,linearColor(layer.rgb),cloth);
@@ -187,7 +191,7 @@ const Noble = (() => {
       float shade = (.36 + .05*n.y + .655*keyLight + .20*bounce);
       if(clay) shade = .21 + .69*keyLight + .19*bounce + .105*n.y;
       // The baked skin carries the shadow planes from the painted material.
-      if((mat==8 || halflingSkin) && !clay) shade=mix(shade,1.,.28);
+      if((mat==8 || paintedSkin) && !clay) shade=mix(shade,1.,.28);
       vec3 light = vec3(shade) + vec3(.08,.11,.15)*rim;
       vec3 shaded = base*light*(1.-edge*.35);
       float spec = pow(max(0.,dot(n,normalize(key+vec3(0,0,1)))),32.);
@@ -197,7 +201,7 @@ const Noble = (() => {
         shaded = base*(.88+.23*keyLight) + vec3(glint);
       }
       if(mat==12 && !clay) shaded = base*(.93+.18*keyLight);
-      float contact = (mat==8 && !clay) ? .73 : (halflingSkin || mat==12) && !clay ? .48 : 1.;
+      float contact = (mat==8 && !clay) ? .73 : (paintedSkin || mat==12) && !clay ? .48 : 1.;
       shaded *= 1.-min(ao,.98)*contact*vec3(.67,.74,.83);
       pixel = vec4(pow(max(shaded,vec3(0)),vec3(1./2.2)),1.);
     }`;

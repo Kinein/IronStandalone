@@ -208,12 +208,21 @@ def unpack_mesh(obj, key, appearance, planes):
 
     uv = np.rint(uv.clip(0, 1) * 65535).astype('<u2')
     codes = (loop.astype('uint64') << 32) + (uv[:, 0].astype('uint64') << 16) + uv[:, 1]
-    has_layer = painted and 'Basewear' in m.uv_layers
+    garment = m.uv_layers.get('Basewear')
+    accents = m.uv_layers.get('Accents')
+    has_layer = painted and (garment is not None or accents is not None)
     if has_layer:
-        # Split on seams in either UV set, in the same order in both poses.
-        layer = read(m.uv_layers['Basewear'].data, 'uv', 2)
+        # The two paintings occupy disjoint faces. Carry one extra UV per
+        # corner and split at the boundaries in exactly the same order in both poses.
+        layer = read(garment.data, 'uv', 2) if garment else np.zeros_like(uv)
+        detail = np.zeros(len(loop), bool)
+        if accents:
+            marks = read(accents.data, 'uv', 2)
+            detail = np.any(marks != 0, axis=1)
+            assert np.all(np.ptp(detail[triangles].astype(int), axis=1) == 0)
+            layer[detail] = marks[detail]
         layer = np.rint(layer.clip(0, 1) * 65535).astype('<u2')
-        codes = np.rec.fromarrays([codes, layer[:, 0], layer[:, 1]])
+        codes = np.rec.fromarrays([codes, layer[:, 0], layer[:, 1], detail])
     elif painted and len(m.materials) > 1:
         slots = np.repeat(read(m.polygons, 'material_index', 1, 'i').ravel(),
                           read(m.polygons, 'loop_total', 1, 'i').ravel())
@@ -258,16 +267,17 @@ def unpack_mesh(obj, key, appearance, planes):
         # share the buffer but have no contribution from the skin material.
         coords = np.zeros((len(split), 3), '<u2')
         weights = np.zeros((len(split), 3), 'u1')
-        # Keep the newer skin smooth. Only painted clothing samples the atlas.
-        if (key == 'hf12' and has_layer) or (key in ('hf13', 'hu01') and kind == 9):
+        # Keep the newer skin smooth outside the two painted regions.
+        if (key == 'hf12' and has_layer) or (key in ('hf13', 'hu01', 'hu02') and kind == 9):
             extra[:, 3] = 15
         if kind == 1:
             coords[:] = np.rint(attribute(m, 'Plane coordinates')[split].clip(0, 1)*65535)
             weights[:] = np.rint(attribute(m, 'Plane weights')[split].clip(0, 1)*255)
         elif has_layer:
-            # Reuse the optional projection buffer for the garment UVs.
+            # Reuse the projection buffer for the garment or accent UVs.
             coords[:, :2] = layer[first]
             extra[np.any(coords[:, :2], axis=1), 3] = 14
+            extra[detail[first], 3] = 16
         return p, n, tris, extra, uv[first], coords, weights
     return p, n, tris, extra, uv[first]
 
@@ -350,8 +360,11 @@ def export(key, path):
         nodes = body.data.materials[0].node_tree.nodes
         name = shared_texture(nodes['Painted layer'].image, 'human')
         iris = next(i for i in bpy.data.images if i.name.startswith('Eyes'))
-        # Share the halfling iris without embroidery or freckles.
-        details = [None, shared_texture(iris, 'halfling')]
+        if 'Accents' in nodes:
+            details = [shared_texture(nodes['Accents'].image, 'human'),
+                       shared_texture(iris, 'human')]
+        else:
+            details = [None, shared_texture(iris, 'halfling')]
     elif key.startswith('h'):
         def layer(prefix):
             image = next(im for im in bpy.data.images if im.name.startswith(prefix))
@@ -417,6 +430,7 @@ def build():
         'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',
         'hu01': CHARACTERS/'Human-Male/Iteration-01/Human-Male-01.blend',
+        'hu02': CHARACTERS/'Human-Male/Iteration-02/Human-Male-02.blend',
         'm1': CHARACTERS/'Noble-Male/Iteration-01/Noble-Male-01.blend',
         'm2': CHARACTERS/'Noble-Male/Noble-Male.blend',
     }
