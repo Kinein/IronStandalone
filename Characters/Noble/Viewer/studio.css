@@ -110,11 +110,11 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   .label {min-width:0}
   .versions button:has(>svg:only-child){width:21px}
 }
-@media(max-width:1310px){
+@media(max-width:1470px){
   #series button {padding:0 10px;gap:5px}
   .brand span {display:none}
 }
-@media(max-width:1050px){
+@media(max-width:1160px){
   #series .icon {display:none}
   header {display:flex;justify-content:space-between}
 }
@@ -127,7 +127,7 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   footer {padding:10px 12px}
   .tools {display:flex;justify-content:space-between;gap:5px}
 }
-@media(max-width:900px){
+@media(max-width:970px){
   #series button {font-size:12px;line-height:1.15}
   #series .race {display:block;font-size:11px;color:var(--mute)}
   #series button[aria-pressed=true] .race {color:var(--gold)}
@@ -139,12 +139,16 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   #clay span,#link span {display:none}
   .right {gap:4px}
 }
+@media(max-width:760px){
+  #series button {padding:0 6px}
+  #concept span {display:none}
+}
 @media(max-width:650px){
   header {padding:0 9px;height:54px}
   .brand {gap:5px}
   .brand h1 {font-size:22px}
   .brand svg {width:27px}
-  #series button {padding:0 8px}
+  #series button {padding:0 5px}
   #full,.help {display:none}
   #concept {padding:0 8px;gap:4px;font-size:12px}
   #angles {order:4;flex-basis:100%}
@@ -170,18 +174,24 @@ footer {padding:14px 20px 12px;border-top:1px solid var(--line)}
   .art-controls {bottom:6px}
   #swap:has(>svg:only-child) {width:29px;height:29px}
 }
-@media(max-width:520px) {
+@media(max-width:570px) {
   .brand h1 {display:none}
 }
-@media(max-width:420px) {
+@media(max-width:480px) {
   .brand svg {width:32px}
   #series button {padding:0 4px}
   #concept span {display:none}
   .group .picker {padding:0 4px}
   .group .picker .icon:not(.glyph-down) {display:none}
 }
-@media(max-width:375px) {
+@media(max-width:435px) {
   .brand {display:none}
+}
+@media(max-width:390px) {
+  #series button {padding:0 3px;font-size:11px}
+  #series .race {font-size:10px}
+  header {padding:0 4px}
+  #concept {padding:0 5px}
 }
 @media(pointer:coarse) and (min-height:630px){.touch-help{display:block;font-size:11px;padding-top:7px}.help{display:none}}
 @media(max-height:600px){

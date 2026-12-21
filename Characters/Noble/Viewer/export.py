@@ -355,7 +355,7 @@ def export(key, path):
     details = None
     if key.startswith('hu'):
         assert basewear and len(tri) <= 30000
-        skin = 'art-hu'
+        skin = 'art-huf' if key.startswith('huf') else 'art-hu'
         image_asset(next(i for i in bpy.data.images if i.name.startswith('Reference')), skin)
         nodes = body.data.materials[0].node_tree.nodes
         name = shared_texture(nodes['Painted layer'].image, 'human')
@@ -429,6 +429,7 @@ def build():
         'h01': CHARACTERS/'Halfling-Male/Iteration-01/Halfling-Male-01.blend',
         'h02': CHARACTERS/'Halfling-Male/Iteration-02/Halfling-Male-02.blend',
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',
+        'huf01': CHARACTERS/'Human-Female/Iteration-01/Human-Female-01.blend',
         'hu01': CHARACTERS/'Human-Male/Iteration-01/Human-Male-01.blend',
         'hu02': CHARACTERS/'Human-Male/Iteration-02/Human-Male-02.blend',
         'hu03': CHARACTERS/'Human-Male/Iteration-03/Human-Male-03.blend',
