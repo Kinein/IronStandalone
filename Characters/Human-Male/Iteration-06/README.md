@@ -2,7 +2,7 @@
 
 [Open in Blender](Human-Male-06.blend) · [Compare arms in clay](../../Noble/Viewer/index.html#human-arm) · [Compare the face](../../Noble/Viewer/index.html#human-face) · [Source sheet](../../Concepts/Poses/v6/Human-Male.png)
 
-The arm link opens [05](../Iteration-05/) on the left, **06** in the middle and the v6 concept on the right. Keep the cameras linked. Press **G** to switch between clay and painted surfaces.
+In the arm comparison, choose [Human M05](../Iteration-05/) on the left and **Human M06** in the middle. Keep the cameras linked to compare both with the v6 concept on the right. Press **G** to switch between clay and painted surfaces.
 
 | View | What to look for |
 | --- | --- |

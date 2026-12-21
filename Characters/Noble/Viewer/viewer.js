@@ -29,7 +29,7 @@ const all = {
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
   hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10','hf12','hf13'],
   h:['h01','h02','h03'],
-  hu:['hu01','hu02','hu03','hu04','hu05','hu06']
+  hu:['hu01','hu02','hu03','hu04','hu05','hu06','hu07']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male',hu:'Human Male'};
 const seriesOf = id => id.startsWith('hu') || id.startsWith('hf') ? id.slice(0,2) : id[0];
@@ -429,8 +429,7 @@ for(const p of panes){
   interact(p.canvas,p);
 }
 interact($('canvas',art),null);
-function showSeries(series){
-  const versions=all[series];
+function showSeries(series,versions=all[series]){
   const single=versions.length===1;
   panes.forEach((p,i)=>choose(p,versions.at(i-2) ?? versions[0]));
   if(single){
@@ -442,7 +441,7 @@ function showSeries(series){
     layout();
   }
   switchReference(series);
-  if(series==='hu' && art.hidden)toggleArt();
+  if(series==='hu' && art.hidden===Boolean(pose))toggleArt();
   for(const p of panes) if(!p.el.hidden && p.cam.focus) focus(p,p.cam.focus);
   sync(panes[active]);
 }
@@ -525,19 +524,22 @@ for(const p of panes)resize.observe(p.canvas);
 resize.observe($('canvas',art));
 layout();
 function openSeries(){
-  const standing=location.hash==='#halfling-female-relaxed';
-  const series=standing ? 'hf' : ({
-    '#human':'hu', '#human-face':'hu', '#human-arm':'hu', '#halfling-female':'hf', '#halfling':'h'
-  }[location.hash] ?? 'f');
+  const view=location.hash;
+  const standing=view==='#human-relaxed' || view==='#halfling-female-relaxed';
+  const series={
+    '#human':'hu', '#human-face':'hu', '#human-arm':'hu', '#human-relaxed':'hu',
+    '#halfling-female':'hf', '#halfling-female-relaxed':'hf', '#halfling':'h'
+  }[view] ?? 'f';
   $('#pose').value=series.startsWith('h') && !standing?'1':'0';
   pose=Number($('#pose').value);
   $('#pose-label').textContent=$('#pose').selectedOptions[0].text;
-  showSeries(series);
-  if(location.hash==='#human-face' || location.hash==='#human-arm'){
-    const arm=location.hash==='#human-arm';
-    clay=arm;
+  // Keep the face study on the two versions with different temple shading.
+  showSeries(series,view==='#human-face' ? ['hu05','hu06'] : all[series]);
+  if(series==='hu'){
+    clay=view==='#human-arm';
     pressed($('#clay'),clay);
-    for(const p of panes)focus(p,arm?'arm':'head');
+    const region=clay?'arm':view==='#human-face'?'head':'body';
+    for(const p of panes)focus(p,region);
     centerArt();
     sync(panes[active]);
   }

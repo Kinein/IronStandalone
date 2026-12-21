@@ -6,11 +6,13 @@ Browse the [race concept gallery](../../Concepts/index.html) to compare drawings
 
 The viewer opens with Noble Female 15 and 16 side by side. **Noble Male** loads B12 and B13. Use the menu above either model to compare any pair. The arrows step through versions in the same series. The middle button swaps the two panes.
 
-[Compare Human Male 05 and 06 in clay with the v6 drawing](index.html#human-arm). Start in **Front** for the biceps and forearm, then choose **Back** for the triceps. Select **Chest** and **¾** to see how the ribs meet the waist. Toggle **Clay** off to check the shading.
+[Compare Human Male 06 and 07 at rest](index.html#human-relaxed). Choose **Front** for the narrower elbow spacing, then **¾** or **Side** for the wrists and hands. The drawing is hidden in this view because it shows the T-pose.
+
+[Compare the upper arms in clay with the v6 drawing](index.html#human-arm). Use **Front** and **Top** to see the smaller biceps on 07. For the rib cage and forearm study, choose **Human M05** and **Human M06**. Toggle **Clay** off to check the shading.
 
 [Open the Human Male face comparison](index.html#human-face). Turn from **Front** toward **Side** to check the skin at the temple and in front of the ear. For the smile and chin study, choose **Human M04** on the left and **Human M05** in the middle.
 
-[Open the full Human Male T-pose](index.html#human). With **Hand** selected, drag upward from the front view to see the palm. Use **Legs** and **Feet** for the knees, calves, arches and toes. All six versions use 29,898 triangles with charcoal shorts painted on the body.
+[Open the full Human Male T-pose](index.html#human). With **Hand** selected, drag upward from the front view to see the palm. Use **Legs** and **Feet** for the knees, calves, arches and toes. All seven versions use 29,898 triangles with charcoal shorts painted on the body.
 
 [Compare F12 and F13 with the v5 drawing](index.html#halfling-female). F13 reduces the visible character from 95,936 to **30,000 triangles**. Choose **Face** and rotate from **Front** to **¾** to compare the eyes, smile and ears. [Switch to the relaxed pose](index.html#halfling-female-relaxed) for the shoulders and shorts. Use **Clay** to inspect the contours separately from the paint.
 
@@ -31,7 +33,7 @@ Keyboard shortcuts include **C** for concept art, **L** for camera linking, **S*
 
 ## Source and regeneration
 
-The 52 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. Noble B8 through B13 use baked skin color from Blender. The halflings share an iris map. The female and male series each have their own painting, freckles, plaid and embroidery. F05–F10 and F12–F13 also export the mouth's **Expression tint** vertex colors. F07–F10 and F12–F13 use the optional projection buffer for a second UV set so the painted clothing and skin move together in both poses. Human Male 02 through 06 use that buffer for the shorts and the separate skin accents on the face, ears, hands and feet. Use **Clay** to compare the shapes separately from the paint. Use the original Blender files for rig controls, animations and material editing.
+The 53 models are snapshots of the visible Blender geometry in two poses. Lighting and painted surfaces are approximated in WebGL. Noble B8 through B13 use baked skin color from Blender. The halflings share an iris map. The female and male series each have their own painting, freckles, plaid and embroidery. F05–F10 and F12–F13 also export the mouth's **Expression tint** vertex colors. F07–F10 and F12–F13 use the optional projection buffer for a second UV set so the painted clothing and skin move together in both poses. Human Male 02 through 07 use that buffer for the shorts and the separate skin accents on the face, ears, hands and feet. Use **Clay** to compare the shapes separately from the paint. Use the original Blender files for rig controls, animations and material editing.
 
 | Series | Source |
 | --- | --- |
@@ -40,7 +42,7 @@ The 52 models are snapshots of the visible Blender geometry in two poses. Lighti
 | Male 02 | [Second sculpt](../../Noble-Male/Noble-Male.blend) |
 | Male B and B2–B13 | [Male iterations](../../Noble-Male/) |
 | Halfling female 01–10, 12–13 | [First model](../../Halfling-Female/Iteration-01/) · [Second pass](../../Halfling-Female/Iteration-02/) · [Third pass](../../Halfling-Female/Iteration-03/) · [Fourth pass](../../Halfling-Female/Iteration-04/) · [Fifth pass](../../Halfling-Female/Iteration-05/) · [Sixth pass](../../Halfling-Female/Iteration-06/) · [Seventh pass](../../Halfling-Female/Iteration-07/) · [Eighth pass](../../Halfling-Female/Iteration-08/) · [Ninth pass](../../Halfling-Female/Iteration-09/) · [Tenth pass](../../Halfling-Female/Iteration-10/) · [Twelfth pass](../../Halfling-Female/Iteration-12/) · [30k version](../../Halfling-Female/Iteration-13/) |
-| Human male 01–06 | [First model](../../Human-Male/Iteration-01/) · [Second pass](../../Human-Male/Iteration-02/) · [Head study](../../Human-Male/Iteration-03/) · [Limb and torso study](../../Human-Male/Iteration-04/) · [Smile and chin](../../Human-Male/Iteration-05/) · [Arms, rib cage and temples](../../Human-Male/Iteration-06/) |
+| Human male 01–07 | [First model](../../Human-Male/Iteration-01/) · [Second pass](../../Human-Male/Iteration-02/) · [Head study](../../Human-Male/Iteration-03/) · [Limb and torso study](../../Human-Male/Iteration-04/) · [Smile and chin](../../Human-Male/Iteration-05/) · [Arms, rib cage and temples](../../Human-Male/Iteration-06/) · [Relaxed pose and biceps](../../Human-Male/Iteration-07/) |
 | Halfling male 01–03 | [First model](../../Halfling-Male/Iteration-01/) · [Second pass](../../Halfling-Male/Iteration-02/) · [Third pass](../../Halfling-Male/Iteration-03/) |
 
 The concept sheets and female portrait are packed in the latest Blender files. The B series and female models derive from *Body Male – Realistic* in *Human Base Meshes 1.4.1* by Blender Studio and community contributors, CC0.
@@ -53,4 +55,4 @@ mkdir -p local-specs
 python3 Characters/Noble/Viewer/pack.py local-specs/noble-model-viewer.html
 ```
 
-Use `hu05 hu06` for the latest male human pair, `h02 h03` for the male halflings or `f15 f16` and `mB12 mB13` for the latest Noble pairs. The portable copy embeds all assets. Rebuild it after changing the viewer or exporting new geometry. Keep the portable copy and still renders in `local-specs/` so Git stores only the working viewer and its assets.
+Use `hu06 hu07` for the latest male human pair, `h02 h03` for the male halflings or `f15 f16` and `mB12 mB13` for the latest Noble pairs. The portable copy embeds all assets. Rebuild it after changing the viewer or exporting new geometry. Keep the portable copy and still renders in `local-specs/` so Git stores only the working viewer and its assets.
