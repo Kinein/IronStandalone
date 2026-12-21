@@ -29,7 +29,7 @@ const all = {
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
   hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10','hf12','hf13'],
   h:['h01','h02','h03'],
-  hu:['hu01','hu02']
+  hu:['hu01','hu02','hu03']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male',hu:'Human Male'};
 const seriesOf = id => id.startsWith('hu') || id.startsWith('hf') ? id.slice(0,2) : id[0];

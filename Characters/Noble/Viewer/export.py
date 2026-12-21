@@ -214,7 +214,7 @@ def unpack_mesh(obj, key, appearance, planes):
     if has_layer:
         # The two paintings occupy disjoint faces. Carry one extra UV per
         # corner and split at the boundaries in exactly the same order in both poses.
-        layer = read(garment.data, 'uv', 2) if garment else np.zeros_like(uv)
+        layer = read(garment.data, 'uv', 2) if garment else np.zeros((len(loop), 2), 'f')
         detail = np.zeros(len(loop), bool)
         if accents:
             marks = read(accents.data, 'uv', 2)
@@ -268,7 +268,7 @@ def unpack_mesh(obj, key, appearance, planes):
         coords = np.zeros((len(split), 3), '<u2')
         weights = np.zeros((len(split), 3), 'u1')
         # Keep the newer skin smooth outside the two painted regions.
-        if (key == 'hf12' and has_layer) or (key in ('hf13', 'hu01', 'hu02') and kind == 9):
+        if (key == 'hf12' and has_layer) or (key in ('hf13', 'hu01', 'hu02', 'hu03') and kind == 9):
             extra[:, 3] = 15
         if kind == 1:
             coords[:] = np.rint(attribute(m, 'Plane coordinates')[split].clip(0, 1)*65535)
@@ -431,6 +431,7 @@ def build():
         'h03': CHARACTERS/'Halfling-Male/Iteration-03/Halfling-Male-03.blend',
         'hu01': CHARACTERS/'Human-Male/Iteration-01/Human-Male-01.blend',
         'hu02': CHARACTERS/'Human-Male/Iteration-02/Human-Male-02.blend',
+        'hu03': CHARACTERS/'Human-Male/Iteration-03/Human-Male-03.blend',
         'm1': CHARACTERS/'Noble-Male/Iteration-01/Noble-Male-01.blend',
         'm2': CHARACTERS/'Noble-Male/Noble-Male.blend',
     }

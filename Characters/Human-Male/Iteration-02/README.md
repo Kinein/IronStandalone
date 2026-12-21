@@ -2,7 +2,7 @@
 
 [Open in Blender](Human-Male-02.blend) · [Compare 01, 02 and the drawing](../../Noble/Viewer/index.html#human) · [Source sheet](../../Concepts/Poses/v6/Human-Male.png)
 
-The viewer opens with [01](../Iteration-01/) on the left and 02 in the middle. Choose **Face** and rotate to **Side** to see how the flatter chin turns into the jaw, the ear folds inward and the eyelids follow the darker irises. **Hand** with **Top** shows the fingertip spacing and knuckles. **Feet** shows the toe taper, arch and ankles.
+To compare with [01](../Iteration-01/), select **Human M01** and **Human M02** from the two model menus. Choose **Face** and rotate to **Side** to see how the flatter chin turns into the jaw, the ear folds inward and the eyelids follow the darker irises. **Hand** with **Top** shows the fingertip spacing and knuckles. **Feet** shows the toe taper, arch and ankles.
 
 ## Posing
 
