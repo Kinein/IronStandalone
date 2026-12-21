@@ -1,8 +1,8 @@
 # Human · Male · 03
 
-[Open in Blender](Human-Male-03.blend) · [Compare 02 and 03](../../Noble/Viewer/index.html#human) · [Source sheet](../../Concepts/Poses/v6/Human-Male.png)
+[Open in Blender](Human-Male-03.blend) · [Open comparison viewer](../../Noble/Viewer/index.html#human) · [Source sheet](../../Concepts/Poses/v6/Human-Male.png)
 
-The viewer pairs [02](../Iteration-02/) on the left with 03 in the middle and the v6 drawing on the right. Choose **Face** and keep the cameras linked.
+To compare with [02](../Iteration-02/), select **Human M02** and **Human M03** in the model menus. Choose **Face** and keep the cameras linked.
 
 - **Side** shows the new curve from the crown to the nape, the rounder nose tip and the line of the jaw below the ear.
 - **Front** and **¾** show how the lids wrap around the eyes and how the cheeks turn into the corners of the smile.

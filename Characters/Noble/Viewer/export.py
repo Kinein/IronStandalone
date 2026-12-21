@@ -268,7 +268,7 @@ def unpack_mesh(obj, key, appearance, planes):
         coords = np.zeros((len(split), 3), '<u2')
         weights = np.zeros((len(split), 3), 'u1')
         # Keep the newer skin smooth outside the two painted regions.
-        if (key == 'hf12' and has_layer) or (key in ('hf13', 'hu01', 'hu02', 'hu03') and kind == 9):
+        if (key == 'hf12' and has_layer) or ((key == 'hf13' or key.startswith('hu')) and kind == 9):
             extra[:, 3] = 15
         if kind == 1:
             coords[:] = np.rint(attribute(m, 'Plane coordinates')[split].clip(0, 1)*65535)
@@ -432,6 +432,7 @@ def build():
         'hu01': CHARACTERS/'Human-Male/Iteration-01/Human-Male-01.blend',
         'hu02': CHARACTERS/'Human-Male/Iteration-02/Human-Male-02.blend',
         'hu03': CHARACTERS/'Human-Male/Iteration-03/Human-Male-03.blend',
+        'hu04': CHARACTERS/'Human-Male/Iteration-04/Human-Male-04.blend',
         'm1': CHARACTERS/'Noble-Male/Iteration-01/Noble-Male-01.blend',
         'm2': CHARACTERS/'Noble-Male/Noble-Male.blend',
     }
