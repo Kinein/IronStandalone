@@ -1,8 +1,8 @@
 # Human · Male · 04
 
-[Open in Blender](Human-Male-04.blend) · [Compare 03 and 04](../../Noble/Viewer/index.html#human) · [Source sheet](../../Concepts/Poses/v6/Human-Male.png)
+[Open in Blender](Human-Male-04.blend) · [Open comparison viewer](../../Noble/Viewer/index.html#human) · [Source sheet](../../Concepts/Poses/v6/Human-Male.png)
 
-The viewer opens [03](../Iteration-03/) on the left and 04 in the middle. Keep the cameras linked. Toggle **Clay** to see how much of each shape comes from the mesh.
+To compare with [03](../Iteration-03/), select **Human M03** on the left and **Human M04** in the middle. Keep the cameras linked. Toggle **Clay** to see how much of each shape comes from the mesh.
 
 - Choose **Arm** to follow the shoulder into the biceps, elbow and forearm. Rotate to **Back** for the triceps.
 - Choose **Chest** and **¾** to see the serratus against the obliques. Switch to **Relaxed** to check the fold under the arm.

@@ -29,7 +29,7 @@ const all = {
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
   hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10','hf12','hf13'],
   h:['h01','h02','h03'],
-  hu:['hu01','hu02','hu03','hu04']
+  hu:['hu01','hu02','hu03','hu04','hu05']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male',hu:'Human Male'};
 const seriesOf = id => id.startsWith('hu') || id.startsWith('hf') ? id.slice(0,2) : id[0];
@@ -527,12 +527,17 @@ layout();
 function openSeries(){
   const standing=location.hash==='#halfling-female-relaxed';
   const series=standing ? 'hf' : ({
-    '#human':'hu', '#halfling-female':'hf', '#halfling':'h'
+    '#human':'hu', '#human-face':'hu', '#halfling-female':'hf', '#halfling':'h'
   }[location.hash] ?? 'f');
   $('#pose').value=series.startsWith('h') && !standing?'1':'0';
   pose=Number($('#pose').value);
   $('#pose-label').textContent=$('#pose').selectedOptions[0].text;
   showSeries(series);
+  if(location.hash==='#human-face'){
+    for(const p of panes)focus(p,'head');
+    centerArt();
+    sync(panes[active]);
+  }
   if(series==='hf' && art.hidden!==standing)toggleArt();
 }
 window.addEventListener('hashchange',openSeries);
