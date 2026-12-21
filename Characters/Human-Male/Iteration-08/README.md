@@ -1,6 +1,8 @@
 # Human · Male · 08
 
-[Open in Blender](Human-Male-08.blend) · [Compare 07 and 08 at rest](../../Noble/Viewer/index.html#human-relaxed) · [Compare arms in clay](../../Noble/Viewer/index.html#human-arm) · [Concept sheet](../../Concepts/Poses/v6/Human-Male.png)
+[Open in Blender](Human-Male-08.blend) · [Compare relaxed poses](../../Noble/Viewer/index.html#human-relaxed) · [Compare arms in clay](../../Noble/Viewer/index.html#human-arm) · [Concept sheet](../../Concepts/Poses/v6/Human-Male.png)
+
+Select **Human M07** on the left and **Human M08** on the right to view this change.
 
 In [07](../Iteration-07/) the elbows sat high and the forearms were longer than the upper arms. In **08** the elbow crease falls near the navel. The forearm tapers to a lower wrist, and the shorter hand hangs alongside the thigh. Turn to **¾** to see how the rounded shoulder meets the outside of the arm. The fold from the chest now ends near the armpit.
 
