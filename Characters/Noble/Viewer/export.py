@@ -441,6 +441,7 @@ def build():
         'hu10': CHARACTERS/'Human-Male/Iteration-10/Human-Male-10.blend',
         'hu11': CHARACTERS/'Human-Male/Iteration-11/Human-Male-11.blend',
         'hu12': CHARACTERS/'Human-Male/Iteration-12/Human-Male-12.blend',
+        'hu13': CHARACTERS/'Human-Male/Iteration-13/Human-Male-13.blend',
         'm1': CHARACTERS/'Noble-Male/Iteration-01/Noble-Male-01.blend',
         'm2': CHARACTERS/'Noble-Male/Noble-Male.blend',
     }
