@@ -29,7 +29,7 @@ const all = {
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
   hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10','hf12','hf13'],
   h:['h01','h02','h03'],
-  hu:['hu01','hu02','hu03','hu04','hu05','hu06','hu07','hu08','hu09']
+  hu:['hu01','hu02','hu03','hu04','hu05','hu06','hu07','hu08','hu09','hu10']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male',hu:'Human Male'};
 const seriesOf = id => id.startsWith('hu') || id.startsWith('hf') ? id.slice(0,2) : id[0];
@@ -525,8 +525,12 @@ resize.observe($('canvas',art));
 layout();
 function openSeries(){
   const view=location.hash;
-  const standing=view==='#human-relaxed' || view==='#halfling-female-relaxed';
-  const series={
+  const standingPair={
+    '#human-08-09':['hu08','hu09'],
+    '#human-08-10':['hu08','hu10']
+  }[view];
+  const standing=!!standingPair || view==='#human-relaxed' || view==='#halfling-female-relaxed';
+  const series=standingPair ? 'hu' : {
     '#human':'hu', '#human-face':'hu', '#human-arm':'hu', '#human-relaxed':'hu',
     '#halfling-female':'hf', '#halfling-female-relaxed':'hf', '#halfling':'h'
   }[view] ?? 'f';
@@ -534,7 +538,7 @@ function openSeries(){
   pose=Number($('#pose').value);
   $('#pose-label').textContent=$('#pose').selectedOptions[0].text;
   // Keep the face study on the two versions with different temple shading.
-  showSeries(series,view==='#human-face' ? ['hu05','hu06'] : all[series]);
+  showSeries(series,view==='#human-face' ? ['hu05','hu06'] : standingPair ?? all[series]);
   if(series==='hu'){
     clay=view==='#human-arm';
     pressed($('#clay'),clay);

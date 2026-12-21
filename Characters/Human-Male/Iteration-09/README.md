@@ -1,6 +1,6 @@
 # Human · Male · 09
 
-[Open in Blender](Human-Male-09.blend) · [Compare 08 and 09 at rest](../../Noble/Viewer/index.html#human-relaxed) · [Compare with the T-pose drawing](../../Noble/Viewer/index.html#human) · [Concept sheet](../../Concepts/Poses/v6/Human-Male.png)
+[Open in Blender](Human-Male-09.blend) · [Compare 08 and 09 at rest](../../Noble/Viewer/index.html#human-08-09) · [Compare with the T-pose drawing](../../Noble/Viewer/index.html#human) · [Concept sheet](../../Concepts/Poses/v6/Human-Male.png)
 
 In **Front**, compare the width of the shoulders to the head, waist and hips. The collarbones slope into smaller shoulder caps and the arms hang nearer the ribs. In **Side**, the chest is shallower and the curve from the sternum to the abdomen is smoother. Use **Clay** to see the contours without the painted shadows.
 
