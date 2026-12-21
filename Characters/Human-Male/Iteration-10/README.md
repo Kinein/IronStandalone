@@ -1,6 +1,6 @@
 # Human · Male · 10
 
-[Open in Blender](Human-Male-10.blend) · [Compare 09 and 10 at rest](../../Noble/Viewer/index.html#human-relaxed) · [Compare 08 and 10 at rest](../../Noble/Viewer/index.html#human-08-10) · [Compare with the drawing](../../Noble/Viewer/index.html#human) · [Concept sheet](../../Concepts/Poses/v6/Human-Male.png)
+[Open in Blender](Human-Male-10.blend) · [Compare 09 and 10 at rest](../../Noble/Viewer/index.html#human-09-10) · [Compare 08 and 10 at rest](../../Noble/Viewer/index.html#human-08-10) · [Compare with the drawing](../../Noble/Viewer/index.html#human) · [Concept sheet](../../Concepts/Poses/v6/Human-Male.png)
 
 The shoulders and upper chest recover some of the width of the v6 drawing. In **Front**, look at the slope from neck to shoulder and the space between the elbows and waist. In **¾** and **Side**, use **Clay** to check the transition from the shoulder cap into the upper arm and the curve of the rib cage. The [standing photo study by artofphoto](https://depositphotos.com/photo/four-views-muscular-shirtless-young-man-back-front-profile-shots-636442014.html) guided the chest profile and relaxed arm placement.
 
