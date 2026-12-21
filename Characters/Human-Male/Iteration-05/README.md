@@ -1,8 +1,8 @@
 # Human · Male · 05
 
-[Open in Blender](Human-Male-05.blend) · [Compare 04 and 05](../../Noble/Viewer/index.html#human-face) · [Source sheet](../../Concepts/Poses/v6/Human-Male.png)
+[Open in Blender](Human-Male-05.blend) · [Open the face viewer](../../Noble/Viewer/index.html#human-face) · [Source sheet](../../Concepts/Poses/v6/Human-Male.png)
 
-The comparison opens in **Face** with [04](../Iteration-04/) on the left, 05 in the middle and the v6 drawing on the right. Keep the cameras linked.
+In **Face**, select [Human M04](../Iteration-04/) on the left and **Human M05** in the middle. Keep the cameras linked to compare both with the v6 drawing on the right.
 
 - **Front** shows the flatter center of the smile, the short creases at the corners and the squarer base of the chin.
 - **¾** shows how the cheek flows into the jaw below the smile. The lower lip sits closer to the face.
