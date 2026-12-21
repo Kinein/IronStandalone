@@ -2,7 +2,7 @@
 
 [Open in Blender](Human-Male-07.blend) · [Compare relaxed poses](../../Noble/Viewer/index.html#human-relaxed) · [Compare arms in clay](../../Noble/Viewer/index.html#human-arm) · [Concept sheet](../../Concepts/Poses/v6/Human-Male.png)
 
-The relaxed comparison opens [06](../Iteration-06/) on the left and **07** on the right. From the front, each elbow is about 3.6 cm closer to the body. Turn to **¾** or **Side** to see the slight bend at the elbow and the curve of the fingers alongside the thigh.
+For this comparison, select [Human M06](../Iteration-06/) on the left and **Human M07** on the right. From the front, each elbow is about 3.6 cm closer to the body. Turn to **¾** or **Side** to see the slight bend at the elbow and the curve of the fingers alongside the thigh.
 
 The T-pose comparison keeps the cameras linked to the drawing. At the fullest part of the biceps, the upper arm measures about 7% less front to back and 6% less from top to bottom. Choose **Top** to see the change in depth. The forearm, wrist and hand keep their previous T-pose shapes.
 
