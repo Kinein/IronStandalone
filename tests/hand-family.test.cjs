@@ -1209,9 +1209,9 @@ test("God mode multiplies running and riding by five without accelerating cooldo
   advance(50,{fwd:true});
   assert.equal(hand.speed,38.5);assert.ok(Math.abs(hand.cd.strike-2)<1e-8);
   advance(1);hand.toggleMount();advance(50);
-  advance(500,{fwd:true});assert.ok(Math.abs(hand.speed-110)<1e-7);
+  advance(500,{fwd:true});assert.ok(Math.abs(hand.speed-143)<1e-7);
   game.godMode=false;advance(1,{fwd:true});
-  assert.ok(Math.abs(hand.speed-22)<1e-7);
+  assert.ok(Math.abs(hand.speed-28.6)<1e-7);
 });
 
 test("God mode blocks hits and poison and permits exact in-combat map travel over water",()=>{
@@ -1403,7 +1403,7 @@ test("a horse coasts to rest in five or six seconds and steers toward the camera
   hand.toggleMount();advance(50);
   const horse=hand.mount;
   game.ui.mapOpen=true;
-  for(const [speed,seconds] of [[16,5],[22,6]]){
+  for(const [speed,seconds] of [[20.8,5],[28.6,6]]){
     horse.speed=speed;
     advance(50);
     const first=speed-horse.speed;
@@ -1419,9 +1419,12 @@ test("a horse coasts to rest in five or six seconds and steers toward the camera
   assert.ok(hand.yaw>3&&hand.yaw<3.05);
   advance(110,{rmb:true});
   assert.ok(Math.abs(hand.yaw-game.camRig.yaw)<.01);
-  advance(80,{fwd:true});assert.equal(horse.speed,16);
-  advance(200,{fwd:true});assert.ok(Math.abs(horse.speed-19)<1e-6);
-  advance(200,{fwd:true});assert.equal(horse.speed,22);
+  advance(1,{fwd:true});assert.ok(Math.abs(hand.speed-.338)<1e-6);
+  advance(78,{fwd:true});assert.ok(hand.speed<20.8-1e-6);
+  advance(1,{fwd:true});assert.ok(Math.abs(hand.speed-20.8)<1e-6);
+  advance(200,{fwd:true});assert.ok(Math.abs(hand.speed-24.7)<1e-6);
+  advance(199,{fwd:true});assert.ok(hand.speed<28.6-1e-6);
+  advance(1,{fwd:true});assert.ok(Math.abs(hand.speed-28.6)<1e-6);
 });
 
 test("mounted pace follows actual travel, including coasting, braking and a moving dismount",()=>{
@@ -1430,14 +1433,14 @@ test("mounted pace follows actual travel, including coasting, braking and a movi
   advance(50);
   const horse=hand.mount;
   advance(25,{fwd:true});
-  assert.ok(horse.speed>4);
+  assert.ok(horse.speed>5.2);
   advance(150,{fwd:true});
-  assert.ok(horse.speed>16&&horse.speed<18);
+  assert.ok(horse.speed>20.8&&horse.speed<23.4);
   const pace=horse.speed;
   advance(20);
-  assert.ok(horse.speed<pace&&horse.speed>13);
+  assert.ok(horse.speed<pace&&horse.speed>16.9);
   advance(450,{fwd:true});
-  assert.equal(horse.speed,22);
+  assert.equal(horse.speed,28.6);
   const cycleRate=speed=>{
     hand.vel.set(0,0,speed);
     const phase=horse.phase;
@@ -1445,10 +1448,10 @@ test("mounted pace follows actual travel, including coasting, braking and a movi
     return ((horse.phase-phase+1)%1)/.02;
   };
   assert.equal(cycleRate(0),0);
-  const rates=[2,6,12,22].map(cycleRate);
+  const rates=[2,6,12,28.6].map(cycleRate);
   assert.ok(rates.every((rate,i)=>!i||rate>rates[i-1]));
   advance(20,{back:true});
-  assert.ok(horse.speed<13);
+  assert.ok(Math.abs(horse.speed-15.6)<1e-6);
   const carry=hand.vel.clone();
   hand.toggleMount();
   assert.ok(!hand.mount && !hand.grounded);
