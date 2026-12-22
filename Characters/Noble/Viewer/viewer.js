@@ -29,7 +29,7 @@ const all = {
   m:['m1','m2','mB','mB2','mB3','mB4','mB5','mB6','mB7','mB8','mB9','mB10','mB11','mB12','mB13'],
   hf:['hf01','hf02','hf03','hf04','hf05','hf06','hf07','hf08','hf09','hf10','hf12','hf13'],
   h:['h01','h02','h03'],
-  huf:['huf01','huf02','huf03','huf04','huf05','huf06','huf07'],
+  huf:['huf01','huf02','huf03','huf04','huf05','huf06','huf07','huf08'],
   hu:['hu01','hu02','hu03','hu04','hu05','hu06','hu07','hu08','hu09','hu10','hu11','hu12','hu13']
 };
 const seriesName = {f:'Noble Female',m:'Noble Male',hf:'Halfling Female',h:'Halfling Male',huf:'Human Female',hu:'Human Male'};
