@@ -434,6 +434,7 @@ def build():
         'huf03': CHARACTERS/'Human-Female/Iteration-03/Human-Female-03.blend',
         'huf04': CHARACTERS/'Human-Female/Iteration-04/Human-Female-04.blend',
         'huf05': CHARACTERS/'Human-Female/Iteration-05/Human-Female-05.blend',
+        'huf06': CHARACTERS/'Human-Female/Iteration-06/Human-Female-06.blend',
         'hu01': CHARACTERS/'Human-Male/Iteration-01/Human-Male-01.blend',
         'hu02': CHARACTERS/'Human-Male/Iteration-02/Human-Male-02.blend',
         'hu03': CHARACTERS/'Human-Male/Iteration-03/Human-Male-03.blend',
