@@ -10,6 +10,12 @@ Open [the standalone game](../../index.html), recruit a Hand if needed, then hol
 
 The links above show the original concepts. Each travel button sets the camera and holds a pose with a compact HUD. The compass and action symbols are decorative during this view. Moving resumes the ordinary camera, controls and HUD. The travel costume follows the Hand's skeleton until you press Escape, leave the area or enter combat. Saved appearance and equipment stay unchanged.
 
+## From asset sheets to the game
+
+The [mill](concepts/01-brackenford.png), [goldsmith](concepts/02-bellhaven.png) and [root arch](concepts/03-deepwood.png) sheets show the intended materials, proportions and details. [Generation notes](concepts/README.md) include the prompts and references.
+
+[studies.py](studies.py) runs at the end of the Blender build. It replaces the featured scenery at the existing object origins, then adds a shared painted surface to selected props. Building the base kit first preserves its deterministic random sequence, including the character paint. The wheel rotates independently of the mill. The flow over the wheel and its spray are generated in the game.
+
 ## Editing the models
 
 [Field-Walks.blend](Field-Walks.blend) contains the meshes laid out for inspection. Use vertex colors or Material Preview to see the paint. Keep the mesh names, local origins and face-corner color attribute `Paint`. The game places the named meshes independently and uses the origins as pivots. Moving a whole object in the Blender gallery leaves its placement in the game unchanged. Blender coordinates `(x, y, z)` export as `(x, z, -y)`. The exporter applies rotation and scale, triangulates the evaluated geometry and packs the paint into `COLOR_0`.
@@ -18,6 +24,13 @@ Run these commands from the repository root with Blender 5.3.1. On macOS, set th
 
 ```sh
 BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
+```
+
+Material Preview shows the packed texture multiplied by the corner colors. Preserve the `Brushwork` UV layer on those meshes and keep one shared packed JPEG. The four swatches in [materials.png](concepts/materials.png) are timber, plaster, stone and bark, in reading order. To update the neutral [detail map](concepts/brushwork.jpg) after changing the painting, run this optional bake before regenerating the Blender file.
+
+```sh
+"$BLENDER" -b --factory-startup --disable-autoexec \
+  --python-exit-code 1 --python tools/fieldwalks/bake.py
 ```
 
 To publish edits saved in the Blender file, run

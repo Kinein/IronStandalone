@@ -27,6 +27,7 @@ def pack_glb():
         doc['bufferViews'].append(dict(buffer=0, byteLength=len(data)-start, byteOffset=start))
         return len(doc['accessors'])-1
 
+    atlas = None
     graph = bpy.context.evaluated_depsgraph_get()
     for obj in sorted(bpy.context.scene.objects, key=lambda o: o.name):
         if obj.type != 'MESH' or obj.hide_render:
@@ -34,6 +35,12 @@ def pack_glb():
         ev = obj.evaluated_get(graph)
         mesh = ev.data
         paint = mesh.color_attributes['Paint']
+        uv = mesh.uv_layers.get("Brushwork")
+        texcoords = []
+        if uv and atlas is None:
+            nodes = mesh.materials[0].node_tree.nodes
+            image = next(node.image for node in nodes if node.type == 'TEX_IMAGE')
+            atlas = image.packed_file.data
         coords = []
         colors = []
         indices = []
@@ -43,24 +50,39 @@ def pack_glb():
                 raise ValueError(f"Zero area in {obj.name} face {face.polygon_index}")
             for idx, loop in zip(face.vertices, face.loops):
                 color = tuple(floor(min(1, max(0, v))*65535+.5) for v in paint.data[loop].color)
-                key = (idx, color)
+                if uv:
+                    u,v = uv.data[loop].uv
+                    st = (round(65535*u),round(65535*(1-v)))
+                key = (idx, color, st if uv else None)
                 if key not in known:
                     known[key] = len(coords)
                     x,y,z = ev.matrix_world.to_3x3() @ mesh.vertices[idx].co
                     coords.append(tuple(round(v,5) for v in (x,z,-y)))
                     colors.append(color)
+                    if uv: texcoords.append(st)
                 indices.append((known[key],))
-        assert len(coords) < 65536
+        wide = len(coords) >= 65536
         pos = attribute(coords, '3f', 5126, 'VEC3', min=list(map(min,zip(*coords))), max=list(map(max,zip(*coords))))
         col = attribute(colors, '4H', 5123, 'VEC4', normalized=True)
-        tri = attribute(indices, 'H', 5123, 'SCALAR')
+        tri = attribute(indices, 'I' if wide else 'H', 5125 if wide else 5123, 'SCALAR')
         prim = dict(attributes=dict(POSITION=pos, COLOR_0=col), indices=tri, material=0)
+        if uv:
+            prim["attributes"]["TEXCOORD_0"] = attribute(texcoords,"2H",5123,"VEC2",normalized=True)
+            prim["material"] = 1
         x,y,z = ev.matrix_world.translation
         doc['scenes'][0]['nodes'].append(len(doc['nodes']))
         doc['nodes'].append(dict(name=obj.name, translation=[x,z,-y], mesh=len(doc['meshes'])))
         doc['meshes'].append(dict(name=obj.name,primitives=[prim]))
         print(obj.name,len(indices)//3,len(coords))
     data.extend(b'\0' * (-len(data)%4))
+    if atlas is not None:
+        doc["images"] = [dict(bufferView=len(doc["bufferViews"]), mimeType="image/jpeg")]
+        doc["textures"] = [dict(source=0)]
+        doc["bufferViews"].append(dict(buffer=0,byteOffset=len(data),byteLength=len(atlas)))
+        data.extend(atlas)
+        data.extend(b'\0' * (-len(data)%4))
+        doc["materials"].append(dict(name="Brushwork",doubleSided=True,
+            pbrMetallicRoughness=dict(metallicFactor=0,roughnessFactor=.84,baseColorTexture=dict(index=0))))
     doc['buffers']=[dict(byteLength=len(data))]
     header=json.dumps(doc,separators=(',',':')).encode()
     header+=b' ' * (-len(header)%4)

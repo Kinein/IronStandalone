@@ -168,8 +168,8 @@ def finish(name,ao=.28):
     color=mesh.color_attributes.new(name="Paint",type="BYTE_COLOR",domain="CORNER")
     mesh.color_attributes.active_color=color
     tree=BVHTree.FromPolygons(verts,faces) if ao else None
-    corner_ao=tree and name in (embellishments.keys() | {
-        "BankStone","MillRail","RaceWall","Lichen","Indigo","Lancet","GatePier","WaysideOak"})
+    corner_ao=tree and (name.startswith("Draft ") or name in (embellishments.keys() | {
+        "BankStone","MillRail","RaceWall","Lichen","Indigo","Lancet","GatePier","WaysideOak"}))
     visibility={}
     for p,c in zip(mesh.polygons,colors):
         k=1
@@ -1148,6 +1148,12 @@ def wheelwork():
                 beam('ab7140',(.071,1.852,s*.404),(.061,2.061,s*.217),.059)
 
 def stonework():
+    for i in range(-12,12):
+        n = 4+i%2
+        for j in range(n):
+            x=i*.5+.25
+            with at(x,1.51*(1-(x/6)**2),((j+.5)/n-.5)*2.718,roll=math.atan(-3.02*x/36)):
+                plank(pick(stone),0,-.037,0,.498,.117,2.716/n-.009,.021)
     # Keystone with a repeating wing motif and ivy growing out of mortar.
     for k in [0,pi]:
         with at(yaw=k):
@@ -1681,6 +1687,8 @@ def start():
     saplings()
     valley()
     orchard()
+    from studies import refine
+    refine()
     for area in bpy.context.screen.areas:
         if area.type=='VIEW_3D':
             view=area.spaces.active
@@ -1693,4 +1701,6 @@ def start():
     publish()
 
 if __name__=="__main__":
-    start()
+    # Share the modelling primitives and current material with studies.py.
+    import build
+    build.start()

@@ -24,16 +24,49 @@ test("the offline page ships the current Blender GLB and imports finite, painted
   assert.deepEqual(gunzipSync(Buffer.from(inline,"base64")),read("assets/field-walks.glb"));
   await api.loadFieldKit();
   for(const [name,geo] of api.fieldKit){
-    const {position,normal,color}=geo.attributes;
+    const {position,normal,color,uv}=geo.attributes;
     assert.ok(position.count>0 && !(position.count%3),name);
     assert.equal(position.count,normal.count,name);
     assert.equal(position.count,color.count,name);
     assert.ok(color.normalized && color.itemSize===4,name);
     assert.ok(Number.isFinite(geo.boundingSphere.radius) && geo.boundingSphere.radius>0,name);
     assert.ok(position.array.every(Number.isFinite),name);
+    if(uv){
+      assert.equal(uv.count,position.count,name);
+      assert.ok(uv.normalized && uv.itemSize===2,name);
+      assert.ok(uv.array.every(v=>v>0 && v<65535),name);
+    }
   }
   for(const name of ["Wingpost","Cottage","Coin","Elk","Jeweller","ArchingRoot"])
     assert.ok(api.fieldKit.has(name),name);
+});
+
+test("the painted scenery shares the packed brushwork and addresses every triangle",async()=>{
+  const glb=read("assets/field-walks.glb");
+  const size=glb.readUInt32LE(12);
+  const doc=JSON.parse(glb.toString("utf8",20,20+size));
+  assert.equal(doc.images.length,1);
+  const image=doc.images[0],view=doc.bufferViews[image.bufferView],start=28+size+view.byteOffset;
+  assert.equal(image.mimeType,"image/jpeg");
+  assert.deepEqual(glb.subarray(start,start+view.byteLength),read("tools/fieldwalks/concepts/brushwork.jpg"));
+  await api.loadFieldKit();
+  for(const {name,primitives:[p]} of doc.meshes){
+    const paint=doc.materials[p.material].pbrMetallicRoughness.baseColorTexture;
+    const geo=api.fieldKit.get(name);
+    assert.equal(!!geo.attributes.uv,!!paint,name);
+    if(paint)assert.equal(doc.textures[paint.index].source,0,name);
+    const index=doc.accessors[p.indices],count=doc.accessors[p.attributes.POSITION].count;
+    assert.equal(index.componentType,count>=65536?5125:5123,name);
+    assert.equal(geo.attributes.position.count,index.count,name);
+    const offset=28+size+doc.bufferViews[index.bufferView].byteOffset;
+    const Type=index.componentType===5125?Uint32Array:Uint16Array;
+    const ids=new Type(glb.buffer,glb.byteOffset+offset,index.count);
+    assert.ok(ids.every(id=>id<count),name);
+  }
+  for(const name of ["Miller","Wheel","Goldsmith","Lantern","ArchingRoot","RoyalFern","Shelves","BankStone"])
+    assert.ok(api.fieldKit.get(name).attributes.uv,name);
+  for(const name of ["Elk","Coin","Jeweller","Porter","Pilgrim","Picker"])
+    assert.equal(api.fieldKit.get(name).attributes.uv,undefined,name);
 });
 
 test("walks use the exported meshes in the overworld and hand the skeleton back on exit",async()=>{
