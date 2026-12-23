@@ -6,14 +6,42 @@ Every round starts a level 15 Warrior eight metres from a level 19 Stonegrave Br
 
 ## Try the same fight four ways
 
-| Mode | Main decision | How to play |
-|---|---|---|
-| Classic | When should I spend rage? | Press **1** to toggle regular swings. Spend 20 rage on **2** Cleave. A passive parry opens **3** Retaliation for four seconds. The Brute uses the field game's normal attacks and original fourth swing. |
-| Vanguard | Do I move or stand my ground? | Keep the Classic attacks. Wait for the orange wedge to turn red, then strafe out or tap **Q** during the last 0.48 seconds. A successful frontal guard refreshes **3**. The earned counter connects if you use it in reach. Passive parries still use the ordinary hit rolls. |
-| Duelist | Can I commit to one more swing? | Click or tap **1** for each cut. **2** sweeps a wider arc and commits you to the windup. A cut hits enemies in reach and in front of the swing at contact. **Q** deflects for 0.32 seconds and restores stamina on success. **3** delivers a riposte after parrying. Save 22 stamina to roll. |
-| Tactician | Do I spend rage now or wait for an opening? | Press **1** to attack. Hold **Space** to slow time to 15%. **Q** braces for 2.6 seconds and converts frontal hits into rage. Press **2** during the Brute's windup to interrupt and expose him for three seconds. **3** costs 30 rage or a parry and deals double damage while the Brute is exposed or recovering from a miss. |
+### Classic
 
-In the three experimental modes, every fourth maul attack has a 1.2-second windup. Orange tracks you. Red fixes the direction. If the smash deals no damage, the Brute takes two seconds to free the maul. The maul reaches farther than your sword, so step closer if your swings stop.
+Press **1** to start swinging. A passive parry or three landed hits opens **3** Retaliation. Counters do not advance the three-hit count. Spend rage on **2** Cleave or save 30 for **Q** Battle Cry, which speeds up your swings for six seconds. Watch for the heavy fourth blow and roll through it with **Shift**.
+
+For a baseline, select **Original field rules** under Classic. This keeps the field game's regular swings, stat rolls, passive parries, Cleave, Retaliation and original movement. It gets its own **Original** row in the results.
+
+### Vanguard
+
+Press **1** to start swinging. The camera helps you track the enemy. Try two ways to answer the same heavy attack.
+
+- Tap **Q** in the last 0.48 seconds while facing the Brute. Perfect guard absorbs the hit and refreshes **3** Retaliation. Your earned counter connects in sword reach. Passive parries still use the ordinary hit rolls.
+- Roll out with **Shift** or sidestep a committed smash. When the Brute misses, press **3** within 2.25 seconds to rush back and bash him from up to nine metres away.
+
+### Duelist
+
+Click or press **1** for each cut. The blade checks reach and direction at contact. Land two cuts less than 1.65 seconds apart, then choose a finisher before the timer expires.
+
+- **1** thrusts for free and restores 22 stamina on hit.
+- **2** delivers a stronger, wider sweep for 22 stamina. A regular sweep costs 31. You commit to the windup, so check the Brute's hands first.
+
+A successful **Q** deflection in the last 0.32 seconds refills stamina and opens **3** Riposte. Keep 22 stamina in reserve if you plan to roll.
+
+### Tactician
+
+Press **1** to attack. Hold **Space** to slow time to 15%. Queue up to two orders on the selected enemy, then release to commit. **Backspace** removes the last order. Changing target cancels pending orders. You can also use the abilities directly at full speed.
+
+- Plan **2 → 3**. Interrupt waits for a sweep or smash, cancels it, gives 30 rage and exposes the Brute for three seconds. Punish spends that rage for a heavy blow.
+- Plan **Q → 3** while Interrupt is on cooldown. Brace waits for an incoming swing, reduces frontal damage for 2.6 seconds and generates rage for Punish.
+
+Punish costs 30 rage or a parry. It hits hardest while the Brute is exposed or recovering from a missed heavy attack.
+
+## Reading the Brute
+
+In Vanguard, Duelist and Tactician, the Brute repeats **swing → sweep → swing → smash**. A circle warns of a sweep that reaches behind him. A wedge warns of a smash. Orange tracks you, red commits the direction. If the smash deals no damage, the Brute spends two seconds pulling the maul free.
+
+The maul reaches farther than your sword. The Warrior takes a small step to close a narrow gap while auto-attacking. Movement input and a heavy attack warning take priority. Step closer with **W** after a long retreat.
 
 ## Controls
 
@@ -24,14 +52,15 @@ In the three experimental modes, every fourth maul attack has a 1.2-second windu
 | Drag / wheel | Turn the camera and zoom |
 | Tab | Select or cycle targets. Vanguard and Duelist cycle back to assisted targeting after the last enemy. |
 | Click an enemy | Select it. In Duelist use right-click to select and left-click to attack. |
-| Shift | Roll in the movement direction |
+| Shift | Roll in the movement direction. Without movement, roll back from a target in front of you. Original field rules keep the forward roll. |
+| M | Toggle combat sound |
 | Esc | Pause or resume |
 | R / V | Reset the round or go to the next mode. Both return to setup. |
 
 ## Comparing rounds
 
-Try Classic first, then Vanguard with the same gear. In one round, sidestep the smash. In another, stay in front and try to earn a counter. Compare Duelist and Tactician next. Ask yourself which fight you want to repeat and what you would change after a defeat.
+Try the original rules and each mode with starter gear against the Brute alone. Repeat with **Champion Brute** for a longer fight with more dangerous hits. Toggle **Starter gear** to equip Warden’s mail, or **Brute alone** to add a level 10 sword bandit and test switching targets.
 
-Toggle **Starter gear** to equip Warden’s mail, or **Brute alone** to add a level 10 sword bandit. Changing mode, gear or enemies starts a fresh setup. The table shows the latest completed round per mode for the selected gear and enemies. Time is measured on the combat clock. Enemy HP is the combined health left. Guards count successful active defenses. Smashes avoided include interruptions and smashes that dealt no damage.
+The table shows the latest completed round per mode for the selected gear, opponents and Champion setting. Time uses the combat clock, so planning time counts at 15%. Enemy HP combines surviving enemies. Best hit is the largest single damage event. Guards count successful active defenses. Heavies avoided include interrupted sweeps and smashes, and those that dealt no damage.
 
-Combat rolls vary between rounds. Repeat fights before drawing conclusions about difficulty. The four modes are experiments with different controls and power levels.
+Rolls vary. Try each fight a few times. After a loss, ask yourself what you would do differently. After a win, notice which mode you want to play again.

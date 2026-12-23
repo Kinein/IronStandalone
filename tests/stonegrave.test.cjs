@@ -138,10 +138,115 @@ test("Tactician can interrupt during windup and spend rage during the opening",(
   const {g,p,m,heavy,tick}=fight("tactician");
   heavy();tick(35);p.mana=35;
   g.action("strike");assert.equal(m.smash,null);assert.ok(m.exposedUntil>g.time);
-  tick(34);const hp=m.hp;
-  g.action("retaliate");assert.ok(m.hp<hp-130);assert.ok(p.mana<30);
-  tick(45);assert.equal(p.hp,p.maxHp);
+  tick(34);const hp=m.hp,rageBefore=p.mana;
+  g.action("retaliate");assert.equal(m.hp,hp);assert.equal(p.mana,rageBefore-30);
+  tick(22);assert.ok(m.hp<hp-130);
+  tick(23);assert.equal(p.hp,p.maxHp);
   g.action("brace");const rage=p.mana;
   g.combat.melee(m,p,{});assert.equal(g.guards,1);
   assert.ok(p.mana>rage);assert.ok(p.maxHp-p.hp<20);
+});
+
+test("Classic earns a counter and a burst of speed while original rules stay separate",()=>{
+  const {g,p,m,tick}=fight("classic");
+  const hit=()=>g.combat.damage(g.player,g.brute,10,{melee:true,school:"phys"});
+  hit();hit();assert.ok(!(p.parryUntil>g.time));
+  p.cd.retaliate=8;hit();
+  assert.ok(p.parryUntil>g.time);assert.equal(p.cd.retaliate,0);
+  p.mana=30;g.action("brace");assert.equal(p.mana,0);assert.equal(g.rallyUntil,6);
+  p.swingTimer=1;tick(20);assert.ok(p.swingTimer<.5);
+  m.die(p);tick(1);assert.equal(g.results.get(g.resultKey("classic")).highest,10);
+  g.reset("classic",false,false,false,true);
+  hit();hit();hit();assert.ok(!(g.player.parryUntil>g.time));
+  g.player.mana=30;g.action("brace");assert.equal(g.player.mana,30);
+  g.brute.die(g.player);tick(1);assert.ok(g.results.has(g.resultKey("field")));
+  g.reset("classic",false,false,true);
+  assert.ok(g.brute.maxHp>m.maxHp);assert.ok(g.brute.dmg>m.dmg);
+  assert.equal(g.results.has(g.resultKey("classic")),false);
+});
+
+test("automatic footwork closes only small gaps and yields to danger or movement",()=>{
+  const {g,p,m}=fight("vanguard");
+  g.action("attack");
+  const reach=p.attackRange(m);
+  p.placeAt(0,m.pos.z-reach-1,0);const far=p.pos.z;
+  g.footwork(1/60,{});assert.equal(p.pos.z,far);
+  p.placeAt(0,m.pos.z-reach-.5,0);const near=p.pos.z;
+  g.footwork(1/60,{back:true});assert.equal(p.pos.z,near);
+  m.smash={fired:false};g.footwork(1/60,{});assert.equal(p.pos.z,near);
+  m.smash.fired=true;g.footwork(1/60,{});assert.ok(p.pos.z>near);
+});
+
+test("the second attack sweeps around the Brute, even behind him",()=>{
+  const {g,p,m,tick,inReach}=fight("vanguard");
+  inReach();m.attacks=1;tick(1);
+  assert.ok(m.smash.sweep);assert.equal(g.heavyCount,1);
+  tick(36);p.placeAt(0,6,0);tick(35);
+  assert.ok(p.hp<p.maxHp);assert.equal(g.avoided,0);
+});
+
+test("Vanguard can roll back and buffer a rush that connects after the roll",()=>{
+  const {g,p,m,tick,heavy}=fight("vanguard");
+  heavy();tick(54);g.action("roll");tick(22);
+  assert.ok(g.returnUntil>g.time);assert.ok(p.pos.z<0);
+  assert.equal(p.hp,p.maxHp);
+  const hp=m.hp;
+  g.action("retaliate");assert.equal(m.hp,hp);
+  tick(46);assert.ok(m.hp<hp);assert.equal(g.returnUntil,0);
+  assert.equal(g.counters,1);assert.equal(g.rush,null);
+});
+
+test("Duelist can finish two cuts with a free thrust or a discounted heavy sweep",()=>{
+  for(const finish of ["attack","strike"]){
+    const {g,p,m,tick,inReach}=fight("duelist");
+    inReach();m.swingTimer=20;
+    g.action("attack");tick(27);g.action("attack");tick(38);
+    assert.equal(g.chain,2);
+    const hp=m.hp;
+    p.stam=22;g.action(finish);assert.equal(p.stam,finish==="strike"?0:22);
+    tick(42);assert.equal(g.chain,0);assert.ok(m.hp<hp);
+    if(finish==="strike")assert.ok(m.hp<hp-80);
+    else assert.ok(p.stam>=44);
+  }
+});
+
+test("Tactician plans an interrupt that funds Punish from zero rage",()=>{
+  const {g,p,m,tick,inReach}=fight("tactician");
+  inReach();m.attacks=1;p.mana=0;g.planning=true;
+  g.action("strike");g.action("retaliate");g.action("brace");tick(10);
+  assert.ok(m.smash.sweep);assert.equal(g.orders.length,2);
+  assert.equal(p.mana,0);const hp=m.hp;
+  g.planning=false;tick(1);assert.equal(m.smash,null);
+  assert.equal(p.mana,30);assert.equal(g.orders.length,1);
+  tick(55);assert.equal(g.orders.length,0);assert.ok(m.hp<hp-130);
+  assert.equal(g.counters,1);assert.ok(m.exposedUntil>g.time);
+});
+
+test("a change of target cancels pending tactical orders",()=>{
+  const {g,p,m,tick}=fight("tactician",false,true);
+  g.planning=true;g.action("strike");g.action("retaliate");g.planning=false;
+  tick(1);assert.equal(g.orders.length,2);
+  g.action("focus");tick(1);assert.notEqual(p.target,m);assert.equal(g.orders.length,0);
+});
+
+test("a planned Brace waits for the windup and pays for the next order",()=>{
+  const {g,p,m,tick,inReach}=fight("tactician");
+  inReach();m.swingTimer=1;p.mana=0;
+  g.planning=true;g.action("brace");g.action("retaliate");g.planning=false;
+  tick(50);assert.equal(g.bracing(),false);assert.equal(g.orders.length,2);
+  tick(20);assert.ok(g.bracing());assert.equal(g.orders.length,1);
+  tick(60);assert.equal(g.guards,1);assert.ok(p.mana>=30);
+  tick(115);assert.equal(g.orders.length,0);assert.equal(g.counters,1);
+  assert.ok(m.hp<m.maxHp);
+});
+
+test("switching rules clears unfinished moves and the previous opening",()=>{
+  const {g,tick,inReach}=fight("duelist");
+  inReach();g.brute.swingTimer=20;
+  g.action("attack");tick(25);g.action("attack");
+  assert.equal(g.chain,1);assert.equal(g.buffered,"attack");
+  g.reset("tactician");assert.equal(g.chain,0);assert.equal(g.buffered,null);
+  g.planning=true;g.action("strike");g.action("retaliate");g.reset("vanguard");
+  assert.equal(g.orders.length,0);assert.equal(g.planning,false);
+  tick(5);assert.equal(g.player.hp,g.player.maxHp);assert.equal(g.brute.hp,g.brute.maxHp);
 });

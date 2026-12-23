@@ -20951,19 +20951,21 @@ function startFamily(){
 // booted here. The field's actors, animation callbacks and damage rolls run live.
 const smashWindup=1.2,smashCommit=.58,smashRecovery=2,smashReach=4.2,smashArc=.64;
 const braceWindow=.48,braceCooldown=3,duelRadius=14;
+const sweepWindup=1.05,sweepReach=4.4,chainWindow=1.65;
+const rallyCost=30,rallyTime=6,duelOrderNames={strike:"Interrupt",retaliate:"Punish",brace:"Brace"};
 
 const duelModes={
-  classic:{name:"Classic",icon:"soldier",color:"#e5c08b",kind:"Current combat",
-    tip:"Start your swings with 1. Spend 20 rage on Cleave and watch for a parry to unlock Retaliation.",
-    actions:["Attack","Cleave","Retaliate","Roll"]},
+  classic:{name:"Classic",icon:"soldier",color:"#e5c08b",kind:"Rage & counters",
+    tip:"Start with 1. Every third hit unlocks 3. Cleave with 2 or save 30 rage for faster swings with Q. Roll past the fourth blow.",
+    actions:["Attack","Cleave","Retaliate","Roll","Battle Cry"]},
   vanguard:{name:"Vanguard",icon:"guard",color:"#99decf",kind:"Assisted combat",
-    tip:"Start attacking with 1. Sidestep the red arc or tap Q just before impact, then press 3 to counter.",
+    tip:"Start with 1. Guard with Q and counter with 3, or dodge the heavy blow and press 3 to rush back in.",
     actions:["Attack","Cleave","Retaliate","Roll","Guard"]},
   duelist:{name:"Duelist",icon:"strike",color:"#f5ae8a",kind:"Manual combat",
-    tip:"Click or press 1 for each cut. Use 2 for a heavy sweep. Deflect with Q, then press 3 to riposte. Save stamina for rolls.",
+    tip:"Land two cuts with click or 1. Finish with 1 to regain stamina or 2 for a heavy sweep. Deflect with Q, then riposte with 3.",
     actions:["Cut","Sweep","Riposte","Roll","Deflect"]},
   tactician:{name:"Tactician",icon:"wizard",color:"#c8b7fd",kind:"Tactical combat",
-    tip:"Start with 1. Hold Space to slow time. Use 2 to interrupt a smash, then 3 to exploit the opening. Q reduces damage and builds rage.",
+    tip:"Start with 1. Hold Space and queue two orders. Try Q then 3 to turn a hit into rage, or 2 then 3 to interrupt and punish.",
     actions:["Attack","Interrupt","Punish","Roll","Brace"]}
 };
 
@@ -20980,7 +20982,12 @@ class StonegraveBrute extends ar{
       [smashWindup-.2,raised],[smashWindup,keys[3][1],"in"],
       [smashWindup+.24,keys[4][1]],[smashWindup+.62,{}]
     ]});
-    this.anim.clips={...gn,h2H_chop:{...chop,dur:smashWindup+smashRecovery,
+    const spin=gn.h2H_slash;
+    this.anim.clips={...gn,h2H_slash:{...spin,impact:sweepWindup,dur:1.75,
+      fn(pose,t,options,anim){
+        // Hold the opening twist, then drive through the arc at full speed.
+        spin.fn(pose,t<.5?t*.4:Math.min(1.4,t-.3),options,anim);
+      }},h2H_chop:{...chop,dur:smashWindup+smashRecovery,
       fn(pose,t,options,anim){
         const plant=smashWindup+.24;
         const sample=Math.min(t,plant)+Math.max(0,t-options.end+.38);
@@ -20988,22 +20995,34 @@ class StonegraveBrute extends ar{
       }}};
   }
   attack(target){
-    if((this.attacks+1)%4)return super.attack(target);
+    if(this.attacks%2===0)return super.attack(target);
+    if(this.attacks%4===1){
+      this.attacks++;
+      this.smash=this.anim.play("h2H_slash",{side:1},()=>this.landSmash(target));
+      this.smash.sweep=true;
+      return;
+    }
     this.attacks++;
     this.smash=this.anim.play("h2H_chop",{side:1,end:smashWindup+smashRecovery},()=>this.landSmash(target));
     this.smash.locked=false;
   }
   inArc(target){
+    if(this.smash?.sweep)return Ti(this.pos,target.pos)<=sweepReach;
     return Ti(this.pos,target.pos)<=smashReach&&fl(this,target,smashArc);
   }
   landSmash(target){
     const g=this.game,prior=target.hp;
     const inside=this.inArc(target);
-    if(inside)g.combat.melee(this,target,{mult:2,bonus:4,heavy:true});
+    const sweep=this.smash.sweep,evaded=!inside||target.rollT>=0;
+    if(inside)g.combat.melee(this,target,{mult:sweep?1.38:2,bonus:4,heavy:true});
     const missed=prior===target.hp;
     this.smash.missed=missed;
     if(missed)g.avoided++;
-    else this.smash.dur=this.smash.k.end=smashWindup+.62;
+    else if(!sweep)this.smash.dur=this.smash.k.end=smashWindup+.62;
+    if(evaded&&g.mode==="vanguard"&&!target.dead){
+      g.returnUntil=g.time+2.25;
+      g.fct(target,"Opening","guard");
+    }
     g.impact(this,missed);
   }
   stagger(source,hit){
@@ -21012,7 +21031,10 @@ class StonegraveBrute extends ar{
   }
   update(dt){
     if(this.smash&&!this.dead){
-      if(this.smash.t>=smashCommit)this.smash.locked=true;
+      if(!this.smash.locked&&this.smash.t>=(this.smash.sweep ? .44 : smashCommit)){
+        this.smash.locked=true;
+        this.game.signal("commit",this);
+      }
       if(!this.smash.locked)this.face(this.target.pos.x,this.target.pos.z,dt);
       this.kb?.set(0,0);
       this.staggerT=dt; // Hold the feet and suspend the normal chase/attack AI.
@@ -21028,8 +21050,6 @@ class StonegraveCombat extends xl{
     const g=this.game;
     if(g.tactical&&target===g.player&&g.bracing()&&fl(target,source,1.3)){
       amount=Math.ceil(amount*.27);
-      target.mana=Math.min(target.maxMana,target.mana+20);
-      g.guards++;g.guardImpact(target,source);g.fct(target,"Braced","guard");
     }
     super.damage(source,target,amount,hit);
   }
@@ -21041,14 +21061,19 @@ class StonegraveCombat extends xl{
       const amount=Math.max(1,Math.round(source.rollDamage()*hit.mult));
       return this.damage(source,target,amount,{melee:true,school:"phys",crit:Math.random()<source.crit});
     }
+    if(g.tactical&&target===g.player&&g.bracing()&&fl(target,source,1.3)&&
+      !target.dead&&!source.dead&&Ti(target.pos,source.pos)<=source.meleeRange(target)+1.8){
+      target.mana=Math.min(target.maxMana,target.mana+30);
+      g.guards++;g.guardImpact(target,source);g.fct(target,"Braced","guard");
+    }
     if(!g.tactical&&target===g.player&&!target.dead&&!source.dead&&g.bracing()&&
       Ti(target.pos,source.pos)<=source.meleeRange(target)+1.8&&fl(target,source,1.2)){
       g.braceUntil=0;g.guards++;
       target.parryUntil=g.time+warriorSkills.retaliate.window;
-      g.earnedUntil=target.parryUntil;target.cd.retaliate=0;
-      if(g.manual)target.stam=target.stamMax;
+      g.earnedUntil=target.parryUntil;target.cd.retaliate=0;target.gcd=0;
+      if(g.manual){target.stam=target.stamMax;target.cd.cut=0;}
       target.anim.hitStop(.09);source.anim.hitStop(.09);
-      g.fct(target,"Perfect guard","guard");
+      g.fct(target,g.manual?"Deflected":"Perfect guard","guard");
       g.guardImpact(target,source);
       return;
     }
@@ -21074,11 +21099,12 @@ class StonegraveTrial extends W0{
       heroSave:{write:noop},switcher:{},ui:{inventory:{render:noop}},
       fx:{parts:{burst:noop},dust:{emit:noop},trails:{add:noop},ward:noop},
       chat:noop,error:noop,fct:noop,shake:noop,impact:noop,guardImpact:noop,
-      onPlayerDeath:noop,onMobDeath:noop,results:new Map()
+      onPlayerDeath:noop,onMobDeath:noop,results:new Map(),
+      signal:noop,activity:{vital:noop,add:(...args)=>g.onEvent(...args)}
     });
     return g;
   }
-  reset(mode,armored=false,extra=false){
+  reset(mode,armored=false,extra=false,champion=false,original=false){
     const experimental=mode!=="classic",manual=mode==="duelist",tactical=mode==="tactician";
     for(const actor of [this.player,...this.mobs]){
       if(!actor)continue;
@@ -21089,6 +21115,8 @@ class StonegraveTrial extends W0{
     this.mobs=[];this.player=null;
     Object.assign(this,{mode,manual,tactical,experimental,armored,extra,buffered:null,locked:false,frameNo:0,time:0,braceUntil:0,earnedUntil:0,countering:false,guards:0,
       avoided:0,counters:0,heavyCount:0,finished:false,yaw:0,pitch:tactical?.68:manual?.29:.38,distance:tactical?8.3:manual?4.7:6.4});
+    Object.assign(this,{champion,original:original&&!experimental,chain:0,chainUntil:0,rallyUntil:0,returnUntil:0,
+      rush:null,advance:null,orders:[],planning:false,queued:null,highest:0,streak:0});
     this.combat=experimental?new StonegraveCombat(this):new xl(this);
     const worn=armored?{...starterWear,Chest:"warden_mail"}:starterWear;
     const record=this.heroSave.record={profile:this.profile,state:{level:15,x:0,z:-4,yaw:0,
@@ -21096,6 +21124,7 @@ class StonegraveTrial extends W0{
     const p=new vl(this,this.profile);
     restoreHero(p,record);this.player=p;this.scene.add(p.root);p.wake=0;
     this.brute=experimental?new StonegraveBrute(this):new ar(this,"brute",19,null,0,4);
+    if(champion)promoteChampion(this.brute);
     this.addMob(this.brute);
     if(extra)this.addMob(new ar(this,"bandit",10,{gearRoll:0,grp:{}},-4,5));
     for(const mob of this.mobs){
@@ -21111,8 +21140,17 @@ class StonegraveTrial extends W0{
   }
   aim(){
     const p=this.player;
-    if(p.target?.dead){this.locked=false;this.setTarget(null);}
-    if(!this.experimental||this.tactical||this.locked)return;
+    if(p.target?.dead){
+      const resume=p.autoAttack;
+      this.locked=false;this.setTarget(null);
+      const next=this.mobs.find(m=>!m.dead&&m.state==="combat");
+      if(!this.original&&next){
+        if(!this.experimental||this.tactical)this.focus(next);
+        else this.setTarget(next);
+        p.autoAttack=resume;
+      }
+    }
+    if(!this.experimental||this.tactical||this.locked||this.rush||p.rollT>=0)return;
     let best=null,score=Infinity;
     for(const m of this.mobs){
       if(m.dead||m.state!=="combat")continue;
@@ -21137,6 +21175,98 @@ class StonegraveTrial extends W0{
     else this.focus(at<0&&this.player.target?this.player.target:live[(at+1)%live.length]);
   }
   bracing(){return this.time<this.braceUntil;}
+  onEvent(event,source,target,hit){
+    if(event!=="Damage")return;
+    if(source===this.player){
+      this.highest=Math.max(this.highest,hit.amount);
+      if(!this.experimental&&!this.original&&!this.countering){
+        if(++this.streak===3){
+          this.streak=0;
+          source.cd.retaliate=0;source.parryUntil=this.time+4;
+          this.fct(source,"Retaliation ready","guard");this.signal("ready");
+        }
+      }
+    }
+    this.signal(source===this.player?(hit.critical?"critical":"hit"):"hurt",target,hit.amount);
+  }
+  rally(){
+    const p=this.player;
+    if(this.original||p.busyT>0||p.rollT>=0||p.cd.brace>0)return;
+    if(!p.spendPower(rallyCost))return;
+    this.rallyUntil=this.time+rallyTime;
+    p.cd.brace=10;
+    // Let the blade land if Battle Cry is used mid-swing.
+    const a=p.anim.action;
+    if(!a?.onImpact||a.fired)p.swingTimer=Math.min(p.swingTimer,.16);
+    this.fct(p,"Battle Cry","guard");this.signal("rally",p);
+  }
+  readyIn(id){
+    const p=this.player,a=p.anim.action;
+    const pending=a&&!a.fired&&a.impact!=null&&a.onImpact?a.impact-a.t:0;
+    return Math.max(pending,p.busyT,p.gcd,p.cd[id]||0,p.rollT>=0 ? .62-p.rollT : 0,this.braceUntil-this.time);
+  }
+  // Planning never changes target or spends a resource before the order
+  // actually fires. An unavailable follow-up waits for rage or reach.
+  executeOrders(){
+    const p=this.player,order=this.orders[0];
+    if(!order||this.planning)return;
+    const {id,target}=order;
+    if(target.dead||p.target!==target){this.orders=[];return;}
+    if(this.readyIn(id)>0&&id!=="strike")return;
+    if(p.gcd||p.busyT||p.cd[id]||p.rollT>=0||this.bracing())return;
+    if(id==="strike"&&(!target.smash||target.smash.fired))return;
+    if(id==="brace"){
+      const a=target.anim.action;
+      if(!a?.onImpact||a.fired||a.impact==null)return;
+    }
+    if(id==="retaliate"&&!(p.parryUntil>this.time)&&p.mana<30)return;
+    if(id!=="brace"&&Ti(p.pos,target.pos)>p.attackRange(target)+.35)return;
+    if(!fl(p,target,1.3))return;
+    if(this.action(id,true))this.orders.shift();
+  }
+  startRush(){
+    const p=this.player,m=this.brute;
+    if(m.dead||p.busyT>0||p.rollT>=0||this.bracing())return;
+    if(Ti(p.pos,m.pos)>9)return this.error("Move within 9 m to rush.");
+    this.returnUntil=0;
+    this.rush={target:m,remaining:.32};
+    p.swingTimer=Math.max(.56,p.swingTimer);
+    this.setTarget(m);p.autoAttack=true;this.yaw=p.yaw=Math.atan2(m.pos.x-p.pos.x,m.pos.z-p.pos.z);
+    p.anim.play("shieldBash",{},()=>{
+      if(m.dead||Ti(p.pos,m.pos)>p.attackRange(m)+.65)return;
+      this.counters++;
+      this.combat.damage(p,m,Math.round(p.rollDamage()*2.2),{melee:true,school:"phys",heavy:true});
+      this.signal("finish",m);
+    });
+    this.signal("rush",p);
+  }
+  footwork(dt,input){
+    const p=this.player,rush=this.rush;
+    if(this.original||p.busyT>0||p.rollT>=0||this.bracing()){
+      this.rush=null;this.advance=null;return;
+    }
+    if(this.advance&&(this.advance.swing!==p.anim.action||this.advance.swing.fired))this.advance=null;
+    const m=rush?.target??this.advance?.target??p.target;
+    if(!m||m.dead){this.rush=null;return;}
+    const dx=m.pos.x-p.pos.x,dz=m.pos.z-p.pos.z,d=Math.hypot(dx,dz);
+    const reach=p.attackRange(m);
+    if(rush){
+      p.yaw=this.yaw=Math.atan2(dx,dz);
+      rush.remaining-=dt;
+      if(rush.remaining<=0)this.rush=null;
+    }else{
+      // Only close a small gap. Never drag a player back into a warning
+      // or fight directional input, including a simultaneous dodge.
+      if(input.fwd||input.back||input.strafeL||input.strafeR||!fl(p,m,.95))return;
+      if(m.smash&&!m.smash.fired||!this.advance&&!p.autoAttack)return;
+      if(d>reach+(this.advance?1.12:.72))return;
+    }
+    const move=Math.min(d-reach+.22,dt*(rush?26:this.advance?5.8:3.3));
+    if(move<=0)return;
+    p.pos.x+=dx/d*move;p.pos.z+=dz/d*move;
+    this.terrain.collide(p.pos,p.radius);
+  }
+
   // Manual cuts test the committed direction and the actual distance on the
   // impact frame. Contact still uses the Warrior's gear, crit and armor rules.
   cut(id){
@@ -21146,36 +21276,46 @@ class StonegraveTrial extends W0{
       return;
     }
     if(riposte&&p.parryUntil<=this.time)return this.error("Deflect or parry first.");
-    const cost=riposte?0:heavy?31:14;
+    const finisher=this.chain===2&&!riposte;
+    const cost=riposte||finisher&&!heavy ? 0 : heavy ? (finisher?22:31) : 14;
     if(p.stam<cost)return this.error("Recover stamina.");
     p.stam-=cost;p.stamIdle=0;
     if(riposte){p.parryUntil=0;this.counters++;}
-    const clip=heavy?"h1H_slash":riposte?"a1H_stab_1":p.prof.attacks[p.swingIdx++%2];
+    const clip=heavy?"h1H_slash":riposte||finisher?"a1H_stab_1":p.prof.attacks[p.swingIdx++%2];
     p.cd.cut=heavy?1.12:.52;
     const facing={pos:p.pos,yaw:p.yaw};
-    p.anim.play(clip,{},()=>{
+    const swing=p.anim.play(clip,{},()=>{
       let connected=false;
       for(const m of [p.target,...this.mobs.filter(m=>m!==p.target)]){
         if(!m||m.dead||Ti(p.pos,m.pos)>p.attackRange(m)+(heavy?.6:.18)||!fl(facing,m,heavy?1.47:.94))continue;
         connected=true;
-        const mult=riposte?3.5:heavy?2.45:.88;
+        const mult=riposte?3.5:heavy?(finisher?3.15:2.25):finisher?1.35:.88;
         this.combat.damage(p,m,Math.round(p.rollDamage()*mult),{
-          melee:true,school:"phys",heavy:riposte,crit:Math.random()<p.crit});
+          melee:true,school:"phys",heavy:riposte||finisher&&heavy,crit:Math.random()<p.crit});
         if(!heavy)break;
       }
-      if(!connected)this.fct(p,"Wide","miss");
+      if(!connected){this.chain=0;this.fct(p,"Wide","miss");}
+      else if(finisher){
+        this.chain=0;
+        if(!heavy)p.stam=Math.min(p.stamMax,p.stam+22);
+        this.fct(p,heavy?"Finisher":"+22 stamina","guard");
+        this.signal("finish",p);
+      }else if(!heavy&&!riposte){this.chain++;this.chainUntil=this.time+chainWindow;if(this.chain===2)this.signal("ready");}
+      else if(heavy)this.chain=0;
     });
+    this.advance={swing,target:p.target};
   }
   order(id){
     const p=this.player,m=p.target;
     if(!m||m.dead)return this.error("Select an enemy.");
     if(!p.checkTarget(m,p.attackRange(m)+.35))return;
     if(id==="strike"){
-      if(!m.smash||m.smash.fired)return this.error("Wait for the Brute to raise the maul.");
+      if(!m.smash||m.smash.fired)return this.error("Wait for a sweep or smash.");
       m.smash=null;m.anim.stopAction();m.stagger(p,{heavy:true});
       m.exposedUntil=this.time+3;
       m.swingTimer=3;
-      p.cd.strike=13;
+      p.cd.strike=9;
+      p.mana=Math.min(p.maxMana,p.mana+30);
       this.avoided++;
       this.fct(m,"Interrupted","guard");
       p.anim.play("shieldBash");
@@ -21188,23 +21328,57 @@ class StonegraveTrial extends W0{
       this.counters++;
       p.cd.retaliate=4;
       const exposed=m.exposedUntil>this.time||m.smash?.missed;
-      p.anim.play("a1H_slash_2");
-      this.combat.damage(p,m,Math.round(p.rollDamage()*(exposed?6:3)),{melee:true,school:"phys",heavy:true});
+      p.anim.play("a1H_slash_2",{},()=>{
+        if(!m.dead&&Ti(p.pos,m.pos)<=p.attackRange(m)+1){
+          this.combat.damage(p,m,Math.round(p.rollDamage()*(exposed?5:2.6)),{melee:true,school:"phys",heavy:true});
+          if(exposed)this.signal("finish",m);
+        }
+      });
     }
-    p.swingTimer=Math.max(p.swingTimer,.45);p.gcd=.45;
+    p.swingTimer=Math.max(p.swingTimer,.45);p.gcd=.45;return true;
   }
-  action(id){
+  action(id,scheduled=false){
     const p=this.player;
     if(p.dead||this.finished)return;
     this.aim();
     if(id==="focus")return this.cycle();
+    if(this.rush)return;
+    if(this.tactical&&this.planning&&duelOrderNames[id]){
+      this.queued=null;
+      if(this.orders.length===2)return this.error("Two orders set. Backspace removes the last.");
+      if(!p.target)return this.error("Select an enemy first.");
+      if(id==="strike"&&p.target!==this.brute)return this.error("Aim Interrupt at the Brute.");
+      this.orders.push({id,target:p.target});this.signal("order");
+      return;
+    }
+    if(!scheduled){
+      this.queued=null;
+      if(id!=="attack")this.orders=[];
+    }
+    if(id==="retaliate"&&this.returnUntil>this.time){
+      if(p.rollT>=0||p.busyT>0)this.queued={id,target:p.target,expires:this.time+.42};
+      else this.startRush();
+      return;
+    }
+    if(!this.experimental&&id==="brace")return this.rally();
+    // Accept a single early press near the end of a recovery. Never buffer
+    // a timed defense or silently carry an attack to a different target.
+    if(!this.manual&&!scheduled&&!this.original&&(id==="strike"&&!this.tactical||id==="retaliate")){
+      const wait=this.readyIn(id);
+      if(wait>0&&wait<=.32){
+        this.queued={id,target:p.target,expires:this.time+.36};return;
+      }
+    }
     if(id==="roll"){
       if(this.manual&&p.cd.cut>.54)return this.error("Finish the sweep first.");
       if(this.manual&&p.stam<22)return this.error("Recover stamina.");
       if(p.rollT>=0)return;
+      if(!this.original&&p.moveDir.lengthSq()<.01&&p.target&&fl(p,p.target,1.3)){
+        p.moveDir.set(-Math.sin(p.yaw),0,-Math.cos(p.yaw));
+      }
       p.useRoll();
       if(p.rollT>=0){
-        this.braceUntil=0;this.buffered=null;
+        this.braceUntil=0;this.buffered=null;this.signal("roll",p);
         if(this.manual){p.stam-=22;p.stamIdle=0;p.cd.roll=1.05;}
       }
       return;
@@ -21217,7 +21391,7 @@ class StonegraveTrial extends W0{
       this.buffered=null;this.braceUntil=this.time+duration;
       p.swingTimer=Math.max(p.swingTimer,duration);
       p.anim.play("shieldBlock");
-      return;
+      return true;
     }
     if(this.bracing())return;
     if(this.manual){
@@ -21225,7 +21399,7 @@ class StonegraveTrial extends W0{
       return;
     }
     if(this.tactical&&id!=="attack"){
-      if(p.canAct(id))this.order(id);
+      if(p.canAct(id))return this.order(id);
       return;
     }
     if(this.experimental&&!p.target)return this.error("Face an enemy or press Tab to lock.");
@@ -21238,7 +21412,7 @@ class StonegraveTrial extends W0{
       if(before>this.time&&!p.parryUntil){
         this.earnedUntil=0;
         this.counters++;
-        if(this.experimental){
+        if(!this.original){
           p.anim.play("shieldBash");p.swingTimer=Math.max(p.swingTimer,.4);
         }
       }
@@ -21250,24 +21424,49 @@ class StonegraveTrial extends W0{
     this.time+=dt;
     this.aim();
     if(input.rmb)p.yaw=this.yaw;
+    if(this.manual&&this.time>=this.chainUntil)this.chain=0;
+    if(this.brute.dead)this.returnUntil=0;
+    this.executeOrders();
+    if(this.queued){
+      const q=this.queued;
+      const rush=q.id==="retaliate"&&this.returnUntil>this.time;
+      if(q.expires<this.time||!rush&&q.target!==p.target)this.queued=null;
+      else if(rush?p.rollT<0&&!p.busyT:!this.readyIn(q.id)){this.queued=null;this.action(q.id,true);}
+    }
     if(this.buffered&&!(p.cd.cut>0)&&p.rollT<0){
       const id=this.buffered;this.buffered=null;
       if(!p.busyT)this.cut(id);
     }
     if(this.bracing()&&p.anim.action?.name==="shieldBlock")p.anim.action.t=Math.min(.18,p.anim.action.t);
+    if(this.rallyUntil>this.time&&(!p.anim.action?.onImpact||p.anim.action.fired))p.swingTimer=Math.max(0,p.swingTimer-dt*.72);
+    this.footwork(dt,input);
     p.update(dt,input);
     const attacks=this.brute.attacks;
     this.advanceEncounters(dt);
-    if(this.brute.attacks!==attacks&&this.brute.attacks%4===0)this.heavyCount++;
+    if(this.brute.attacks!==attacks&&this.brute.smash){
+      this.heavyCount++;this.signal(this.brute.smash.sweep?"sweep":"smash",this.brute);
+    }
+    for(const actor of [p,...this.mobs]){
+      const attack=actor.anim.action;
+      if(attack&&attack!==actor.lastAttack&&attack.impact!=null&&!actor.dead){
+        actor.lastAttack=attack;
+        if(!actor.smash){
+          const heavy=actor===this.brute&&attack.name==="h2H_chop"&&!this.original;
+          this.signal(actor===p?"blade":heavy?"smash":"maul",actor);
+        }
+      }
+    }
     this.aim();
     if(p.dead||this.mobs.every(m=>m.dead)){
       this.finished=true;
-      this.results.set(this.resultKey(this.mode),{win:!p.dead,seconds:this.time,
+      this.results.set(this.resultKey(this.original?"field":this.mode),{win:!p.dead,seconds:this.time,
         hp:Math.ceil(p.hp),left:this.mobs.reduce((sum,m)=>sum+Math.ceil(m.hp),0),
-        guards:this.guards,counters:this.counters,avoided:this.avoided,heavies:this.heavyCount});
+        guards:this.guards,counters:this.counters,avoided:this.avoided,heavies:this.heavyCount,highest:this.highest});
+      this.signal(p.dead?"defeat":"victory");
+      this.orders=[];this.planning=false;
     }
   }
-  resultKey(mode){return [mode,this.armored,this.extra].join("/");}
+  resultKey(mode){return [mode,this.armored,this.extra,this.champion].join("/");}
 }
 
 // A flat, bounded court keeps every starting distance identical. The ruins
@@ -21376,12 +21575,53 @@ function stonegraveEffects(g){
   }
   const shock=strip(.86,1,Math.PI,material(0xffbd73,.9),.056);
   const ward=strip(.89,1,1.2,material(0x7dffed,.94),.09);
-  scene.add(fan,shock,ward);
+  const wheel=new _t();
+  wheel.add(strip(0,sweepReach,Math.PI,fill,.04),strip(sweepReach-.1,sweepReach,Math.PI,border,.055));
+  const wave=strip(.94,1,Math.PI,material(0xffcc79,.95),.12);
+  const slash=strip(.89,1,1.08,material(0xffdf8d,.8),0);
+  const defense=strip(.91,1,Math.PI,material(0x82fbe8,.8),0);
+  scene.add(fan,wheel,wave,slash,defense,shock,ward);
+  const pulse=(mesh,life,at,radius)=>{
+    mesh.position.copy(at);mesh.visible=true;
+    mesh.userData={age:0,life,radius};
+  };
+  const cues=(event,unit)=>{
+    const p=g.player;
+    if(event==="rally"||event==="rush"){
+      pulse(wave,.42,p.pos,event==="rush"?1.5:3.3);
+      fx.parts.burst(p.pos,36,[1,.71,.22],{speed:3,size:.13,life:.59,dir:[0,1,0]});
+    }
+    if(event==="finish"||event==="critical"){
+      pulse(slash,.19,p.pos,2.1);
+      slash.position.y=1.13;
+      slash.rotation.set(-.19,p.yaw,.26,"YXZ");g.shake(.18);
+    }
+    if(event==="guard"){
+      pulse(defense,.21,p.pos,.96);
+      defense.position.y=1.19;
+      defense.position.x+=Math.sin(p.yaw)*.65;defense.position.z+=Math.cos(p.yaw)*.65;
+      defense.rotation.set(Math.PI/2,p.yaw,0,"YXZ");
+    }
+    if(event==="commit"){
+      const tip=unit.gear.main?.userData.tip;
+      if(tip)fx.parts.burst(tip.getWorldPosition(new A()),12,[1,.53,.2],{speed:2,size:.11,life:.27});
+    }
+  };
   let impactAge=2,shake=0;
   const weather=fn(246);
   let flakes=0;
   g.shake=n=>{shake=Math.max(shake,Math.min(.11,n*.38));};
   g.impact=(m,missed)=>{
+    if(m.smash.sweep){
+      pulse(wave,.31,m.pos,sweepReach);
+      g.shake(.16);g.signal("maul",m);
+      for(let i=0;i<32;i++){
+        const a=i*walkTau/32;
+        fx.dust.emit(m.pos.x+3*Math.sin(a),.12,m.pos.z+3*Math.cos(a),Math.sin(a)*3,.88,Math.cos(a)*3,.87,.79,.64,.59,.46,.39,-1,.4);
+      }
+      return;
+    }
+    g.signal("ground",m);
     impactAge=0;shock.position.copy(m.pos);
     shock.position.x+=Math.sin(m.yaw)*2.5;shock.position.z+=Math.cos(m.yaw)*2.5;
     shock.material.color.set(missed?0xffdc98:0xff6939);
@@ -21391,14 +21631,17 @@ function stonegraveEffects(g){
     if(missed)m.anim.hitStop(.09);
   };
   g.guardImpact=(p,m)=>{
+    g.signal("guard",p);
     const point=p.pos.clone().lerp(m.pos,.34);point.y=1.2;
     fx.parts.burst(point,42,[.48,1,.95],{speed:5,size:.21,life:.4,dir:[0,.4,0]});g.shake(.15);
   };
   return {
+    cues,
     resize(height){scale.value=height/(2*Math.tan(g.camera.fov*Math.PI/360));},
     reset(){
       for(const {mesh} of fx.trails.map.values()){mesh.removeFromParent();mesh.geometry.dispose();}
       fx.trails.map.clear();fx.dust.update(3);fx.parts.update(3);
+      for(const mesh of [wave,slash,defense])mesh.visible=false;
       impactAge=2;shake=0;
     },
     update(dt){
@@ -21414,23 +21657,107 @@ function stonegraveEffects(g){
       g.walkFeet?.value.copy(p.pos);
       fx.trails.update();fx.parts.update(dt);fx.dust.update(dt);
       fx.ring.update(p.target,g.locked?"#ffcd68":"#8affec",g.time);
-      fan.visible=!!a&&!a.fired;
-      if(fan.visible){
+      fan.visible=!!a&&!a.fired&&!a.sweep;
+      wheel.visible=!!a&&!a.fired&&!!a.sweep;
+      if(fan.visible||wheel.visible){
+        wheel.position.copy(m.pos);
         fan.position.copy(m.pos);fan.rotation.y=m.yaw;
         fill.color.set(a.locked?0xff3215:0xff9a27);
-        fill.opacity=.24+.39*a.t/smashWindup;
+        fill.opacity=(a.sweep?.12:.21)+.36*a.t/a.impact;
         border.color.set(a.locked?0xffedb5:0xffae41);
       }
       ward.visible=g.bracing();ward.position.copy(p.pos);ward.rotation.y=p.yaw;
+      for(const mesh of [wave,slash,defense]){
+        if(!mesh.visible)continue;
+        const u=mesh.userData,t=(u.age+=dt)/u.life;
+        if(t>=1){mesh.visible=false;continue;}
+        mesh.scale.setScalar(u.radius*(1-.83*(1-t)**3));mesh.material.opacity=.87*(1-t);
+      }
+      if(g.rush||g.rallyUntil>g.time&&weather()<dt*12){
+        fx.dust.emit(p.pos.x,.16,p.pos.z,0,1.7,0,1,.62,.18,.72,g.rush?.47:.12,.5,0,.4);
+      }
       impactAge+=dt;shock.visible=impactAge<.42;
       shock.scale.setScalar(.3+impactAge*6);shock.material.opacity=Math.max(0,1-impactAge/.42);
       shake*=Math.exp(-dt*13);
-      if(shake>.001){g.camera.position.x+=Math.sin(g.time*107)*shake;g.camera.position.y+=Math.cos(g.time*86)*shake;}
+      if(shake>.001&&!g.reducedMotion){g.camera.position.x+=Math.sin(g.time*107)*shake;g.camera.position.y+=Math.cos(g.time*86)*shake;}
     }
   };
 }
 
+// Short, locally synthesized cues use the animation and contact events.
+// The audio context is created by a gesture and never needed for headless play.
+function stonegraveSound(){
+  let ctx,master,noise,muted=false;
+  const rng=fn(9148);
+  function enable(){
+    if(muted||!window.AudioContext)return;
+    try{
+      if(!ctx){
+        ctx=new AudioContext();
+        const limiter=ctx.createDynamicsCompressor();
+        master=ctx.createGain();master.gain.value=.42;
+        master.connect(limiter);limiter.connect(ctx.destination);
+        noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+        const data=noise.getChannelData(0);
+        for(let i=0;i<data.length;i++)data[i]=rng()*2-1;
+      }
+      if(ctx.state==="suspended")ctx.resume().catch(()=>{});
+    }catch{muted=true;}
+  }
+  function voice(hz,end,life,volume,delay=0,air=false){
+    const t=ctx.currentTime+delay,env=ctx.createGain();
+    let source,tone;
+    if(air){
+      source=ctx.createBufferSource();source.buffer=noise;
+      const filter=ctx.createBiquadFilter();filter.type="bandpass";filter.Q.value=.74;
+      source.connect(filter);filter.connect(env);tone=filter.frequency;
+    }else{
+      source=ctx.createOscillator();source.connect(env);tone=source.frequency;
+    }
+    const peak=t+Math.min(.042,life*(air?.23:.045));
+    tone.setValueAtTime(hz,t);tone.exponentialRampToValueAtTime(end,t+life);
+    env.gain.setValueAtTime(.0001,t);env.gain.exponentialRampToValueAtTime(volume,peak);
+    env.gain.exponentialRampToValueAtTime(.0001,t+life);
+    env.connect(master);source.start(t);source.stop(t+life+.01);
+  }
+  function play(event){
+    if(!master||muted)return;
+    const pitch=.95+rng()*.1;
+    const thud=(low=48,vol=.58)=>{voice(155*pitch,low,.34,vol);voice(780,140,.18,vol,0,true);};
+    const ring=(root,vol)=>[1,1.49,2.38,3.8].forEach((ratio,i)=>{
+      const h=root*ratio;voice(h*1.013,h,.54-i*.075,vol/(i+1),.012);
+    });
+    switch(event){
+      case "blade":voice(420,4200*pitch,.24,.31,.035,true);break;
+      case "maul":voice(200,1140,.46,.39,.11,true);break;
+      case "roll":case "rush":voice(1250,180,.46,.34,0,true);break;
+      case "hit":thud(74,.43);ring(712*pitch,.074);break;
+      case "critical":case "finish":thud(38);ring(499*pitch,.18);break;
+      case "hurt":thud(42);voice(207,73,.23,.21);break;
+      case "sweep":case "smash":voice(82,134,.86,.27);voice(180,960,.81,.39,0,true);break;
+      case "commit":voice(540,3700,.41,.42,0,true);break;
+      case "ground":thud(29,.72);voice(380,68,.76,.9,0,true);break;
+      case "block":ring(425*pitch,.21);thud(78,.34);break;
+      case "guard":ring(883,.35);ring(1321,.16);voice(5300,700,.23,.55,0,true);break;
+      case "order":voice(660,500,.13,.12);break;
+      case "ready":voice(660,660,.2,.11);voice(990,990,.26,.1,.07);break;
+      case "rally":voice(146,220,.71,.21);voice(220,330,.68,.17);thud();break;
+      case "victory":case "defeat":{
+        const notes=event==="victory"?[220,330,440,554,660]:[220,196,147,110];
+        notes.forEach((f,i)=>{voice(f,f,1.1,.22,i*.13);voice(2*f,f*2,1.04,.073,i*.13);});
+      }
+    }
+  }
+  return {enable,play,toggle(){
+    muted=!muted;
+    if(!muted)enable();
+    if(master)master.gain.setTargetAtTime(muted?0:.42,ctx.currentTime,.012);
+    return muted;
+  }};
+}
+
 function stonegraveScreen(){
+  const modifier=value=>((value>=1?"+":"")+Math.round((value-1)*100)+"%");
   document.title="Stonegrave • Combat trial • Aldmere";
   document.body.innerHTML=`
   <style>
@@ -21495,7 +21822,7 @@ function stonegraveScreen(){
     #duelKeys button.lit{border-color:var(--accent)!important;box-shadow:0 0 14px #9ff9dd55,inset 0 0 22px #98f8b722}
     #duelKeys button.lit small,#duelKeys button.lit svg{color:var(--accent)}
     #duelAlert,#duelHint{pointer-events:none;background:#0b141bed;padding:6px 18px;border:1px solid #ffffff27;border-radius:3px;font-weight:600;letter-spacing:.3px}
-    #duelAlert{position:absolute;right:4vw;top:118px;text-align:center;min-width:min(29vw,320px);color:var(--warn,#f6d996)}
+    #duelAlert{position:absolute;right:4vw;top:134px;text-align:center;min-width:min(29vw,320px);color:var(--warn,#f6d996)}
     #duelAlert i{display:block;height:3px;background:currentColor;margin-top:5px}
     #duelHint{font-size:14px;margin-bottom:8px}
     #duelText b{position:absolute;white-space:nowrap;transform:translate(-50%,-50%);color:#fff3bd;font:bold 24px Georgia,serif;text-shadow:0 2px 4px #000,0 0 4px #000}
@@ -21514,7 +21841,7 @@ function stonegraveScreen(){
       #court .keyline{margin-top:7px}
       #duelMenu{padding:35px 9px 10px;font-size:13px}
       #court p{margin-bottom:8px}
-      #duelAlert{top:94px;right:10px;font-size:13px}
+      #duelAlert{top:103px;right:10px;font-size:13px}
     }
     @media(max-width:610px){
       #court header{grid-template-columns:1fr 1fr}
@@ -21529,26 +21856,73 @@ function stonegraveScreen(){
       #duelAlert{top:170px}
       #court #duelSummary{padding:3px} #duelSummary th{font-size:9px;letter-spacing:0}
     }
+    #court .unit .bar{position:relative}
+    #court .bar::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--was,100%);background:#ffd79e;transition:width .47s .12s}
+    #court .bar i{position:relative}
+    #duelPulse{position:absolute;inset:0;pointer-events:none;opacity:0;box-shadow:inset 0 0 min(13vw,148px) var(--flash)}
+    #court .meter{display:block;position:relative;height:5px;margin-top:8px;background:#070c11}
+    #court .meter i{height:100%;display:block;background:var(--accent);transition:width .1s}
+    #court .meter::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 95%,#0d151e 95%) 0/10%}
+    #court .enemyMeter i{background:#e2af6f}
+    #court #duelSound{position:absolute;top:134px;left:4vw;padding:5px 10px;font-size:12px;background:#0b141be0}
+    #court .options{display:flex;justify-content:center;align-items:center;gap:25px;margin:9px auto 0;font-size:13px;color:#eddfc5}
+    #court .options label{display:flex;align-items:center;cursor:pointer;gap:6px}
+    #court .options input{accent-color:var(--gold);margin:0;width:15px;height:15px}
+    #court #duelKeys button{background:linear-gradient(0deg,#080e14ac var(--cd,0%),transparent var(--cd,0%)),linear-gradient(#202b30f5,#0a1219f5)}
+    #court #duelKeys button.hot{box-shadow:inset 0 0 18px #fbc96961,0 0 17px #e0993054;border-color:#ffc876}
+    #court #duelKeys button.hot svg,#court #duelKeys button.hot small{color:#ffdc91}
+    #court #duelKeys button:active{transform:translateY(2px)}
+    #duelFlow{display:flex;align-items:center;gap:9px;min-height:22px;padding:3px 11px;background:#091319d9;border-radius:4px;color:var(--accent);font-size:13px;font-weight:650;letter-spacing:.3px}
+    #duelFlow b{display:block;width:52px;height:6px;transform:skew(-20deg);background:#142126e8;border:1px solid #f1dab577}
+    #duelFlow b.filled{background:var(--accent);box-shadow:0 0 9px var(--accent)}
+    #duelFlow label{min-width:76px;text-align:center;padding:3px 8px;background:#111b23e8;border:1px solid var(--accent);border-radius:3px}
+    #duelFlow label:empty:after{content:"—"}
+    #court .keyline{margin-top:9px}
+    #court .keyline span{display:inline-block}
+    @media(prefers-reduced-motion:no-preference){
+      #duelKeys .readyPulse{animation:lightUp .38s ease-out}
+    }
+    @keyframes lightUp{from{filter:brightness(2)}to{filter:brightness(1)}}
+    @media(max-width:850px),(max-height:690px){
+      #court #duelSound{left:10px;top:103px}
+      #court #duelKeys button{gap:2px;padding:4px}
+      #duelKeys svg{width:24px;height:24px}
+      #court #duelHint{margin-bottom:2px;padding:4px 11px;font-size:13px}
+      #court .options{margin-top:6px}
+    }
+    @media(max-width:610px){
+      #court #duelSound{top:128px}
+      #court #duelFlow{font-size:11px;gap:4px}
+      #court #duelFlow b{width:22px}
+      #court .options{font-size:11px}
+    }
   </style>
   <main id="court">
-    <canvas tabindex="0" aria-label="Stonegrave combat arena"></canvas><div class="shade"></div><div id="duelText"></div>
+    <canvas tabindex="0" aria-label="Stonegrave combat arena"></canvas><div class="shade"></div><div id="duelPulse"></div><div id="duelText"></div>
     <header>
       <section class="unit"><div><strong>Warrior</strong><small>Level 15</small></div>
         <span class="bar"><i id="warriorHP"></i></span><div><em id="warriorLife"></em><small id="duelPower"></small></div>
+        <span class="meter"><i id="duelMeter"></i></span>
       </section>
       <button id="crest"><span class="eyebrow"></span><span></span></button>
       <section class="unit"><div><strong id="duelEnemy"></strong><small id="duelLevel"></small></div>
         <span class="bar" id="enemyHP"><i></i></span><div><em id="enemyLife"></em><small id="duelRange"></small></div>
+        <span class="meter enemyMeter"><i id="duelTempo"></i></span>
       </section>
     </header>
+    <button id="duelSound" aria-pressed="true" title="Toggle combat sounds">Sound on · M</button>
     <div id="duelAlert" hidden><span></span><i></i></div>
-    <footer hidden><div id="duelHint"></div><div id="duelKeys"></div><div class="keyline"></div></footer>
+    <footer hidden><div id="duelFlow"></div><div id="duelHint"></div><div id="duelKeys"></div><div class="keyline"></div></footer>
     <section id="duelMenu">
       <div class="eyebrow" id="duelEyebrow"></div><h1></h1>
       <table id="duelSummary" hidden></table>
       <nav aria-label="Combat rules"></nav><p></p>
       <div class="choices">
         <button id="duelGear"></button><button id="duelStart"></button><button id="duelExtra"></button>
+      </div>
+      <div class="options">
+        <label><input id="duelChampion" type="checkbox">Champion Brute · ${modifier(gameBalance.enemy.championHealth)} HP, ${modifier(gameBalance.enemy.championDamage)} damage</label>
+        <label id="fieldLabel"><input id="duelOriginal" type="checkbox">Original field rules</label>
       </div>
       <div class="keyline"></div>
     </section>
@@ -21565,7 +21939,17 @@ function startStonegrave(){
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=wu;
   g.timeU={value:0};g.ray=new Lo();
   buildStonegraveCourt(g);
-  const fx=stonegraveEffects(g);
+  const fx=stonegraveEffects(g),audio=stonegraveSound(),pulse=$("#duelPulse");
+  g.reducedMotion=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let flash=0,freeLook=0;
+  g.signal=(event,unit,amount)=>{
+    audio.play(event);fx.cues(event,unit);
+    if(event==="guard"||event==="hurt"||event==="rally"||event==="finish"){
+      const tint=event==="guard"?"#4ffff1":event==="hurt"?"#df392c":"#ffcf7e";
+      pulse.style.setProperty("--flash",tint);
+      flash=g.reducedMotion?0:event==="hurt"?Math.min(.67,.14+amount/155):.39;
+    }
+  };
   const resize=()=>{
     renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));
     renderer.setSize(innerWidth,innerHeight,false);
@@ -21584,9 +21968,14 @@ function startStonegrave(){
       c.position.set(-11*Math.cos(a),2.25,-11*Math.sin(a));
       c.lookAt(0,-.55,0);c.updateMatrixWorld();return;
     }
-    if(g.locked&&g.experimental&&p.target&&!drag&&!p.dead){
+    // Keep an engaged opponent in frame during strafes. A deliberate look
+    // takes priority, and free aim stays free when the player is idle.
+    freeLook=Math.max(0,freeLook-dt);
+    const engaged=!g.original&&(p.autoAttack||g.manual&&p.moving);
+    if((g.locked&&g.experimental||engaged&&!freeLook)&&p.target&&!drag&&!p.dead){
       const a=Math.atan2(p.target.pos.x-p.pos.x,p.target.pos.z-p.pos.z);
-      g.yaw=Si(g.yaw+Si(a-g.yaw)*(1-Math.exp(-dt*9)));
+      const delta=Si(a-g.yaw);
+      if(g.locked||Math.abs(delta)<1.32)g.yaw=Si(g.yaw+delta*(1-Math.exp(-dt*(g.locked?10:6))));
     }
     const x=Math.sin(g.yaw),z=Math.cos(g.yaw),d=g.distance;
     const shoulder=g.tactical?0:g.manual?1.55:1.28;
@@ -21595,10 +21984,12 @@ function startStonegrave(){
   }
   g.error=message=>{notice=message;noticeUntil=g.time+1;};
   g.fct=(actor,text,kind,crit)=>{
+    if(text==="Parry"||text==="Block")g.signal("block");
+    const pile=floaters.filter(f=>f.actor===actor&&f.age<.35).length;
     const el=document.createElement("b");el.className=kind;el.textContent=text+(crit?"!":"");
     if(crit)el.style.fontSize="32px";
     $("#duelText").append(el);
-    floaters.push({el,at:actor.pos.clone(),height:actor.height*.84,side:actor.isPlayer?-1:1,age:0});
+    floaters.push({el,actor,at:actor.pos.clone(),height:actor.height*.84-pile*.42,side:actor.isPlayer?-1:1,age:0});
   };
   function combatText(dt){
     for(let i=floaters.length-1;i>=0;i--){
@@ -21616,18 +22007,19 @@ function startStonegrave(){
     return items.map(([key,label])=>`<span><kbd>${key}</kbd> ${label}</span>`).join("");
   }
   function showMenu(next){
-    phase=next;keys.clear();drag=null;
+    phase=next;keys.clear();drag=null;g.planning=false;
     menu.hidden=running();footer.hidden=!running();$("#duelAlert").hidden=true;
     $("#crest").disabled=!running();
     if(running()){canvas.focus();return;}
     const summary=$("#duelSummary"),finished=phase==="end",paused=phase==="paused";
-    const rows=modes.filter(id=>g.results.has(g.resultKey(id)));
+    const current=g.original?"field":g.mode;
+    const rows=[...modes,"field"].filter(id=>g.results.has(g.resultKey(id)));
     summary.hidden=!rows.length;
     menu.classList.toggle("results",!!rows.length);
-    summary.innerHTML="<tr><th>Mode</th><th>Result</th><th>Time</th><th>Your HP</th><th>Enemy HP</th><th>Guards</th><th>Smashes avoided</th></tr>"+
+    summary.innerHTML="<tr><th>Mode</th><th>Result</th><th>Time</th><th>Your HP</th><th>Enemy HP</th><th>Best hit</th><th>Guards</th><th>Heavies avoided</th></tr>"+
       rows.map(id=>{
-        const r=g.results.get(g.resultKey(id));
-        return `<tr class="${id===g.mode?"current":""}"><td>${duelModes[id].name}</td><td>${r.win?"Victory":"Defeat"}</td><td>${r.seconds.toFixed(1)} s</td><td>${r.hp}</td><td>${r.left}</td><td>${id==="classic"?"—":r.guards}</td><td>${id==="classic"?"—":r.avoided+" / "+r.heavies}</td></tr>`;
+        const r=g.results.get(g.resultKey(id)),field=id==="classic"||id==="field";
+        return `<tr class="${id===current?"current":""}"><td>${duelModes[id]?.name??"Original"}</td><td>${r.win?"Victory":"Defeat"}</td><td>${r.seconds.toFixed(1)} s</td><td>${r.hp}</td><td>${r.left}</td><td>${r.highest}</td><td>${field?"—":r.guards}</td><td>${field?"—":r.avoided+" / "+r.heavies}</td></tr>`;
       }).join("");
     $("#duelEyebrow").textContent=rows.length?"Latest rounds · Same gear & enemies":"Aldmere  /  Combat trial  /  No progress saved";
     $("h1").textContent=finished?(g.player.dead?"Warrior fallen":"Victory"):paused?"Fight paused":"Stonegrave Court";
@@ -21636,26 +22028,29 @@ function startStonegrave(){
     $("#duelGear").title=g.armored?"Return to the starter cloak, boots and trinket.":"Equip Warden’s mail for extra health, armor and attack.";
     $("#duelExtra").title="Add or remove a level 10 sword bandit to practice changing targets.";
     $("#duelExtra").textContent=g.extra?"Brute + Bandit ⇄":"Brute alone ⇄";
-    $("#duelMenu p").textContent=duelModes[g.mode].tip;
+    $("#fieldLabel").hidden=g.experimental;
+    $("#duelOriginal").checked=g.original;$("#duelChampion").checked=g.champion;
+    $("#duelMenu p").textContent=g.original?"Field combat. Use 1 for auto-attacks, 2 to Cleave and 3 after a passive parry.":duelModes[g.mode].tip;
     $("#duelMenu .keyline").innerHTML=keyLine([["WASD","Move"],["Drag","Camera"],["Tab","Target"],["Shift","Roll"],["R","Reset"],["V","Next mode"],["Esc","Pause"]]);
   }
-  function reset(mode=g.mode,armored=g.armored,extra=g.extra){
-    fx.reset();g.reset(mode,armored,extra);
+  function reset(mode=g.mode,armored=g.armored,extra=g.extra,champion=g.champion,original=g.original){
+    fx.reset();flash=0;g.reset(mode,armored,extra,champion,original);
     floaters.length=0;$("#duelText").replaceChildren();
-    noticeUntil=settle=accumulator=0;
+    freeLook=noticeUntil=settle=accumulator=0;
     const setup=duelModes[mode];
     court.style.setProperty("--accent",setup.color);
     for(const id of modes)tabs[id].setAttribute("aria-pressed",id===mode);
     ids.forEach((id,i)=>{
-      slots[id].hidden=!setup.actions[i];
+      slots[id].hidden=!setup.actions[i]||g.original&&id==="brace";
       slots[id].querySelector("span").textContent=setup.actions[i]??"";
     });
-    $("#crest .eyebrow").textContent=setup.name;
+    $("#crest .eyebrow").textContent=g.original?"Original":setup.name;
     $("footer .keyline").innerHTML=keyLine([["WASD","Move"],["Drag","Camera"],["Tab",g.experimental&&!g.tactical?"Lock / cycle":"Target"],
-      ...(g.tactical?[["Space","Slow time"]]:[]),["R","Reset"],["V","Mode"],["Esc","Pause"]]);
+      ...(g.tactical?[["Space","Plan"]]:[]),["R","Reset"],["V","Mode"],["Esc","Pause"]]);
     showMenu("ready");camera(0);hud();canvas.focus();
   }
   function start(){
+    audio.enable();
     if(phase==="end")reset();
     showMenu("fight");camera(0);
   }
@@ -21675,6 +22070,15 @@ function startStonegrave(){
     b.append(key,document.createElement("span"),document.createElement("small"));
     b.onclick=()=>{if(running())activate(id);canvas.focus();};$("#duelKeys").append(b);
   });
+  $("#duelSound").onclick=e=>{
+    const muted=audio.toggle();
+    e.currentTarget.textContent=(muted?"Sound off":"Sound on")+" · M";
+    e.currentTarget.setAttribute("aria-pressed",!muted);
+    if(!muted)audio.play("order");
+    canvas.focus();
+  };
+  $("#duelChampion").onchange=e=>reset(g.mode,g.armored,g.extra,e.target.checked);
+  $("#duelOriginal").onchange=e=>reset(g.mode,g.armored,g.extra,g.champion,e.target.checked);
   $("#duelStart").onclick=start;$("#crest").onclick=pause;
   $("#duelGear").onclick=()=>reset(g.mode,!g.armored,g.extra);
   $("#duelExtra").onclick=()=>reset(g.mode,g.armored,!g.extra);
@@ -21687,54 +22091,109 @@ function startStonegrave(){
     text("#crest span+span",running()?clock(g.time)+"   ·   Pause":g.armored?"Warden’s mail":"Starter gear");
     text("#warriorLife",Math.ceil(p.hp)+" / "+p.maxHp+" HP");
     text("#duelPower",g.manual?Math.floor(p.stam)+" stamina":Math.floor(p.mana)+" rage");
-    text("#duelEnemy",target.name);text("#duelLevel","Level "+target.level);
+    text("#duelEnemy",target===m&&g.champion?"Champion Brute":target.name);text("#duelLevel","Level "+target.level);
     text("#enemyLife",Math.ceil(target.hp)+" / "+target.maxHp+" HP");
     const focus=!p.target?"No target":g.locked?"Locked":!g.experimental||g.tactical?"Selected":"Assisted";
     text("#duelRange",focus+" · "+d.toFixed(1)+" m");
     $("#warriorHP").style.width=p.hp/p.maxHp*100+"%";$("#enemyHP i").style.width=target.hp/target.maxHp*100+"%";
+    const power=g.manual?p.stam/p.stamMax:p.mana/p.maxMana;
+    $("#duelMeter").style.width=power*100+"%";
+    const swing=target.anim.action;
+    const winding=swing?.impact>0&&!swing.fired&&swing.onImpact;
+    const tempo=target.dead?0:winding?swing.t/swing.impact:1-target.swingTimer/target.atkSpeed;
+    $("#duelTempo").style.width=Tt(tempo,0,1)*100+"%";
+    $("#duelTempo").style.background=winding?"#ff7651":"#d5a362";
+    $("#warriorHP").parentNode.style.setProperty("--was",$("#warriorHP").style.width);
+    $("#enemyHP").style.setProperty("--was",$("#enemyHP i").style.width);
     if(!running())return;
-    const parry=(p.parryUntil-g.time).toFixed(1)+" s";
-    const exposed=m.exposedUntil>g.time||a?.missed;
+    const parry=(p.parryUntil-g.time).toFixed(1)+" s",rush=g.returnUntil>g.time;
+    const exposed=!m.dead&&(m.exposedUntil>g.time||a?.missed);
     const preparing=a&&!a.fired;
-    const counter=g.tactical?(opportunity?"Free":exposed?"Double hit":"30 rage"):opportunity?parry:"On parry";
-    function slot(id,label,cd,lit=false,dim=false){
-      const b=slots[id];b.classList.toggle("lit",lit&&!cd);b.classList.toggle("dim",!!cd||dim);
-      const note=cd>0?cd.toFixed(1)+" s":label;
+    const rallied=g.rallyUntil>g.time,combo=g.manual&&g.chain===2;
+    const counter=g.tactical?(opportunity?"Free":exposed&&target===m?"Exposed":"30 rage"):
+      rush?(g.returnUntil-g.time).toFixed(1)+" s":opportunity?parry:"On parry";
+    function slot(id,label,cd,lit=false,dim=false,duration=1,name=null){
+      const b=slots[id];if(b.hidden)return;
+      const hot=lit&&!cd&&!dim;
+      if(hot&&!b.classList.contains("lit")){
+        b.classList.remove("readyPulse");void b.offsetWidth;b.classList.add("readyPulse");
+      }
+      b.classList.toggle("lit",hot);b.classList.toggle("dim",!!cd||dim);
+      b.classList.toggle("hot",hot&&(id==="retaliate"||id==="strike"||rallied||combo));
+      b.style.setProperty("--cd",Tt(cd/duration||0,0,1)*100+"%");
+      const note=cd>0?Math.max(.1,cd).toFixed(1)+" s":label;
       if(b.lastChild.textContent!==note)b.lastChild.textContent=note;
+      const caption=b.querySelector("span");
+      if(name&&caption.textContent!==name)caption.textContent=name;
     }
-    slot("attack",g.manual?"14 stamina":auto?"Active":"Start",g.manual?p.cd.cut:0,auto,g.manual&&p.stam<14);
-    slot("strike",g.manual?"31 stamina":g.tactical?"On smash":"20 rage",g.manual?p.cd.cut:p.cd.strike,
-      g.tactical&&preparing,g.manual?p.stam<31:g.tactical?!preparing:p.mana<20);
-    slot("retaliate",counter,p.cd.retaliate,opportunity||g.tactical&&exposed,!opportunity&&(!g.tactical||p.mana<30));
-    slot("roll",g.manual?"22 stamina":"Ready",p.cd.roll,false,g.manual&&p.stam<22);
-    slot("brace",g.bracing()?"Raised":"Ready",g.bracing()?0:p.cd.brace,g.bracing());
+    const cutCost=combo?0:14,sweepCost=combo?22:31,cleaveCost=warriorSkills.strike.power;
+    slot("attack",g.manual?(combo?"+22 stamina":"14 stamina"):auto?"Active":"Start",g.manual?p.cd.cut:0,
+      auto||combo,g.manual&&p.stam<cutCost,.52,g.manual?(combo?"Thrust":"Cut"):"Attack");
+    slot("strike",g.manual?sweepCost+" stamina":g.tactical?"On windup":cleaveCost+" rage",g.manual?p.cd.cut:p.cd.strike,
+      g.manual?combo:g.tactical?preparing&&target===m:p.mana>=cleaveCost,
+      g.manual?p.stam<sweepCost:g.tactical?!preparing||target!==m:p.mana<cleaveCost,g.manual?1.12:g.tactical?9:warriorSkills.strike.cd,
+      g.manual?(combo?"Finisher":"Sweep"):g.tactical?"Interrupt":"Cleave");
+    slot("retaliate",counter,rush?0:p.cd.retaliate,rush||opportunity||g.tactical&&exposed&&target===m,
+      !rush&&!opportunity&&(!g.tactical||p.mana<30),g.tactical?4:warriorSkills.retaliate.cd,
+      rush?"Rush":g.manual?"Riposte":g.tactical?"Punish":"Retaliate");
+    slot("roll",g.manual?"22 stamina":"Ready",p.cd.roll,false,g.manual&&p.stam<22,g.manual?1.05:combatRules.rollCd);
+    if(!g.experimental)slot("brace",rallied?"Faster swings":"30 rage",rallied?0:p.cd.brace,rallied||p.mana>=rallyCost,!rallied&&p.mana<rallyCost,10);
+    else slot("brace",g.bracing()?"Raised":"Ready",g.bracing()?0:p.cd.brace,g.bracing(),false,g.tactical?5:g.manual?1.35:braceCooldown);
     let cue="",fraction=1,tint="#95ffdf";
     if(preparing){
-      const left=Math.max(0,smashWindup-a.t);
-      const window=g.manual?.32:braceWindow;
-      let prompt="Maul rising";
-      if(g.tactical&&!p.cd.strike&&target===m)prompt="2 · Interrupt";
+      const left=Math.max(0,a.impact-a.t);
+      const guardWindow=g.manual ? .32 : braceWindow;
+      let prompt=a.sweep?"Low sweep · Roll away":"Maul rising";
+      if(g.tactical&&!p.cd.strike&&target===m&&!g.bracing()&&d<=p.attackRange(m)+.35)prompt="2 · Interrupt";
       else if(a.locked){
-        prompt="Sidestep";
-        if(g.bracing())prompt="Shield raised";
-        else if(!p.cd.brace&&(left<=window||g.tactical))prompt=g.manual?"Q · Deflect now":g.tactical?"Q · Brace now":"Q · Guard now";
+        prompt=a.sweep?"Sweep · Roll":"Smash · Sidestep";
+        if(!m.inArc(p))prompt="Clear of the blow";
+        else if(g.bracing())prompt="Shield raised";
+        else if(!p.cd.brace&&(left<=guardWindow||g.tactical))prompt=g.manual?"Q · Deflect now":g.tactical?"Q · Brace now":"Q · Guard now";
       }
-      cue=prompt+"  ·  "+left.toFixed(1)+" s";fraction=left/smashWindup;tint=a.locked?"#ff8b67":"#ffcf77";
-    }else if(exposed){
+      cue=prompt+"  ·  "+left.toFixed(1)+" s";fraction=left/a.impact;tint=a.locked?"#ff8b67":"#ffcf77";
+    }else if(exposed&&!m.dead){
       const left=m.exposedUntil>g.time?m.exposedUntil-g.time:a.dur-a.t;
-      cue=(g.tactical?"Exposed  ·  3 to punish":"Brute recovering")+"  ·  "+left.toFixed(1)+" s";
-      fraction=left/(m.exposedUntil>g.time?3:smashRecovery);
+      const punish=g.tactical&&target===m&&!p.cd.retaliate&&!g.bracing()&&(opportunity||p.mana>=30);
+      cue=(punish?"Exposed  ·  3 to punish":"Brute recovering")+"  ·  "+left.toFixed(1)+" s";
+      fraction=left/(m.exposedUntil>g.time?3:a.dur-a.impact);
+    }else if(!g.experimental&&!g.original&&m.anim.action?.name==="h2H_chop"&&!m.anim.action.fired){
+      const blow=m.anim.action,left=blow.impact-blow.t;
+      cue=(left<.55&&!p.cd.roll&&p.rollT<0?"Shift · Roll now":"Heavy swing")+"  ·  "+left.toFixed(1)+" s";
+      fraction=left/blow.impact;tint="#ff946d";
+    }else if(winding&&target===m&&g.experimental&&!p.cd.brace&&!g.bracing()){
+      const left=Math.max(0,swing.impact-swing.t);
+      cue=(left<=(g.manual?.32:braceWindow)?"Q · ":"")+"Maul swing";fraction=left/swing.impact;tint="#ffcd88";
     }else if(g.tactical&&!m.dead){
-      const next=m.attacks%4===3?"Maul smash":"Maul swing";
-      cue=(keys.has("Space")?"Slow time  ·  ":"")+next+" in "+m.swingTimer.toFixed(1)+" s";
+      const next=["Swing","Sweep","Swing","Smash"][m.attacks%4];
+      cue=next+" in "+m.swingTimer.toFixed(1)+" s";
       fraction=m.swingTimer/m.atkSpeed;tint="#dfc9ff";
     }
     alert.hidden=!cue;text("#duelAlert span",cue);alert.style.setProperty("--warn",tint);
-    $("#duelAlert i").style.width=Math.min(1,Math.max(0,fraction))*100+"%";
-    const prompt=g.bracing()?"Shield raised":opportunity?"3   ·   "+(g.tactical?"Free Punish":g.manual?"Riposte":"Retaliate")+"   ·   "+parry:
-      !p.target?"Face an enemy or use Tab":!near?"W   ·   Step into sword reach":
-      !g.manual&&!auto?"1   ·   Start attacking":g.manual?"1   ·   Cut     /     2   ·   Sweep":
-      g.tactical?"Hold Space to slow time":auto?"Attacking":"";
+    $("#duelAlert i").style.width=Tt(fraction,0,1)*100+"%";
+    const steps=(n,max,label)=>"<span>"+label+"</span>"+Array.from({length:max},(_,i)=>'<b class="'+(i<n?'filled':'')+'"></b>').join("");
+    const flow=$("#duelFlow");
+    let row="";
+    if(g.tactical){
+      const orders=[0,1].map(i=>"<label>"+(duelOrderNames[g.orders[i]?.id]||"")+"</label>").join(" › ");
+      row=g.planning||g.orders.length?(g.planning?"Planning":"Orders")+" "+orders+" · ⌫ Undo":
+        ["Swing","Sweep","Swing","Smash"].map((n,i)=>i===m.attacks%4?"<label>"+n+"</label>":n).join(" › ");
+      if(m.dead&&!g.orders.length&&!g.planning)row="";
+    }else if(g.manual)row=steps(g.chain,2,(combo?"Finish":"Cuts")+(g.chain?" · "+(g.chainUntil-g.time).toFixed(1)+" s":""));
+    else if(!g.experimental&&!g.original)row=steps(g.streak,3,rallied?"Battle Cry · "+(g.rallyUntil-g.time).toFixed(1)+" s":"Next counter");
+    else if(auto)row=steps(Math.round(5*Tt(1-p.swingTimer/p.prof.speed,0,1)),5,"Next swing");
+    flow.hidden=!row;
+    if(flow.dataset.row!==row){flow.innerHTML=row;flow.dataset.row=row;}
+    const waiting=g.orders[0]?.id;
+    const prompt=g.planning?"2 Interrupt   ·   3 Punish   ·   Q Brace   ·   Release Space to commit":
+      g.bracing()?"Shield raised":rush?"3   ·   Rush back   ·   "+counter:
+      opportunity?"3   ·   "+(g.tactical?"Free Punish":g.manual?"Riposte":"Retaliate")+"   ·   "+parry:
+      !p.target?"Face an enemy or use Tab":!near&&!(g.manual&&d<=p.attackRange(target)+1.12)?"W   ·   Step into sword reach":
+      !g.manual&&!auto?"1   ·   Start attacking":combo?(p.stam>=sweepCost?"1   ·   Regain stamina     /     2   ·   Heavy finisher":"1   ·   Thrust to regain stamina"):
+      g.manual?"1   ·   Cut     /     2   ·   Sweep":
+      g.tactical?(waiting==="strike"?"Waiting for a heavy attack":waiting==="brace"?"Waiting to brace the next hit":waiting==="retaliate"&&p.mana<30&&!opportunity?"Building rage for Punish":waiting?"Following orders":"Hold Space to plan"):
+      !g.experimental&&!g.original&&p.mana>=rallyCost&&!p.cd.brace?"Q   ·   Battle Cry":
+      p.mana>=cleaveCost&&!p.cd.strike?"2   ·   Cleave":"Attacking";
     hint.textContent=g.time<noticeUntil?notice:prompt;
   }
   function activate(id){
@@ -21748,13 +22207,14 @@ function startStonegrave(){
   }
   function input(){
     return {fwd:keys.has("KeyW"),back:keys.has("KeyS"),strafeL:keys.has("KeyA"),strafeR:keys.has("KeyD"),
-      rmb:!!drag||g.manual||g.locked&&g.experimental};
+      rmb:!!drag||g.manual||g.locked&&g.experimental||!g.original&&g.player.autoAttack&&!freeLook};
   }
   window.addEventListener("keydown",event=>{
     if(event.altKey||event.metaKey||event.ctrlKey)return;
     const code=event.code;
     if(running()&&["Tab","Space"].includes(code))event.preventDefault();
     if(event.repeat||phase==="settling")return;
+    if(code==="KeyM")return $("#duelSound").click();
     if(code==="KeyV")return nextMode();
     if(code==="KeyR")return reset();
     if(code==="Escape")return phase==="paused"?start():pause();
@@ -21763,10 +22223,15 @@ function startStonegrave(){
       return;
     }
     keys.add(code);
+    if(g.tactical&&code==="Space")g.planning=true;
+    if(g.tactical&&code==="Backspace"){event.preventDefault();g.orders.pop();return;}
     const id={Digit1:"attack",Digit2:"strike",Digit3:"retaliate",KeyQ:"brace",ShiftLeft:"roll",ShiftRight:"roll",Tab:"focus"}[code];
     if(id)activate(id);
   });
-  window.addEventListener("keyup",event=>keys.delete(event.code));
+  window.addEventListener("keyup",event=>{
+    keys.delete(event.code);
+    if(event.code==="Space")g.planning=false;
+  });
   window.addEventListener("blur",pause);
   document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
   canvas.oncontextmenu=e=>e.preventDefault();
@@ -21777,7 +22242,7 @@ function startStonegrave(){
   canvas.onpointermove=e=>{
     if(!drag)return;
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3)return;
-    drag.moved=true;
+    drag.moved=true;freeLook=.64;
     g.yaw=Si(g.yaw-(e.clientX-drag.x)*.006);
     g.pitch=Tt(g.pitch+(e.clientY-drag.y)*.005,.08,1.04);
     drag.x=e.clientX;drag.y=e.clientY;
@@ -21796,19 +22261,28 @@ function startStonegrave(){
   function render(now){
     const real=Math.min(.09,(now-last)/1000);last=now;
     let dt=running()||phase==="settling"?real:0;
-    if(g.tactical&&keys.has("Space"))dt*=.15;
+    if(g.planning)dt*=.15;
     if(phase==="ready"){
       dt=real;
       for(const actor of [g.player,...g.mobs])actor.anim.update(dt,actor.st);
     }else if(running()){
       camera(dt);accumulator+=dt;
       while(accumulator>=1/60&&!g.finished){g.step(1/60,input());accumulator-=1/60;}
-      if(g.finished){phase="settling";drag=null;keys.clear();alert.hidden=footer.hidden=true;}
+      if(g.finished){
+        phase="settling";drag=null;keys.clear();alert.hidden=footer.hidden=true;
+        // Let the last blow follow through, without a second combat result.
+        for(const actor of [g.player,...g.mobs]){
+          if(actor.anim.action)actor.anim.action.onImpact=null;
+          actor.st.speed=0;
+        }
+      }
     }else if(phase==="settling"){
       settle+=dt;
-      for(const actor of [g.player,...g.mobs])if(actor.dead)actor.anim.update(dt,actor.st);
+      if(!g.reducedMotion)dt*=.32+.68*Math.min(1,settle/.52);
+      for(const actor of [g.player,...g.mobs])actor.anim.update(dt,actor.st);
       if(settle>1.05)showMenu("end");
     }
+    flash*=Math.exp(-real*6.8);pulse.style.opacity=flash;
     camera(0);fx.update(dt);combatText(dt);hud();renderer.render(g.scene,g.camera);
     requestAnimationFrame(render);
   }
