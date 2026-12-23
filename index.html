@@ -12110,6 +12110,58 @@ function trailPosition(gen,site,creature){
   }
 }
 
+function nearestPack(packs,x,z){
+  let nearest,dist=Infinity;
+  for(const pack of packs){
+    const d=(x-pack.x)**2+(z-pack.z)**2;
+    if(d<dist){dist=d;nearest=pack;}
+  }
+  return nearest;
+}
+
+// Scatter permanent residents across the whole island. The first pass gives
+// larger regions more inhabitants. Smaller ones reuse the same land cells
+// with independent offsets until they have at least 220 ordinary residents.
+function populateWilds(gen,groups,regions){
+  const occupied=new FieldIndex(),starts=Object.values(Qe.starts);
+  const districts=Qe.zones.map(zone=>({packs:regions.get(zone.id),cells:[],count:0}));
+  for(const group of groups){
+    occupied.add(group);
+    if(group.pool.every(type=>!isSpecialEnemyType(type)))districts[gen.zoneIndex[group.zone]].count+=group.n;
+  }
+  const step=78,minimum=220;
+  for(let x=-worldLimit;x<worldLimit;x+=step)for(let z=-worldLimit;z<worldLimit;z+=step){
+    const i=atlasZone(gen,x,z);
+    if(i>=0)districts[i].cells.push({x,z,seed:Ns(x,z,81)});
+  }
+  for(const [zone,{cells,packs,count}] of districts.entries()){
+    // Order independently of travel and saved kills, even on a partial pass.
+    cells.sort((a,b)=>a.seed-b.seed);
+    let total=count;
+    for(let pass=0;pass<32&&(pass===0||total<minimum);pass++){
+      for(const cell of cells){
+        if(pass&&total>=minimum)break;
+        const rng=fn(Ns(cell.x,cell.z,82+pass));
+        const x=cell.x+Math.round((rng()-.5)*step),z=cell.z+Math.round((rng()-.5)*step);
+        if(atlasZone(gen,x,z)!==zone||insideWalk(gen,x,z,12))continue;
+        if(starts.some(p=>(p.x-x)**2+(p.z-z)**2<75**2))continue;
+        if(gen.flats.some(p=>(p.x-x)**2+(p.z-z)**2<(p.r+(p.town?38:14))**2))continue;
+        if(trailsNear(x,z).some(p=>(p.x-x)**2+(p.z-z)**2<16**2))continue;
+        if(gen.roadSegs.some(r=>Xn(x,z,r)<30))continue;
+        const pos={x,z};
+        if(!occupied.near(pos,22).next().done)continue;
+        const y=gen.height(x,z);
+        if(gen.slope>.6||y-gen.waterAt(x,z,true)<.6)continue;
+        const pack=nearestPack(packs,x,z);
+        const group={...pack,x,z,n:1,r:0,wild:true,key:"wild/"+x+","+z};
+        groups.push(group);
+        occupied.add(group);
+        total++;
+      }
+    }
+  }
+}
+
 function fieldPacks(gen){
   const groups=Qe.spawnGroups.slice();
   // Small, low-level encounters ahead of each camp, clear of the arrival point.
@@ -12133,14 +12185,11 @@ function fieldPacks(gen){
     const pos=trailPosition(gen,site,true);
     if(!pos)continue;
     const {x,z}=pos;
-    let nearest,dist=Infinity;
-    for(const pack of regions.get(site.zone)){
-      const d=(x-pack.x)**2+(z-pack.z)**2;
-      if(d<dist){dist=d;nearest=pack;}
-    }
-    if(!nearest||dist<95**2||trailsNear(x,z).some(p=>(p.x-x)**2+(p.z-z)**2<18**2))continue;
+    const nearest=nearestPack(regions.get(site.zone),x,z);
+    if(!nearest||(x-nearest.x)**2+(z-nearest.z)**2<95**2||trailsNear(x,z).some(p=>(p.x-x)**2+(p.z-z)**2<18**2))continue;
     groups.push({...nearest,x,z,n:1,r:0,key:site.key});
   }
+  populateWilds(gen,groups,regions);
   return groups;
 }
 
@@ -12149,6 +12198,8 @@ var yl=class {
     this.game=game;
     this.points=[];
     this.grid=new FieldIndex();
+    this.distant=new Map();
+    this.silhouettes=new Map();
     this.groups=fieldPacks(game.gen);
     for(const group of this.groups)this.layout(group);
   }
@@ -12178,28 +12229,56 @@ var yl=class {
       this.grid.add(point);
     }
   }
+  showDistant(point){
+    // Share a single baked idle pose per species outside replay range.
+    // The full actor, AI and combat state are only needed closer to the Hand.
+    const type=ju[point.type];
+    if(!this.silhouettes.has(type)){
+      const mat=this.distantMaterial??=y0(),quad=type.rig==="quad";
+      const rig=quad?rp(type.look,mat):x0(type.look,mat);
+      new ja(rig,quad?_0:gn).update(0,{speed:0,grounded:true,lookYaw:0});
+      rig.root.updateMatrixWorld(true);
+      this.silhouettes.set(type,Gt(rig.meshes.map(m=>m.geometry.applyMatrix4(m.matrixWorld))));
+    }
+    const mesh=new we(this.silhouettes.get(type),this.distantMaterial);
+    if(point.rest)mesh.position.copy(point.rest.pos);
+    else mesh.position.set(point.x,this.game.gen.height(point.x,point.z),point.z);
+    mesh.rotation.y=point.rest?.yaw??point.gearRoll*Oi;
+    mesh.scale.setScalar((type.scale||1)*(family.champions[point.key]?1.15:1));
+    this.game.scene.add(mesh);
+    this.distant.set(point,mesh);
+  }
   update(_dt,pos){
-    // Leave room for wandering at the edge so a step back and forth never
+    // Leave room for wandering at both edges so a step back and forth never
     // rebuilds a whole pack. The simulation camera only sees 110 metres.
     const {game}=this,radius=game.trial?160:500;
+    for(const [point,mesh] of this.distant){
+      const d2=(point.x-pos.x)**2+(point.z-pos.z)**2;
+      if(d2>250**2&&d2<=(radius+50)**2&&!family.souls[point.key]?.owner)continue;
+      mesh.removeFromParent();
+      this.distant.delete(point);
+    }
     for(let i=game.mobs.length-1;i>=0;i--){
       const mob=game.mobs[i];
       if(!mob.spawn||mob.dead||mob.state!=="idle")continue;
-      if((mob.pos.x-pos.x)**2+(mob.pos.z-pos.z)**2>(radius+50)**2){
+      const limit=mob.spawn.grp.wild&&!game.trial?280:radius+50;
+      if((mob.pos.x-pos.x)**2+(mob.pos.z-pos.z)**2>limit**2){
         if(!(mob.burn>0||mob.hexT>0||mob.frozenT>0||mob.chill>0))game.removeMob(mob);
       }else if(mob.spawn.grp.adaptive&&mob.level!==game.player.level){
         setEnemyLevel(mob,game.player.level);
       }
     }
     for(const point of this.grid.near(pos,radius)){
-      if(point.mob||family.souls[point.key]?.owner)continue;
+      if(point.mob||this.distant.has(point)||family.souls[point.key]?.owner)continue;
       if(point.type==="ash_warden"&&family.relic==="dormant")continue;
-      this.spawn(point);
+      if(point.grp.wild&&(point.x-pos.x)**2+(point.z-pos.z)**2>250**2)this.showDistant(point);
+      else this.spawn(point);
     }
   }
   spawn(point){
     const level=point.grp.adaptive?this.game.player.level:point.level;
     const mob=new ar(this.game,point.type,level,point,point.x,point.z);
+    if(point.grp.wild){mob.yaw=point.gearRoll*Oi;mob.syncRoot();}
     if(family.champions[point.key])promoteChampion(mob);
     const rest=point.rest;
     if(rest){
@@ -12229,6 +12308,7 @@ var yl=class {
     if(!nearest)return;
     family.champions[nearest.key]=true;
     family.pressure=0;
+    this.distant.get(nearest)?.scale.multiplyScalar(1.15);
     if(nearest.mob){
       promoteChampion(nearest.mob);
       this.game.chat(nearest.mob.name+" is prowling nearby.","sys");

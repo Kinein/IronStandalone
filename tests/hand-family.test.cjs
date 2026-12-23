@@ -518,6 +518,39 @@ test("the entire roster exists before arrival and streaming never rerolls a surv
   assert.ok(point.mob.champion);assert.equal(point.mob.hp,point.mob.maxHp*.5);
 });
 
+test("distant wildlife swaps detail by distance and never displays a killed resident",()=>{
+  const world=fixture(),{api,game,recruit,possess}=world;
+  const hand=possess(recruit("Ash","soldier")),roster=populate(world);
+  const point=roster.points.find(p=>p.grp.wild&&p.grp.zone==="greenhollow");
+  const approach=distance=>roster.update(0,{x:point.x+distance,z:point.z});
+  approach(450);
+  const mesh=roster.distant.get(point);
+  assert.equal(mesh.parent,game.scene);
+  assert.ok(Number.isFinite(mesh.geometry.boundingSphere.radius));
+  assert.equal(point.mob,null);
+  approach(200);
+  assert.equal(mesh.parent,null);
+  const mob=point.mob;
+  mob.hp=mob.maxHp*.5;mob.pos.z+=3;
+  approach(310);
+  assert.equal(point.mob,null);
+  assert.equal(roster.distant.get(point).position.z,point.z+3);
+  approach(600);
+  assert.ok(!roster.distant.has(point));
+  approach(0);
+  assert.equal(point.mob.id,mob.id);
+  assert.equal(point.mob.hp,point.mob.maxHp*.5);
+  point.mob.die(hand);
+  game.removeMob(point.mob);
+  approach(450);
+  assert.ok(!roster.distant.has(point));
+  approach(0);
+  assert.equal(point.mob,null);
+  api.releaseSouls("Ash");
+  approach(450);
+  assert.ok(roster.distant.has(point));
+});
+
 test("a kill persists across time, Hand switches and reloads until the killer dies",()=>{
   const first=fixture(),{api,game,recruit,possess,storage}=first;
   const hand=possess(recruit("Ash","soldier")),other=recruit("Oak","wizard");
@@ -2475,6 +2508,7 @@ test("all locations have roads, local landmarks, dry waystones and viable encoun
   }
   assert.ok(spawns.points.length>world.spawnGroups.reduce((total,g)=>total+g.n,0));
   assert.equal(new Set(spawns.points.map(p=>p.key)).size,spawns.points.length);
+  const residents=new Map();
   for(const point of spawns.points){
     const {x,z,grp,lv}=point;
     const zone=gen.zones[api.atlasZone(gen,x,z)];
@@ -2482,7 +2516,13 @@ test("all locations have roads, local landmarks, dry waystones and viable encoun
     assert.ok(lv[0]>=zone.levels[0]&&lv[1]<=zone.levels[1]&&lv[0]<=lv[1],point.key);
     assert.ok(gen.height(x,z)>gen.waterAt(x,z),point.key);
     assert.ok(grp.pool.every(type=>Object.hasOwn(api.enemies,type)),point.key);
+    if(grp.wild){
+      assert.ok(grp.pool.every(type=>!api.isSpecialEnemyType(type)),point.key);
+      assert.ok(gen.slope<=.6,point.key);
+    }
+    if(!api.isSpecialEnemyType(point.type))residents.set(grp.zone,(residents.get(grp.zone)??0)+1);
   }
+  for(const zone of world.zones)assert.ok(residents.get(zone.id)>=220,zone.name);
 });
 
 test("old families retain named discoveries, mail, quest credit and a backup after the island moves",()=>{

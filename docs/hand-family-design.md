@@ -192,9 +192,9 @@ Wear makes equipment consume finite resources. Under this schedule a player who 
 
 ## World persistence, champions, and quests
 
-The island is populated before you take control of a Hand. Wild boars, crag rams or shore crabs roam just beyond each starting camp. Farther afield, look for solitary creatures near trails, berries by orchards, water near wells and iron near outcrops.
+The island is populated before you take control of a Hand. Each of the 38 regions starts with at least 220 ordinary creatures. Wild boars, crag rams or shore crabs roam just beyond each starting camp. Across the open ground between packs, solitary creatures share the species and level range of the nearest ordinary pack in their region. The starting population sets no minimum for a cleared region.
 
-The game sets each creature's home, species, level band and equipment from the map seed. Older saves keep their recorded species and levels. Creature models appear within 500 metres and idle models leave the scene beyond 550 metres. Coming back during the same session restores their position and health. Only distance controls loading, so standing still will never refill a cleared pack. Millbrook and Hrimstead still adapt to the active Hand.
+The game sets each creature's home, species, level band and equipment from the map seed. Older saves keep their recorded species and levels. Creature models appear within 500 metres and idle models leave the scene beyond 550 metres. The new wilderness creatures share a distant idle pose per species. They switch to full animation and movement within 250 metres and back to the distant pose beyond 280 metres when idle. Coming back during the same session restores their position and health. Only distance controls loading, so standing still will never refill a cleared pack. Millbrook and Hrimstead still adapt to the active Hand.
 
 Gathering sites appear within 300 metres. Harvests are shared by all Hands and use the device clock. Iron returns after three minutes and other field resources after 90 seconds. Time in the Hall or with the game closed counts toward both. Closing the game for one minute after mining leaves two minutes on that seam. The garden still takes five minutes. No server or background process is needed.
 
