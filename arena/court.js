@@ -140,8 +140,8 @@ function stonegraveEffects(g){
       pulse(wave,.46,unit.pos,2.4);
       fx.parts.burst(unit.pos,38,[1,.69,.22],{speed:3,size:.13,life:.65,dir:[0,1,0]});
     }
-    if(event==="wall"||event==="rush"){
-      pulse(wave,.42,p.pos,event==="rush"?1.5:3.3);
+    if(event==="wall"){
+      pulse(wave,.42,p.pos,3.3);
       fx.parts.burst(p.pos,36,[1,.71,.22],{speed:3,size:.13,life:.59,dir:[0,1,0]});
     }
     if(event==="finish"||event==="critical"){
@@ -218,16 +218,16 @@ function stonegraveEffects(g){
       }
       g.walkFeet?.value.copy(p.pos);
       fx.trails.update();fx.parts.update(dt);fx.dust.update(dt);
-      fx.ring.update(p.target,g.locked?"#ffcd68":"#8affec",g.time);
-      const swing=g.semi?.committed;
+      fx.ring.update(p.target,"#8affec",g.time);
+      const swing=g.blade.committed;
       for(const {root,line,id,move} of guides){
-        root.visible=!!g.semi&&!g.finished&&p.rollT<0&&id===(swing?.id??"cut");
+        root.visible=!g.finished&&p.rollT<0&&id===(swing?.id??"cut");
         if(!root.visible)continue;
         const yaw=swing?.yaw??g.yaw;
         root.position.copy(p.pos);root.position.y+=.087;
         root.rotation.y=yaw;
-        root.scale.setScalar(g.semi.reach(move));
-        const ready=g.semi.pick(move,yaw);
+        root.scale.setScalar(g.blade.reach(move));
+        const ready=g.blade.pick(move,yaw);
         line.color.set(swing&&move.cost?0xffd686:ready?0x69edff:0xcedfe9);
         line.opacity=ready||swing ? .94 : .54;
       }
@@ -258,15 +258,15 @@ function stonegraveEffects(g){
         fill.opacity=(a.sweep?.12:.21)+.36*a.t/a.impact;
         border.color.set(a.locked?0xffedb5:0xffae41);
       }
-      ward.visible=g.bracing()||g.wallUntil>g.time;ward.position.copy(p.pos);ward.rotation.y=p.yaw;
+      ward.visible=g.wallUntil>g.time;ward.position.copy(p.pos);ward.rotation.y=p.yaw;
       for(const mesh of [wave,slash,defense]){
         if(!mesh.visible)continue;
         const u=mesh.userData,t=(u.age+=dt)/u.life;
         if(t>=1){mesh.visible=false;continue;}
         mesh.scale.setScalar(u.radius*(1-.83*(1-t)**3));mesh.material.opacity=.87*(1-t);
       }
-      if(g.rush||g.wallUntil>g.time&&weather()<dt*12){
-        fx.dust.emit(p.pos.x,.16,p.pos.z,0,1.7,0,1,.62,.18,.72,g.rush?.47:.12,.5,0,.4);
+      if(g.wallUntil>g.time&&weather()<dt*12){
+        fx.dust.emit(p.pos.x,.16,p.pos.z,0,1.7,0,1,.62,.18,.72,.12,.5,0,.4);
       }
       impactAge+=dt;shock.visible=impactAge<.42;
       shock.scale.setScalar(.3+impactAge*6);shock.material.opacity=Math.max(0,1-impactAge/.42);
@@ -321,7 +321,7 @@ function stonegraveSound(){
     switch(event){
       case "blade":voice(420,4200*pitch,.24,.31,.035,true);break;
       case "maul":voice(200,1140,.46,.39,.11,true);break;
-      case "roll":case "rush":voice(1250,180,.46,.34,0,true);break;
+      case "roll":voice(1250,180,.46,.34,0,true);break;
       case "hit":thud(74,.43);ring(712*pitch,.074);break;
       case "critical":case "finish":thud(38);ring(499*pitch,.18);break;
       case "hurt":thud(42);voice(207,73,.23,.21);break;
@@ -331,7 +331,7 @@ function stonegraveSound(){
       case "block":ring(425*pitch,.21);thud(78,.34);break;
       case "guard":ring(883,.35);ring(1321,.16);voice(5300,700,.23,.55,0,true);break;
       case "spawn":voice(140,67,.48,.28);voice(98,49,.55,.3);break;
-      case "order":voice(660,500,.13,.12);break;
+      case "sound":voice(660,500,.13,.12);break;
       case "ready":voice(660,660,.2,.11);voice(990,990,.26,.1,.07);break;
       case "wall":voice(146,220,.71,.21);voice(220,330,.68,.17);thud();break;
       case "victory":case "defeat":{

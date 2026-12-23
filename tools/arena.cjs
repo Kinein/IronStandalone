@@ -3,6 +3,18 @@
 // After field engine changes run node tools/arena.cjs to refresh the snapshot.
 const fs=require("node:fs"),path=require("node:path");
 const root=path.join(__dirname,"..");
+// Export the same tested files that the hosted page uses, including its
+// packaged renderer. No open-world checkout or network is needed to play.
+if(process.argv.includes("--standalone")){
+  const read=file=>fs.readFileSync(path.join(root,file),"utf8");
+  const html=read("combat-trial.html")
+    .replace(/<link rel="stylesheet" href="(arena\/[\w.-]+\.css)">/g,
+      (_,file)=>"<style>\n"+read(file)+"</style>")
+    .replace(/<script src="(arena\/[\w.-]+\.js)"><\/script>/g,
+      (_,file)=>"<script>\n"+read(file).replace(/<\/script/gi,"<\\/script")+"\n</script>");
+  process.stdout.write(html);
+  return;
+}
 const game=fs.readFileSync(path.join(root,"index.html"),"utf8");
 const body=game.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
 const part=(first,last)=>{
@@ -20,7 +32,11 @@ const source=[
   part("var ut=Math.PI*2,Pt=","// Vertex-painted environment meshes."),
   "const fieldLooks={};",
   part("const walkColors=","const walkWeather="),
-  part("const walkStone=","function forestLight("),
+  // Keep the court's scenery helpers without bundling the overworld settlements.
+  part("function walkFir(","function waterLilies("),
+  part("function walkArch(","function pennants("),
+  part("function walkLantern(","function wayLamp("),
+  part("function walkKeep(","function dressedHouse("),
   part("// Project painted swatches","// All positions are fixed"),
   "var "+part("xl=class{constructor(e){this.game=e}blocked","class HeroSave"),
   "class FieldEncounter {",
@@ -35,22 +51,22 @@ const source=[
   part("function registerFieldData(){","function handConditions("),
   part("function gameSymbol(path){","const baseRooms="),
   part("const talentSymbols=","// END CLASS ABILITIES"),
-  // The comparison has one fixed loadout and never imports the skill editor.
-  'const defaultAbilities={soldier:[{id:"strike"},{id:"retaliate"}]},balancedAbilities=defaultAbilities,handGraphs=defaultAbilities;',
+  // The arena owns the Warrior's abilities and hotkeys.
+  'const handGraphs={soldier:[]};',
   part("const inventoryStackLimits =","function itemTooltipLines("),
   "function abilityRanks(){return 1;}",
   part("function nodeFor(p,id)","function resetSkills("),
   part("function wakeAction(p,","// Save compact trail samples."),
-  part("function setEnemyLevel(mob,level)","function isActionTalent("),
-  "function isActionTalent(player,id){return !!nodeFor(player,id)&&Object.hasOwn(actionCooldowns,id);}",
-  part("function restoreActionSlots(","class ActionBar"),
+  part("function setEnemyLevel(mob,level)","function finishExchange("),
+  part("function setHexForm(","const actionKeys="),
+  "function restoreActionSlots(){return [];}",
   part("const repairEssences=","function repairCost("),
   "registerFieldData();",
   `return {
     FieldEncounter, Mob:ar, Combat:xl, Warrior:vl, gn,yt,Ae,xe,Ve,Ti,fl,Si,Tt,fn,
     co,Nt,un,Re,Rl,A,me,ho,Oa,Eo,WalkBuilder,walkTau,walkArch,banner,walkLantern,walkFir,walkKeep,
     wl,bl,or,Po,Rt,bi,we,dn,lo,wu,Lo,_t,Oe,be,
-    operatorRecord,starterWear,restoreHero,castHandAction,warriorSkills,combatRules,gameBalance,
+    operatorRecord,starterWear,restoreHero,combatRules,gameBalance,
     talentSymbols,gameSymbol
   };
 })();\n`

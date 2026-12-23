@@ -1,5 +1,5 @@
 :root {
-  --gold:#f3ce88;--ink:#090f16;--muted:#c0c9d1;--line:#cbb38a59;--accent:#94dfce;
+  --gold:#f3ce88;--ink:#090f16;--muted:#c0c9d1;--line:#cbb38a59;--accent:#87dbff;
   color:#f8f2e5;background:var(--ink);font:15px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;
 }
 *{box-sizing:border-box}
@@ -14,7 +14,7 @@ kbd{font:600 12px system-ui;color:#fff4d6;border:1px solid #c5b6957a;box-shadow:
 .row,.choices{display:flex;align-items:center;justify-content:space-between;gap:12px}
 h1,h2,strong{margin:0;font:normal 22px/1.1 Georgia,serif;color:#fff1d2}
 p{margin:0;color:#dde2e4}
-.eyebrow,header small,#pause b,th{font-size:11px;text-transform:uppercase;letter-spacing:1.55px;color:var(--gold);font-weight:680}
+.eyebrow,header small,#pause b{font-size:11px;text-transform:uppercase;letter-spacing:1.55px;color:var(--gold);font-weight:680}
 #court,#vignette,#pulse,#plates,#floaters,#fight,#setup{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 #court{display:block;touch-action:none;pointer-events:auto;outline:none}
 #vignette{background:linear-gradient(#050f1b6e,transparent 23%,transparent 63%,#030a13bd),radial-gradient(ellipse at center,transparent 40%,#03081163)}
@@ -30,17 +30,14 @@ body.playing #sound{top:126px}
 .crest b{color:#b89a6266;font-size:10px}
 h1{font-size:clamp(39px,4.2vw,72px);letter-spacing:-.03em;margin:12px 0 6px;text-shadow:0 2px 9px #0006}
 .lead{font-size:clamp(14px,1.08vw,18px)}
-#modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:clamp(14px,2.7vh,32px) 0 8px}
-#modes button{position:relative;text-align:left;padding:10px 10px 10px 66px;background-color:#0f1926e0}
-#modes button[aria-pressed=true] strong{color:var(--accent)}
-#modes svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:34px;color:var(--tint)}
-#modes strong{display:block;margin-bottom:3px}
-#modes small{color:#e1e6e9;font-size:14px}
-#guide{margin:clamp(12px,1.9vh,30px) 0 clamp(16px,2.3vh,40px);min-height:151px}
-#style{color:var(--accent)}
-#objective{font-size:clamp(18px,1.48vw,25px);margin:7px 0 12px;line-height:1.24}
-#moves{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 12px;font-size:14px}
-#moves kbd{min-width:36px;text-align:center;color:var(--accent)}
+#guide{margin:clamp(20px,4vh,42px) 0 20px}
+#moves{display:grid;grid-template-columns:30px auto auto 1fr auto;align-items:center;gap:14px 12px;margin:15px 0 17px;font-size:14px}
+#moves svg{width:28px;color:var(--gold)}
+#moves kbd{text-align:center;color:var(--accent)}
+#moves strong{font-size:19px}
+#moves span{color:#d2dbe3}
+#moves small{font-weight:600;font-size:13px;color:var(--accent)}
+#controls span{margin:0 12px 0 0}
 #decisions{border-top:1px solid var(--line);padding-top:12px}
 #difficulty{display:flex;gap:4px;font-size:12px}
 #difficulty button{padding:5px 10px}
@@ -49,7 +46,9 @@ h1{font-size:clamp(39px,4.2vw,72px);letter-spacing:-.03em;margin:12px 0 6px;text
 #routes b{color:var(--gold);font-family:Georgia,serif;margin-right:8px}
 #routes small{display:block;font-weight:400;color:#c5cdd1;margin-top:3px}
 #rules{font-size:12px;color:var(--muted);min-height:1.6em;margin-bottom:13px}
-#decisions .row:last-child button{flex:1}
+#start{width:100%}
+#routes .won{color:#8ce4c5}
+#routes .lost{color:#ffb093}
 button.gold{font:bold 18px Georgia,serif;background:linear-gradient(#ffdf9f,#d5a862);color:#182027;box-shadow:inset 0 0 0 2px #47351e,0 4px 25px #0007;border:1px solid #f6e1aa;padding:13px 16px}
 button.gold:hover,button.gold:focus-visible{filter:brightness(1.13)}
 button.gold kbd{color:#46311c;background:#ffd88d88;border-color:#55402466}
@@ -95,32 +94,20 @@ footer{position:absolute;bottom:1.7vh;left:0;right:0;display:flex;align-items:ce
 #floaters b.in{color:#ff997d}
 #floaters b.miss,#floaters b.guard{font:700 17px system-ui;color:#e8f4ff}
 #floaters b.guard{color:#9fffe7}
-dialog{width:min(845px,96vw);max-height:94vh;overflow:auto;color:inherit;padding:clamp(16px,3vw,42px);border:1px solid #d5b47491;border-radius:8px;
+dialog{width:min(650px,96vw);max-height:94vh;overflow:auto;color:inherit;padding:clamp(16px,3vw,42px);border:1px solid #d5b47491;border-radius:8px;
   text-align:center;background:linear-gradient(145deg,#172231fa,#0a121bfa 65%);box-shadow:0 12px 70px #000b}
 dialog::backdrop{background:#01081089;backdrop-filter:blur(4px)}
 dialog h2{font-size:clamp(26px,3vw,45px);margin:7px auto 13px}
 #summary{color:var(--accent);font-weight:600;margin-bottom:12px}
-#board table{width:100%;border-spacing:3px;margin:17px auto 7px}
-#board button{width:100%;font-size:13px;padding:8px 4px;min-height:44px}
-#board button small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
-#board button:hover{border-color:var(--gold)}
-#board .won{color:#8ce4c5}
-#board .lost{color:#ffb093}
-#board .current{outline:1px solid var(--accent)}
-#board th{font-size:11px;letter-spacing:1px}
-#board .note{font-size:13px;color:var(--muted)}
 #advice{margin:19px auto;max-width:620px}
 #shortcuts{margin-top:12px}
 .choices{justify-content:center;flex-wrap:wrap}
-@media(min-width:1440px) and (min-height:890px){#moves{font-size:16px;gap:8px 12px}#guide{min-height:170px}}
+@media(min-width:1440px) and (min-height:890px){#moves{font-size:16px;gap:18px 15px}}
 @media(max-height:800px),(max-width:980px){
   #setup{padding:18px 4vw}
   h1{font-size:42px;margin:7px 0 4px}
-  #modes{margin:12px 0 8px}#modes button{padding:9px 5px 9px 56px}
-  #modes strong{font-size:20px;margin:0}#modes svg{width:26px}
-  #moves{gap:4px 12px;font-size:13px}
-  #guide{margin:14px 0;min-height:130px}
-  #objective{font-size:18px;margin:5px 0 9px}
+  #moves{gap:10px;font-size:13px}
+  #guide{margin:20px 0 15px}
   #routes button{padding:6px 4px}#rules{margin-bottom:7px}
   #decisions{padding-top:8px}
 }
@@ -136,13 +123,20 @@ dialog h2{font-size:clamp(26px,3vw,45px);margin:7px auto 13px}
 @media(max-width:780px){
   #setup{background:linear-gradient(90deg,#090f19f2,#091319ba)}
   #setup>*{width:100%}#sound{top:12px}.crest{font-size:10px;letter-spacing:1px}
-  #guide{min-height:0}#routes small{display:none}
-  #decisions .row button{font-size:12px}#decisions kbd{display:none}
-  #board button{font-size:11px}#board th{font-size:10px;letter-spacing:.1px}
   .keyline span{margin:0 4px}
   .unit small{display:none}#pause{padding:6px}
   .unit .row{flex-wrap:wrap}header{grid-template-columns:1fr 115px 1fr}#alert{top:120px}
   #keys button{width:17vw;font-size:11px}#keys small{font-size:10px}
+}
+@media(max-width:600px){
+  #moves{grid-template-columns:26px auto 1fr auto;gap:4px 10px}
+  #moves span{grid-row:span 1;grid-column:3/5;margin-bottom:5px}
+  #moves small{grid-column:4}
+  #moves small:nth-of-type(1){grid-row:1}
+  #moves small:nth-of-type(2){grid-row:3}
+  #moves small:nth-of-type(3){grid-row:5}
+  #routes small{font-size:10px}
+  .crest{padding-top:35px}
 }
 @media(prefers-reduced-motion:no-preference){
   #keys .lit{animation:lightUp .38s ease-out}
@@ -156,11 +150,8 @@ dialog h2{font-size:clamp(26px,3vw,45px);margin:7px auto 13px}
   #setup{padding-block:10px}
   h1{font-size:34px;margin:6px 0}
   .lead{font-size:13px}
-  #modes{gap:5px;margin:9px 0 6px}
-  #modes button{padding-block:5px}
-  #guide{margin:10px 0;min-height:0}
-  #objective{margin:4px 0 6px}
-  #moves{gap:2px 10px}
+  #guide{margin:12px 0}
+  #moves{gap:6px 10px;margin:8px 0}
   #decisions{padding-top:6px}
   #routes{margin:6px 0}
   #routes button{padding:5px}

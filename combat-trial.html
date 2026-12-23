@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Stonegrave Arena • Aldmere</title>
+  <title>Semi-Duelist · Stonegrave Arena</title>
   <link rel="stylesheet" href="arena/court.css">
 </head>
 <body>
@@ -13,31 +13,28 @@
   <button id="sound" aria-pressed="true" title="Toggle sound with M">Sound on · M</button>
 
   <main id="setup" hidden>
-    <div class="crest eyebrow"><i></i>Aldmere <b>◆</b> Combat trials</div>
-    <h1>Stonegrave Arena</h1>
-    <p class="lead">One Warrior. Three waves. Choose what you want to control.</p>
-    <nav id="modes" aria-label="Combat modes"></nav>
-    <section id="guide">
-      <div class="eyebrow" id="style"></div><h2 id="objective"></h2>
+    <div class="crest eyebrow"><i></i>Aldmere <b>◆</b> Stonegrave Arena</div>
+    <h1>Semi-Duelist</h1>
+    <p class="lead" id="aim"></p>
+    <section id="guide" aria-label="Warrior abilities">
+      <div class="eyebrow">Spend your rage</div>
       <div id="moves"></div>
+      <div class="keyline" id="controls"></div>
     </section>
     <div id="decisions">
       <div class="row"><span class="eyebrow">Start at wave</span>
-        <div id="difficulty"><button id="normal">Standard</button><button id="hard">Veteran</button></div>
+        <div id="difficulty" role="group" aria-label="Difficulty"><button id="normal">Standard</button><button id="hard">Veteran</button></div>
       </div>
       <div id="routes"></div>
       <p id="rules"></p>
-      <div class="row">
-        <button id="start" class="gold">Enter arena <kbd>Enter</kbd></button>
-        <button id="compare">Compare runs <kbd>C</kbd></button>
-      </div>
+      <button id="start" class="gold">Enter arena <kbd>Enter</kbd></button>
     </div>
   </main>
 
   <div id="fight" hidden>
     <header>
       <div class="unit">
-        <div class="row"><strong id="player"></strong><small>Warrior · 15</small></div>
+        <div class="row"><strong>Semi-Duelist</strong><small>Warrior · 15</small></div>
         <div class="bar"><i id="hp"></i></div>
         <div class="row"><span id="health"></span><span id="power"></span></div>
         <div class="meter"><i id="resource"></i></div>
@@ -64,7 +61,6 @@
     <div class="eyebrow" id="kicker"></div>
     <h2 id="headline"></h2>
     <div id="summary"></div>
-    <div id="board"></div>
     <p id="advice"></p>
     <div class="choices" id="choices"></div>
     <div class="keyline" id="shortcuts"></div>
