@@ -15,7 +15,7 @@ const context = vm.createContext({
 });
 vm.runInContext(source+`
   globalThis.api={fieldKit,loadFieldKit,fieldLooks,walks:Qe.vistas,
-    Group:_t,Gen:Oo,streamWalks,heroLook,x0,wearFieldLook,poseFieldLook,releaseFieldLook};
+    Group:_t,Gen:Oo,crownFrame,summitRoad,crownRoad,groveRoad,visitPoint,streamWalks,heroLook,x0,wearFieldLook,poseFieldLook,releaseFieldLook};
 `,context);
 const {api} = context;
 context.document.getElementById=id=>id==="field-walks"?{textContent:inline}:undefined;
@@ -76,9 +76,12 @@ test("walks use the exported meshes in the overworld and hand the skeleton back 
   const rig=api.x0(api.heroLook({role:"ranger",race:"dwarf",face:"oval",color:"Chestnut"}));
   g.player={rig,root:rig.root,rollT:-1};
   const models={
-    mill:["Wheel","Span","Miller","RaceWall","MillRail","WaysideOak","Spray","WoodSorrel"],
-    gate:["Goldsmith","Jeweller","Coin","Indigo","Lancet","GatePier","CrownKeep","Ridge","KingRoad"],
-    brook:["Elk","Step","ArchingRoot","Lichen","BankStone","Foxbells","Sprig","Spray"]
+    mill:["Wheel","Span","Miller","RaceWall","MillRail","WaysideOak","Spray","WoodSorrel",
+      "Monument","HillRuins","HillFragments","Ridge"],
+    gate:["Goldsmith","Jeweller","Coin","Indigo","Lancet","GatePier","CrownKeep","Ridge","KingRoad",
+      "WardHouse","WardTower","WardWall","Cypress"],
+    brook:["Elk","Step","ArchingRoot","Lichen","BankStone","Foxbells","Sprig","Spray",
+      "Ancient","CrownBough","GroveFir"]
   };
   for(const v of api.walks.slice(0,3)){
     api.streamWalks(g,v.x,v.z);
@@ -110,4 +113,43 @@ test("walks use the exported meshes in the overworld and hand the skeleton back 
     assert.equal(rig.root.children.length,1);
     g.player.inCombat=false;
   }
+});
+
+test("the roads follow the terrain and Bellhaven has separate upper and lower crossings",async()=>{
+  await api.loadFieldKit();
+  const gen=new api.Gen();
+  const g={gen,scene:new api.Group(),time:1,timeU:{value:1},mats:{},lab:{},switcher:{},solids:{add(){}}};
+  const [mill,gate,brook]=api.walks;
+  for(const [site,frame,path] of [[mill,mill,api.summitRoad],[gate,api.crownFrame,api.crownRoad],
+    [brook,brook,api.groveRoad]]){
+    api.streamWalks(g,site.x,site.z);
+    const height=([x,z])=>gen.height(...api.visitPoint(frame,x,z));
+    let previous=height(path[0]),peak=previous;
+    for(let i=1;i<path.length;i++){
+      const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
+      const n=Math.ceil(Math.hypot(dx,dz)*2);
+      for(let j=1;j<=n;j++){
+        const point=[x+dx*j/n,z+dz*j/n],h=height(point);
+        assert.ok(Math.abs(h-previous)<.50,site.id+" abrupt change at "+point);
+        previous=h;
+        peak=Math.max(peak,h);
+      }
+    }
+    if(site!==brook)assert.ok(peak-height(path[0])>(site===mill?14:7),site.id);
+    api.streamWalks(g,...api.visitPoint(frame,...path.at(-1)));
+    assert.ok(g.walks.get(site).root.visible);
+  }
+
+  const crossing=x=>api.visitPoint(api.crownFrame,x,0);
+  let y=gen.height(...crossing(-45));
+  for(let i=0;i<=120;i++){
+    const p=crossing(-45+i/4);
+    const next=gen.ground(...p,y);
+    assert.ok(Math.abs(next-y)<.12,"gap in the viaduct at "+p);
+    y=next;
+  }
+  assert.ok(Math.abs(y-gen.height(...crossing(-15)))<.10);
+  const mid=crossing(-32.5),low=gen.height(...mid);
+  assert.ok(gen.ground(...mid)>low+3.5);
+  assert.equal(gen.ground(...mid,low),low);
 });

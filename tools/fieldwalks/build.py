@@ -1689,6 +1689,8 @@ def start():
     orchard()
     from studies import refine
     refine()
+    import horizons
+    horizons.build()
     for area in bpy.context.screen.areas:
         if area.type=='VIEW_3D':
             view=area.spaces.active

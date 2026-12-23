@@ -16,6 +16,16 @@ The [mill](concepts/01-brackenford.png), [goldsmith](concepts/02-bellhaven.png) 
 
 [studies.py](studies.py) runs at the end of the Blender build. It replaces the featured scenery at the existing object origins, then adds a shared painted surface to selected props. Building the base kit first preserves its deterministic random sequence, including the character paint. The wheel rotates independently of the mill. The flow over the wheel and its spray are generated in the game.
 
+## Following the routes
+
+The [landscape sheet](concepts/04-horizons.png) guides the scenery built by [horizons.py](horizons.py) after the first three studies. The roads and the models share the overworld height field. Each road uses local coordinates in metres.
+
+- At Brackenford, follow the path between the cottages, take the right fork and follow the switchbacks up Wing Hill. The path leads between the two piers.
+- At Bellhaven, pass under the market arch and bear left towards the lit gatehouse. The street to the left below the gatehouse leads across the viaduct. The lower lane crosses beneath it. The houses are exterior models.
+- At Deepwood, cross the stream and turn upstream on the far bank. Each old tree combines an `Ancient` trunk with seven `CrownBough` branches. The trail threads between the roots.
+
+Keep bridge collision, terrain and building placement together when editing the routes in `index.html`. The viaduct uses the same sloped deck for the player and other travellers. The arch openings leave the lower lane clear.
+
 ## Editing the models
 
 [Field-Walks.blend](Field-Walks.blend) contains the meshes laid out for inspection. Use vertex colors or Material Preview to see the paint. Keep the mesh names, local origins and face-corner color attribute `Paint`. The game places the named meshes independently and uses the origins as pivots. Moving a whole object in the Blender gallery leaves its placement in the game unchanged. Blender coordinates `(x, y, z)` export as `(x, z, -y)`. The exporter applies rotation and scale, triangulates the evaluated geometry and packs the paint into `COLOR_0`.
@@ -55,13 +65,13 @@ node --test tests/field-walks.test.cjs
 
 ## Exporting the scenery on its own
 
-Use the saved master to make a Blender library and GLB of the 50 environment meshes. This keeps characters, the elk and the animated coin out of the selection. It leaves the master and the standalone page unchanged.
+Use the saved master to make a Blender library and GLB of the 58 environment meshes. This keeps characters, the elk and the animated coin out of the selection. It leaves the master and the standalone page unchanged.
 
 ```sh
 "$BLENDER" -b --factory-startup --disable-autoexec \
   --python-exit-code 1 --python tools/fieldwalks/scenery.py
 ```
 
-The command writes `Aldmere-Scenery.blend` and `Aldmere-Scenery.glb` in `local-specs/aldmere-detail/`. The seven collections group the assets by use. Object origins match the game pivots. Select both `Lantern` and `Glass` when moving the assembled lamp. The game animates `Spray` and turns the wheel in code, so these pieces are stationary in the gallery.
+The command writes `Aldmere-Scenery.blend` and `Aldmere-Scenery.glb` in `local-specs/aldmere-detail/`. The eight collections group the assets by use. Object origins match the game pivots. Select both `Lantern` and `Glass` when moving the assembled lamp. The game animates `Spray` and turns the wheel in code, so these pieces are stationary in the gallery.
 
 The detailed props use face and vertex occlusion baked into the corner colors. Use `variation()` for additional work on an existing mesh so changes to its random sequence stay local. Keep each spray droplet inside its 0.11 m column in the horizontal plane so all its vertices share one flight phase.

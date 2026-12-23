@@ -17,8 +17,9 @@ ROWS = {
     "03 · Riverbanks": "MillRail Wingpost BankStone Boulder Moss Lichen Step Spray Shelves",
     "04 · Market and mill": "Fruit Goldsmith GatePier Lancet Wheel RaceWall",
     "05 · Village": "Miller Cottage Span Tenement Belfry",
-    "06 · Woodland": "SilverBirch Crown HillOak WaysideOak Buttress ArchingRoot Ancient",
-    "07 · Skyline": "Monument CrownKeep KingRoad Ridge",
+    "06 · Woodland": "SilverBirch Crown HillOak WaysideOak Buttress ArchingRoot Ancient CrownBough GroveFir Cypress",
+    "07 · Wing Hill": "Monument HillRuins HillFragments Ridge",
+    "08 · High ward": "CrownKeep KingRoad WardTower WardHouse WardWall",
 }
 
 
