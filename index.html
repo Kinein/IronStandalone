@@ -1171,6 +1171,7 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
     <div id="mapTests">
       <button class="sbtn" id="godMode" aria-pressed="false" title="Reveal the map · Invincible · 5× travel · Click to teleport">God mode · Off</button>
       <button class="sbtn" id="openTrials">Player simulation</button>
+      <a class="sbtn" href="?duel" target="_blank" rel="noopener" style="color:inherit;text-decoration:none">Combat trial ↗</a>
     </div>
     <aside id="notesPanel" hidden aria-label="Map field notes">
       <h3>Field notes</h3><p>Click to place points. Drag to pan. Scroll to zoom.</p>
@@ -20945,12 +20946,882 @@ function startFamily(){
   document.addEventListener("visibilitychange",()=>{if(document.hidden)save();});
   window.setInterval(()=>{if(!heroElement("familyBlock").hidden)return;save();if(g.atHome)g.hearth.refresh();},5000);
 }
+// BEGIN STONEGRAVE TRIAL
+// Stonegrave uses a dedicated page. Neither the family nor the Operator is
+// booted here. The field's actors, animation callbacks and damage rolls run live.
+const smashWindup=1.2,smashCommit=.58,smashRecovery=2,smashReach=4.2,smashArc=.64;
+const braceWindow=.48,braceCooldown=3,duelRadius=14;
+
+const duelModes={
+  classic:{name:"Classic",icon:"soldier",color:"#e5c08b",kind:"Current combat",
+    tip:"Start your swings with 1. Spend 20 rage on Cleave and watch for a parry to unlock Retaliation.",
+    actions:["Attack","Cleave","Retaliate","Roll"]},
+  vanguard:{name:"Vanguard",icon:"guard",color:"#99decf",kind:"Assisted combat",
+    tip:"Start attacking with 1. Sidestep the red arc or tap Q just before impact, then press 3 to counter.",
+    actions:["Attack","Cleave","Retaliate","Roll","Guard"]},
+  duelist:{name:"Duelist",icon:"strike",color:"#f5ae8a",kind:"Manual combat",
+    tip:"Click or press 1 for each cut. Use 2 for a heavy sweep. Deflect with Q, then press 3 to riposte. Save stamina for rolls.",
+    actions:["Cut","Sweep","Riposte","Roll","Deflect"]},
+  tactician:{name:"Tactician",icon:"wizard",color:"#c8b7fd",kind:"Tactical combat",
+    tip:"Start with 1. Hold Space to slow time. Use 2 to interrupt a smash, then 3 to exploit the opening. Q reduces damage and builds rage.",
+    actions:["Attack","Interrupt","Punish","Roll","Brace"]}
+};
+
+class StonegraveBrute extends ar{
+  constructor(g){
+    super(g,"brute",19,null,0,4);
+    // Plant the feet during anticipation instead of stretching the field
+    // animation's midair pose. Keep its original impact and follow-through.
+    const keys=gn.h2H_chop.def.keys;
+    const raised={R:{reach:[-.22,.53,.06],elbow:[-.72,.4,0],aim:[-.52,.46,-.72]},
+      L:yt,legs:Ae.wide,spine:[-.2,-.18,0],chest:[0,-.22,0],off:xe([0,-.02,-.04])};
+    const chop=Ve({hit:smashWindup,keys:[
+      [0,{}],[.31,keys[1][1],"out"],[.79,raised,"out"],
+      [smashWindup-.2,raised],[smashWindup,keys[3][1],"in"],
+      [smashWindup+.24,keys[4][1]],[smashWindup+.62,{}]
+    ]});
+    this.anim.clips={...gn,h2H_chop:{...chop,dur:smashWindup+smashRecovery,
+      fn(pose,t,options,anim){
+        const plant=smashWindup+.24;
+        const sample=Math.min(t,plant)+Math.max(0,t-options.end+.38);
+        chop.fn(pose,sample,options,anim);
+      }}};
+  }
+  attack(target){
+    if((this.attacks+1)%4)return super.attack(target);
+    this.attacks++;
+    this.smash=this.anim.play("h2H_chop",{side:1,end:smashWindup+smashRecovery},()=>this.landSmash(target));
+    this.smash.locked=false;
+  }
+  inArc(target){
+    return Ti(this.pos,target.pos)<=smashReach&&fl(this,target,smashArc);
+  }
+  landSmash(target){
+    const g=this.game,prior=target.hp;
+    const inside=this.inArc(target);
+    if(inside)g.combat.melee(this,target,{mult:2,bonus:4,heavy:true});
+    const missed=prior===target.hp;
+    this.smash.missed=missed;
+    if(missed)g.avoided++;
+    else this.smash.dur=this.smash.k.end=smashWindup+.62;
+    g.impact(this,missed);
+  }
+  stagger(source,hit){
+    // A flinch or a lucky crit mustn't cancel a committed attack or its cue.
+    if(!this.smash)super.stagger(source,hit);
+  }
+  update(dt){
+    if(this.smash&&!this.dead){
+      if(this.smash.t>=smashCommit)this.smash.locked=true;
+      if(!this.smash.locked)this.face(this.target.pos.x,this.target.pos.z,dt);
+      this.kb?.set(0,0);
+      this.staggerT=dt; // Hold the feet and suspend the normal chase/attack AI.
+    }
+    const alive=super.update(dt);
+    if(this.dead||this.anim.action!==this.smash)this.smash=null;
+    return alive;
+  }
+}
+
+class StonegraveCombat extends xl{
+  damage(source,target,amount,hit){
+    const g=this.game;
+    if(g.tactical&&target===g.player&&g.bracing()&&fl(target,source,1.3)){
+      amount=Math.ceil(amount*.27);
+      target.mana=Math.min(target.maxMana,target.mana+20);
+      g.guards++;g.guardImpact(target,source);g.fct(target,"Braced","guard");
+    }
+    super.damage(source,target,amount,hit);
+  }
+  melee(source,target,hit){
+    const g=this.game;
+    // The actively earned counter is guaranteed on a valid target. Passive
+    // Retaliation and all normal exchanges retain the field rolls.
+    if(g.countering&&source===g.player&&g.earnedUntil>g.time){
+      const amount=Math.max(1,Math.round(source.rollDamage()*hit.mult));
+      return this.damage(source,target,amount,{melee:true,school:"phys",crit:Math.random()<source.crit});
+    }
+    if(!g.tactical&&target===g.player&&!target.dead&&!source.dead&&g.bracing()&&
+      Ti(target.pos,source.pos)<=source.meleeRange(target)+1.8&&fl(target,source,1.2)){
+      g.braceUntil=0;g.guards++;
+      target.parryUntil=g.time+warriorSkills.retaliate.window;
+      g.earnedUntil=target.parryUntil;target.cd.retaliate=0;
+      if(g.manual)target.stam=target.stamMax;
+      target.anim.hitStop(.09);source.anim.hitStop(.09);
+      g.fct(target,"Perfect guard","guard");
+      g.guardImpact(target,source);
+      return;
+    }
+    super.melee(source,target,hit);
+  }
+}
+
+class StonegraveTrial extends W0{
+  // Use only field encounter methods. The full game constructor starts the
+  // open world, save handlers, workers and unrelated input listeners.
+  static create(){
+    const g=Object.create(StonegraveTrial.prototype),noop=()=>{};
+    Object.assign(g,{
+      trial:true,entered:true,scene:new co(),camera:new Nt(52,1,.08,150),
+      frustum:new un(),_pv:new Re(),solids:new Rl(),mobs:[],spawns:{update:noop},
+      gen:{height:()=>0,ground:()=>0,waterAt:()=>-20,roadFactor:()=>0,zoneAt:()=>0,zones:[{id:"stonegrave"}]},
+      terrain:{collide(pos,r){
+        const d=Math.hypot(pos.x,pos.z);
+        if(d<=duelRadius-r)return false;
+        pos.x*=(duelRadius-r)/d;pos.z*=(duelRadius-r)/d;return true;
+      }},
+      profile:{...operatorRecord.profile,role:"soldier",id:"duelist",name:"Warrior"},
+      heroSave:{write:noop},switcher:{},ui:{inventory:{render:noop}},
+      fx:{parts:{burst:noop},dust:{emit:noop},trails:{add:noop},ward:noop},
+      chat:noop,error:noop,fct:noop,shake:noop,impact:noop,guardImpact:noop,
+      onPlayerDeath:noop,onMobDeath:noop,results:new Map()
+    });
+    return g;
+  }
+  reset(mode,armored=false,extra=false){
+    const experimental=mode!=="classic",manual=mode==="duelist",tactical=mode==="tactician";
+    for(const actor of [this.player,...this.mobs]){
+      if(!actor)continue;
+      actor.root.removeFromParent();
+      if(actor.isMob)actor.dispose();
+      else{actor.rig.dispose();actor.gear.dispose();actor.material.dispose();}
+    }
+    this.mobs=[];this.player=null;
+    Object.assign(this,{mode,manual,tactical,experimental,armored,extra,buffered:null,locked:false,frameNo:0,time:0,braceUntil:0,earnedUntil:0,countering:false,guards:0,
+      avoided:0,counters:0,heavyCount:0,finished:false,yaw:0,pitch:tactical?.68:manual?.29:.38,distance:tactical?8.3:manual?4.7:6.4});
+    this.combat=experimental?new StonegraveCombat(this):new xl(this);
+    const worn=armored?{...starterWear,Chest:"warden_mail"}:starterWear;
+    const record=this.heroSave.record={profile:this.profile,state:{level:15,x:0,z:-4,yaw:0,
+      skills:["strike","retaliate"],main:"sword",off:"shield",worn}};
+    const p=new vl(this,this.profile);
+    restoreHero(p,record);this.player=p;this.scene.add(p.root);p.wake=0;
+    this.brute=experimental?new StonegraveBrute(this):new ar(this,"brute",19,null,0,4);
+    this.addMob(this.brute);
+    if(extra)this.addMob(new ar(this,"bandit",10,{gearRoll:0,grp:{}},-4,5));
+    for(const mob of this.mobs){
+      mob.yaw=Math.atan2(p.pos.x-mob.pos.x,p.pos.z-mob.pos.z);
+      mob.engage(p,false);
+    }
+    for(const actor of [p,...this.mobs]){
+      actor.gear.setDrawn(true);actor.st.combat=true;
+      actor.anim.update(.2,actor.st);actor.syncRoot();
+    }
+    if(tactical)this.focus(this.brute);
+    this.aim();
+  }
+  aim(){
+    const p=this.player;
+    if(p.target?.dead){this.locked=false;this.setTarget(null);}
+    if(!this.experimental||this.tactical||this.locked)return;
+    let best=null,score=Infinity;
+    for(const m of this.mobs){
+      if(m.dead||m.state!=="combat")continue;
+      const dx=m.pos.x-p.pos.x,dz=m.pos.z-p.pos.z;
+      const angle=Math.abs(Si(Math.atan2(dx,dz)-this.yaw));
+      const held=p.target===m;
+      if(angle>(held?1.32:.93))continue;
+      const cost=angle+Math.hypot(dx,dz)*.02-(held?.17:0);
+      if(cost<score){score=cost;best=m;}
+    }
+    if(p.target!==best)this.setTarget(best);
+  }
+  focus(mob){
+    if(!mob||mob.dead)return;
+    this.locked=true;this.setTarget(mob);
+  }
+  cycle(){
+    const live=this.mobs.filter(m=>!m.dead);
+    const at=this.locked||!this.experimental||this.tactical?live.indexOf(this.player.target):-1;
+    if(!live.length)return;
+    if(this.experimental&&!this.tactical&&at===live.length-1){this.locked=false;this.aim();}
+    else this.focus(at<0&&this.player.target?this.player.target:live[(at+1)%live.length]);
+  }
+  bracing(){return this.time<this.braceUntil;}
+  // Manual cuts test the committed direction and the actual distance on the
+  // impact frame. Contact still uses the Warrior's gear, crit and armor rules.
+  cut(id){
+    const p=this.player,heavy=id==="strike",riposte=id==="retaliate";
+    if(p.cd.cut>0){
+      if(p.cd.cut<.18)this.buffered=id;
+      return;
+    }
+    if(riposte&&p.parryUntil<=this.time)return this.error("Deflect or parry first.");
+    const cost=riposte?0:heavy?31:14;
+    if(p.stam<cost)return this.error("Recover stamina.");
+    p.stam-=cost;p.stamIdle=0;
+    if(riposte){p.parryUntil=0;this.counters++;}
+    const clip=heavy?"h1H_slash":riposte?"a1H_stab_1":p.prof.attacks[p.swingIdx++%2];
+    p.cd.cut=heavy?1.12:.52;
+    const facing={pos:p.pos,yaw:p.yaw};
+    p.anim.play(clip,{},()=>{
+      let connected=false;
+      for(const m of [p.target,...this.mobs.filter(m=>m!==p.target)]){
+        if(!m||m.dead||Ti(p.pos,m.pos)>p.attackRange(m)+(heavy?.6:.18)||!fl(facing,m,heavy?1.47:.94))continue;
+        connected=true;
+        const mult=riposte?3.5:heavy?2.45:.88;
+        this.combat.damage(p,m,Math.round(p.rollDamage()*mult),{
+          melee:true,school:"phys",heavy:riposte,crit:Math.random()<p.crit});
+        if(!heavy)break;
+      }
+      if(!connected)this.fct(p,"Wide","miss");
+    });
+  }
+  order(id){
+    const p=this.player,m=p.target;
+    if(!m||m.dead)return this.error("Select an enemy.");
+    if(!p.checkTarget(m,p.attackRange(m)+.35))return;
+    if(id==="strike"){
+      if(!m.smash||m.smash.fired)return this.error("Wait for the Brute to raise the maul.");
+      m.smash=null;m.anim.stopAction();m.stagger(p,{heavy:true});
+      m.exposedUntil=this.time+3;
+      m.swingTimer=3;
+      p.cd.strike=13;
+      this.avoided++;
+      this.fct(m,"Interrupted","guard");
+      p.anim.play("shieldBash");
+      this.guardImpact(p,m);
+    }else{
+      const free=p.parryUntil>this.time;
+      if(!free&&p.mana<30)return this.error("Requires 30 rage or a parry.");
+      if(free)p.parryUntil=0;
+      else p.mana-=30;
+      this.counters++;
+      p.cd.retaliate=4;
+      const exposed=m.exposedUntil>this.time||m.smash?.missed;
+      p.anim.play("a1H_slash_2");
+      this.combat.damage(p,m,Math.round(p.rollDamage()*(exposed?6:3)),{melee:true,school:"phys",heavy:true});
+    }
+    p.swingTimer=Math.max(p.swingTimer,.45);p.gcd=.45;
+  }
+  action(id){
+    const p=this.player;
+    if(p.dead||this.finished)return;
+    this.aim();
+    if(id==="focus")return this.cycle();
+    if(id==="roll"){
+      if(this.manual&&p.cd.cut>.54)return this.error("Finish the sweep first.");
+      if(this.manual&&p.stam<22)return this.error("Recover stamina.");
+      if(p.rollT>=0)return;
+      p.useRoll();
+      if(p.rollT>=0){
+        this.braceUntil=0;this.buffered=null;
+        if(this.manual){p.stam-=22;p.stamIdle=0;p.cd.roll=1.05;}
+      }
+      return;
+    }
+    if(id==="brace"){
+      if(!this.experimental||p.cd.brace>0||p.busyT>0||p.rollT>=0||!p.grounded)return;
+      if(this.manual&&p.cd.cut>.54)return this.error("Finish the sweep first.");
+      const duration=this.tactical?2.6:this.manual?.32:braceWindow;
+      p.cd.brace=this.tactical?5:this.manual?1.35:braceCooldown;
+      this.buffered=null;this.braceUntil=this.time+duration;
+      p.swingTimer=Math.max(p.swingTimer,duration);
+      p.anim.play("shieldBlock");
+      return;
+    }
+    if(this.bracing())return;
+    if(this.manual){
+      if(p.rollT<0&&p.busyT<=0)this.cut(id);
+      return;
+    }
+    if(this.tactical&&id!=="attack"){
+      if(p.canAct(id))this.order(id);
+      return;
+    }
+    if(this.experimental&&!p.target)return this.error("Face an enemy or press Tab to lock.");
+    if(id==="attack")p.toggleAutoAttack();
+    if(id==="strike")p.useStrike();
+    if(id==="retaliate"){
+      const before=p.parryUntil;
+      this.countering=true;
+      try{castHandAction(this,id);}finally{this.countering=false;}
+      if(before>this.time&&!p.parryUntil){
+        this.earnedUntil=0;
+        this.counters++;
+        if(this.experimental){
+          p.anim.play("shieldBash");p.swingTimer=Math.max(p.swingTimer,.4);
+        }
+      }
+    }
+  }
+  step(dt,input={}){
+    if(this.finished)return;
+    const p=this.player;
+    this.time+=dt;
+    this.aim();
+    if(input.rmb)p.yaw=this.yaw;
+    if(this.buffered&&!(p.cd.cut>0)&&p.rollT<0){
+      const id=this.buffered;this.buffered=null;
+      if(!p.busyT)this.cut(id);
+    }
+    if(this.bracing()&&p.anim.action?.name==="shieldBlock")p.anim.action.t=Math.min(.18,p.anim.action.t);
+    p.update(dt,input);
+    const attacks=this.brute.attacks;
+    this.advanceEncounters(dt);
+    if(this.brute.attacks!==attacks&&this.brute.attacks%4===0)this.heavyCount++;
+    this.aim();
+    if(p.dead||this.mobs.every(m=>m.dead)){
+      this.finished=true;
+      this.results.set(this.resultKey(this.mode),{win:!p.dead,seconds:this.time,
+        hp:Math.ceil(p.hp),left:this.mobs.reduce((sum,m)=>sum+Math.ceil(m.hp),0),
+        guards:this.guards,counters:this.counters,avoided:this.avoided,heavies:this.heavyCount});
+    }
+  }
+  resultKey(mode){return [mode,this.armored,this.extra].join("/");}
+}
+
+// A flat, bounded court keeps every starting distance identical. The ruins
+// are beyond the camera's maximum travel, so a roll never hides the player.
+function buildStonegraveCourt(g){
+  const scene=g.scene;
+  scene.background=new me(0xacc5cc);scene.fog=new ho(0xacc5cc,16,76);
+  const sun=new Oa(0xffdfb1,2.4);
+  sun.position.set(-16,23,13);sun.castShadow=true;
+  const shadow=sun.shadow;
+  shadow.mapSize.set(2048,2048);shadow.bias=-.00036;shadow.normalBias=.025;
+  Object.assign(shadow.camera,{left:-21,right:21,top:21,bottom:-21,near:1,far:75});
+  shadow.camera.updateProjectionMatrix();
+  const rim=new Oa(0xbde4ff,.85);rim.position.set(6,5,-12);
+  scene.add(sun,sun.target,rim,new Eo(0xe4f6ff,0xd7b9ac,1.48));
+  const stone=["#535960","#656971","#717779","#686c74","#62626b"];
+  const snow="#cfdae2",gold="#c09a5a";
+  const b=new WalkBuilder(g,{x:0,z:0,base:0,yaw:0,name:"Stonegrave Court"});
+  b.ground=()=>0;
+  b.wall=draw=>draw();
+  const point=(r,a,y)=>[Math.sin(a)*r,y,Math.cos(a)*r];
+  function band(inner,outer,y,color,n=96,gap=0,offset=0){
+    for(let i=0;i<n;i++){
+      const a=i*walkTau/n+offset,d=a+walkTau/n-gap;
+      b.face(Array.isArray(color)?b.pick(color):color,point(inner,a,y),point(outer,a,y),point(outer,d,y),point(inner,d,y));
+    }
+  }
+  b.on("ground",()=>{
+    b.box("#373937",0,-.17,0,29,.28,29);
+    for(let j=0;j<16;j++){
+      const radius=.89*j;
+      band(radius,radius+.869,0,stone,Math.max(24,4*j),.021/(radius+.5),j*.43);
+    }
+    for(const radius of [1.73,5.25,12.4,13.3])band(radius,radius+.055,.009,gold);
+    band(12.54,13.21,.007,"#313d48",64,.005);
+    for(let i=0;i<32;i++){
+      const a=i*walkTau/32;
+      b.face(gold,point(12.6,a,.015),point(12.89,a+.042,.015),point(13.16,a,.015),point(12.89,a-.042,.015));
+      if(i%4===0){
+        b.face("#a49574",point(.1,a,.011),point(1.33,a+.22,.011),point(i%8?3.5:5,a,.011),point(1.33,a-.22,.011));
+      }
+    }
+    band(14,79,-.025,snow);
+  });
+  for(let i=0;i<64;i++){
+    const a=walkTau*i/64;
+    b.at(14.55*Math.sin(a+.16),0,14.55*Math.cos(a+.16),a+.16,()=>{
+      b.box("#575660",0,.15,0,1.41,.4,1.1);
+      b.box("#b6c1cc",0,.38,0,1.36,.1,1.09);
+      if(i%4===0){
+        b.loft("#43404a",[[0,.4,0,.37],[0,1.12,0,.26],[0,1.21,0,.44],[0,1.32,0,.4]],8);
+        b.on("glow",()=>b.gem("#ffac48",0,1.44,0,.26,.42,.26));
+        b.bulb(0,1.61,0,2);
+      }
+    });
+  }
+  for(let i=0;i<8;i++){
+    const a=i*walkTau/8;
+    b.at(26*Math.sin(a),0,26*Math.cos(a),a+Math.PI,()=>{
+      for(let j=-1;j<=1;j++){
+        walkArch(b,6*j,4.7,0,2.38,1.7,.62,stone);
+        if(!j)continue;
+        b.box("#4b4c53",6*j,2.31,-.5,4.9,4.8,1);
+        banner(b,6*j,5.95,.2,4.6);
+      }
+      for(const x of [-9,-3,3,9]){
+        for(let j=0;j<7;j++)b.box(b.pick(stone),x,.34+.68*j,0,1.23,.665,1.67);
+        b.box("#aaa395",x,4.68,0,1.46,.24,1.9);
+        b.box(snow,x,4.83,0,1.49,.12,1.95);
+        walkLantern(b,x,3.8,1,1.62);
+      }
+    });
+  }
+  for(let i=0;i<135;i++){
+    const a=b.random(0,walkTau),r=b.random(29,55);
+    walkFir(b,Math.sin(a)*r,Math.cos(a)*r,b.random(6,18));
+  }
+  for(let i=0;i<46;i++){
+    const a=b.random(0,walkTau),r=b.random(17,24);
+    b.rock("#697181",Math.sin(a)*r,-.15,Math.cos(a)*r,b.random(.4,2.1),b.random(.4,2.2),1.2,snow);
+    b.rock("#4d5562",Math.sin(a)*58,-1,Math.cos(a)*58,11,b.random(10,32),10,snow);
+  }
+  walkKeep(b,7,43,2.5);
+  b.finish();
+}
+
+function stonegraveEffects(g){
+  const {scene,fx}=g,scale={value:1};
+  fx.trails=new wl(scene);fx.ring=new bl(scene,g.gen);
+  fx.parts=new or(scene,scale);fx.dust=new or(scene,scale,620,Po);
+  const material=(color,opacity)=>new Rt({color,opacity,transparent:true,side:bi,depthWrite:false});
+  function strip(from,to,angle,mat,y){
+    const pts=[];
+    const pt=(i,d)=>[d*Math.sin(angle*(i/32-1)),y,d*Math.cos(angle*(i/32-1))];
+    for(let i=0;i<64;i++)pts.push(...pt(i,from),...pt(i,to),...pt(i+1,to),...pt(i+1,to),...pt(i+1,from),...pt(i,from));
+    const geo=new Oe();geo.setAttribute("position",new be(pts,3));
+    const mesh=new we(geo,mat);mesh.renderOrder=4;return mesh;
+  }
+  const fan=new _t(),fill=material(0xff4821,.4),border=material(0xffd69a,.98);
+  fan.add(strip(0,smashReach,smashArc,fill,.04),strip(smashReach-.09,smashReach,smashArc,border,.05));
+  for(const sign of [-1,1]){
+    const edge=new we(new dn(.065,.012,smashReach),border);
+    edge.rotation.y=sign*smashArc;
+    edge.position.set(Math.sin(edge.rotation.y)*smashReach/2,.055,Math.cos(smashArc)*smashReach/2);
+    fan.add(edge);
+  }
+  const shock=strip(.86,1,Math.PI,material(0xffbd73,.9),.056);
+  const ward=strip(.89,1,1.2,material(0x7dffed,.94),.09);
+  scene.add(fan,shock,ward);
+  let impactAge=2,shake=0;
+  const weather=fn(246);
+  let flakes=0;
+  g.shake=n=>{shake=Math.max(shake,Math.min(.11,n*.38));};
+  g.impact=(m,missed)=>{
+    impactAge=0;shock.position.copy(m.pos);
+    shock.position.x+=Math.sin(m.yaw)*2.5;shock.position.z+=Math.cos(m.yaw)*2.5;
+    shock.material.color.set(missed?0xffdc98:0xff6939);
+    g.shake(missed?.18:.34);
+    fx.dust.burst(shock.position,42,[.86,.8,.71],{speed:5,size:.72,life:.67,dir:[0,.48,0]});
+    fx.parts.burst(shock.position,48,[1,.65,.3],{speed:7,size:.19,life:.46,dir:[0,.55,0]});
+    if(missed)m.anim.hitStop(.09);
+  };
+  g.guardImpact=(p,m)=>{
+    const point=p.pos.clone().lerp(m.pos,.34);point.y=1.2;
+    fx.parts.burst(point,42,[.48,1,.95],{speed:5,size:.21,life:.4,dir:[0,.4,0]});g.shake(.15);
+  };
+  return {
+    resize(height){scale.value=height/(2*Math.tan(g.camera.fov*Math.PI/360));},
+    reset(){
+      for(const {mesh} of fx.trails.map.values()){mesh.removeFromParent();mesh.geometry.dispose();}
+      fx.trails.map.clear();fx.dust.update(3);fx.parts.update(3);
+      impactAge=2;shake=0;
+    },
+    update(dt){
+      const p=g.player,m=g.brute,a=m.smash;
+      g.timeU.value+=dt;
+      // Light snow stays out of the hit flash and target highlights.
+      flakes+=dt*28;
+      while(flakes>=1){
+        const x=weather()*34-17,z=weather()*34-17;
+        fx.dust.emit(x,2+weather()*7,z,.35,-.84,.12,.91,.98,1,.68,.054,3.8,0,0);
+        flakes--;
+      }
+      g.walkFeet?.value.copy(p.pos);
+      fx.trails.update();fx.parts.update(dt);fx.dust.update(dt);
+      fx.ring.update(p.target,g.locked?"#ffcd68":"#8affec",g.time);
+      fan.visible=!!a&&!a.fired;
+      if(fan.visible){
+        fan.position.copy(m.pos);fan.rotation.y=m.yaw;
+        fill.color.set(a.locked?0xff3215:0xff9a27);
+        fill.opacity=.24+.39*a.t/smashWindup;
+        border.color.set(a.locked?0xffedb5:0xffae41);
+      }
+      ward.visible=g.bracing();ward.position.copy(p.pos);ward.rotation.y=p.yaw;
+      impactAge+=dt;shock.visible=impactAge<.42;
+      shock.scale.setScalar(.3+impactAge*6);shock.material.opacity=Math.max(0,1-impactAge/.42);
+      shake*=Math.exp(-dt*13);
+      if(shake>.001){g.camera.position.x+=Math.sin(g.time*107)*shake;g.camera.position.y+=Math.cos(g.time*86)*shake;}
+    }
+  };
+}
+
+function stonegraveScreen(){
+  document.title="Stonegrave • Combat trial • Aldmere";
+  document.body.innerHTML=`
+  <style>
+    #court{--gold:#e7c786;--glass:#10181df2;--line:#cbb38a70;--light:#fff1d2;
+      position:fixed;inset:0;isolation:isolate;color:#f8f2e5;font:15px/1.35 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+    #court [hidden]{display:none!important}
+    #court *{box-sizing:border-box}
+    #court button{cursor:pointer;color:inherit;font:inherit;background:#10171bae;border:1px solid var(--line);border-radius:4px;padding:8px 15px}
+    #court button:is(:hover,:focus-visible){color:white;border-color:#fff0c8;background:#383d41}
+    #court canvas,#court .shade,#duelText{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+    #court canvas{cursor:grab}
+    #court canvas:active{cursor:grabbing}
+    #court .shade,#duelText{pointer-events:none;background:linear-gradient(#07131cbd,transparent 22%,transparent 68%,#071016c9)}
+    #duelText{background:none;overflow:hidden}
+    #court header{position:absolute;top:0;left:0;right:0;display:grid;grid-template-columns:1fr minmax(168px,21vw) 1fr;gap:3vw;padding:22px 4vw;align-items:start;pointer-events:none}
+    #court .unit{background:linear-gradient(90deg,#0d161cfa,#111921bb);padding:11px 15px 10px;border-top:2px solid #d5b274;border-bottom:1px solid var(--line);box-shadow:0 6px 26px #0003}
+    #court .unit div{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+    #court strong,#court h1,#court h2,#court h3{font:normal clamp(17px,1.56vw,28px) Georgia,serif;color:var(--light);margin:0}
+    #court .bar{display:block;height:10px;background:#070c11;border:1px solid #060a0e;margin:6px 0}
+    #court .bar i{display:block;height:100%;background:linear-gradient(#6fba9c,#31857a);transition:width .1s}
+    #enemyHP i{background:linear-gradient(#e67c5f,#a63831)!important}
+    #court .unit small,#court .keyline,#court .eyebrow{font-size:12px;letter-spacing:1.55px;text-transform:uppercase;color:var(--gold);font-weight:600}
+    #court .unit small{letter-spacing:.9px;font-size:11px}
+    #court .unit em{font-size:13px;font-style:normal;color:#e5e9e9}
+    #court #crest:disabled{pointer-events:none}
+    #court #crest{pointer-events:auto;background:var(--glass);border-radius:0 0 15px 15px;padding:10px 0;box-shadow:0 4px 20px #0002}
+    #crest .eyebrow{display:block;color:var(--accent)}
+    #crest span+span{font-size:12px;color:#ddd5c7}
+    #duelMenu{position:absolute;bottom:0;left:0;right:0;text-align:center;padding:56px 10px 3.3vh;background:linear-gradient(transparent,#0b131bed 24%,#080f16fc 80%);max-height:100%;overflow:auto}
+    #court h1{font-size:clamp(28px,3vw,54px);letter-spacing:.035em;text-shadow:0 2px 6px #000}
+    #court h2{color:var(--accent)}
+    #court nav,#court footer,#court .choices{display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap}
+    #court nav{margin:17px auto 10px;display:grid;grid-template-columns:repeat(4,1fr);max-width:836px}
+    #court nav button{border:1px solid #fbebc433;position:relative;text-align:left;padding:11px 6px 11px 56px}
+    #court nav svg{position:absolute;left:13px;top:50%;transform:translateY(-50%);width:32px;color:var(--tint)}
+    #court nav button[aria-pressed=true]{background:linear-gradient(125deg,color-mix(in srgb,var(--tint) 22%,#09131a),#10171d);border-color:var(--tint);box-shadow:inset 0 -2px var(--tint)}
+    #court nav strong{display:block;font-size:20px}
+    #court nav small{color:#c3cdd2}
+    #court p{margin:0 auto 15px;max-width:830px;color:#dde2e4;min-height:1.4em}
+    #court .choices{gap:10px}
+    #court .choices button{font-size:14px;min-width:145px;color:#dbd5c9}
+    #court #duelStart{font:bold 18px Georgia,serif;min-width:200px;background:linear-gradient(#ffdfa1,#d4a65c);color:#182027;box-shadow:inset 0 0 0 2px #47351e,0 4px 25px #0007;border:1px solid #f6e1aa;padding:12px}
+    #court #duelStart:hover{filter:brightness(1.13)}
+    #court kbd{font:bold 12px system-ui;color:#fff4d6;border:1px solid #c5b6957a;box-shadow:0 1px 0 #0009;border-radius:4px;padding:2px 6px;background:#101920cc}
+    #court .keyline{letter-spacing:.2px;text-transform:none;color:#cccfd2;margin-top:16px;line-height:2;font-weight:450}
+    #court .keyline span{white-space:nowrap;margin:0 7px}
+    #court #duelSummary{margin:12px auto;width:min(760px,94vw);padding:8px 16px;background:#070f16e8;border:1px solid var(--line);font-size:clamp(11px,1.15vw,15px);border-spacing:0}
+    #duelSummary th{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--gold)}
+    #duelSummary td{padding:4px 2px}
+    #duelSummary tr.current{color:var(--accent);font-weight:700}
+    #court #duelMenu.results{background:linear-gradient(transparent,#08111af5 10%,#080f16fb 85%)}
+    #court footer{position:absolute;bottom:1.8vh;left:0;right:0;flex-direction:column;pointer-events:none;text-shadow:0 1px 5px #000}
+    #court footer .keyline{margin:0}
+    #duelKeys{display:flex;gap:6px;pointer-events:auto}
+    #court #duelKeys button{background:linear-gradient(#202b30f5,#0a1219f5);position:relative;display:grid;justify-items:center;gap:4px;padding:8px 7px 7px;width:104px;font-size:13px}
+    #duelKeys svg{width:29px;height:29px;color:var(--gold)}
+    #court #duelKeys button:is(:hover,:focus-visible){border-color:var(--accent);opacity:1}
+    #duelKeys kbd{position:absolute;top:-7px;left:-2px}
+    #duelKeys small{font-weight:bold;font-size:12px}
+    #duelKeys button.dim{opacity:.79}
+    #duelKeys button.dim svg{color:#999}
+    #duelKeys button.lit{border-color:var(--accent)!important;box-shadow:0 0 14px #9ff9dd55,inset 0 0 22px #98f8b722}
+    #duelKeys button.lit small,#duelKeys button.lit svg{color:var(--accent)}
+    #duelAlert,#duelHint{pointer-events:none;background:#0b141bed;padding:6px 18px;border:1px solid #ffffff27;border-radius:3px;font-weight:600;letter-spacing:.3px}
+    #duelAlert{position:absolute;right:4vw;top:118px;text-align:center;min-width:min(29vw,320px);color:var(--warn,#f6d996)}
+    #duelAlert i{display:block;height:3px;background:currentColor;margin-top:5px}
+    #duelHint{font-size:14px;margin-bottom:8px}
+    #duelText b{position:absolute;white-space:nowrap;transform:translate(-50%,-50%);color:#fff3bd;font:bold 24px Georgia,serif;text-shadow:0 2px 4px #000,0 0 4px #000}
+    #duelText b.in{color:#ff997d}
+    #duelText b.miss,#duelText b.guard{font:700 17px system-ui;color:#e8f4ff}
+    #duelText b.guard{color:#9fffe7}
+    @media(max-width:850px),(max-height:690px){
+      #court header{padding:10px;gap:10px;grid-template-columns:1fr 138px 1fr}
+      #court .unit{padding:8px}
+      #court .unit strong{font-size:16px}
+      #court .unit small,#court .unit em{font-size:10px}
+      #court nav{margin:8px auto}
+      #court nav button{text-align:center;padding:6px 2px}
+      #court nav strong{font-size:17px}
+      #court nav svg{display:none}
+      #court .keyline{margin-top:7px}
+      #duelMenu{padding:35px 9px 10px;font-size:13px}
+      #court p{margin-bottom:8px}
+      #duelAlert{top:94px;right:10px;font-size:13px}
+    }
+    @media(max-width:610px){
+      #court header{grid-template-columns:1fr 1fr}
+      #court #crest{grid-column:1/3;grid-row:2;justify-self:center;padding:4px 14px}
+      #court .unit div{flex-wrap:wrap}
+      #court nav strong{font-size:14px}
+      #court nav small{font-size:10px}
+      #court #duelKeys button{width:17vw;font-size:10px}
+      #court .choices{gap:5px}
+      #court .choices button{min-width:0;font-size:12px}
+      #court #duelStart{min-width:130px}
+      #duelAlert{top:170px}
+      #court #duelSummary{padding:3px} #duelSummary th{font-size:9px;letter-spacing:0}
+    }
+  </style>
+  <main id="court">
+    <canvas tabindex="0" aria-label="Stonegrave combat arena"></canvas><div class="shade"></div><div id="duelText"></div>
+    <header>
+      <section class="unit"><div><strong>Warrior</strong><small>Level 15</small></div>
+        <span class="bar"><i id="warriorHP"></i></span><div><em id="warriorLife"></em><small id="duelPower"></small></div>
+      </section>
+      <button id="crest"><span class="eyebrow"></span><span></span></button>
+      <section class="unit"><div><strong id="duelEnemy"></strong><small id="duelLevel"></small></div>
+        <span class="bar" id="enemyHP"><i></i></span><div><em id="enemyLife"></em><small id="duelRange"></small></div>
+      </section>
+    </header>
+    <div id="duelAlert" hidden><span></span><i></i></div>
+    <footer hidden><div id="duelHint"></div><div id="duelKeys"></div><div class="keyline"></div></footer>
+    <section id="duelMenu">
+      <div class="eyebrow" id="duelEyebrow"></div><h1></h1>
+      <table id="duelSummary" hidden></table>
+      <nav aria-label="Combat rules"></nav><p></p>
+      <div class="choices">
+        <button id="duelGear"></button><button id="duelStart"></button><button id="duelExtra"></button>
+      </div>
+      <div class="keyline"></div>
+    </section>
+  </main>`;
+}
+
+function startStonegrave(){
+  registerFieldData();
+  stonegraveScreen();
+  const g=StonegraveTrial.create();
+  const $=s=>document.querySelector("#court "+s);
+  const court=heroElement("court"),menu=$("#duelMenu"),footer=$("footer"),canvas=$("canvas");
+  const renderer=new lo({canvas,antialias:true,powerPreference:"high-performance"});
+  renderer.shadowMap.enabled=true;renderer.shadowMap.type=wu;
+  g.timeU={value:0};g.ray=new Lo();
+  buildStonegraveCourt(g);
+  const fx=stonegraveEffects(g);
+  const resize=()=>{
+    renderer.setPixelRatio(Math.min(1.6,devicePixelRatio));
+    renderer.setSize(innerWidth,innerHeight,false);
+    g.camera.aspect=innerWidth/innerHeight;g.camera.updateProjectionMatrix();fx.resize(canvas.height);
+  };
+  resize();window.addEventListener("resize",resize);
+  const keys=new Set(),floaters=[],tabs={},slots={};
+  let phase="ready",drag=null,last=0,settle=0,notice="",noticeUntil=0,accumulator=0;
+  const ids=["attack","strike","retaliate","roll","brace"],modes=Object.keys(duelModes);
+  const running=()=>phase==="fight";
+  const clock=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+  function camera(dt){
+    const p=g.player,c=g.camera;
+    if(phase==="ready"){
+      const a=.48+.14*Math.sin(g.timeU.value*.34);
+      c.position.set(-11*Math.cos(a),2.25,-11*Math.sin(a));
+      c.lookAt(0,-.55,0);c.updateMatrixWorld();return;
+    }
+    if(g.locked&&g.experimental&&p.target&&!drag&&!p.dead){
+      const a=Math.atan2(p.target.pos.x-p.pos.x,p.target.pos.z-p.pos.z);
+      g.yaw=Si(g.yaw+Si(a-g.yaw)*(1-Math.exp(-dt*9)));
+    }
+    const x=Math.sin(g.yaw),z=Math.cos(g.yaw),d=g.distance;
+    const shoulder=g.tactical?0:g.manual?1.55:1.28;
+    c.position.set(p.pos.x-x*d-z*shoulder,1.25+Math.tan(g.pitch)*d,p.pos.z-z*d+x*shoulder);
+    c.lookAt(p.pos.x+x*1.35,1.1,p.pos.z+z*1.35);c.updateMatrixWorld();
+  }
+  g.error=message=>{notice=message;noticeUntil=g.time+1;};
+  g.fct=(actor,text,kind,crit)=>{
+    const el=document.createElement("b");el.className=kind;el.textContent=text+(crit?"!":"");
+    if(crit)el.style.fontSize="32px";
+    $("#duelText").append(el);
+    floaters.push({el,at:actor.pos.clone(),height:actor.height*.84,side:actor.isPlayer?-1:1,age:0});
+  };
+  function combatText(dt){
+    for(let i=floaters.length-1;i>=0;i--){
+      const f=floaters[i];f.age+=dt;
+      if(f.age>1.08){f.el.remove();floaters.splice(i,1);continue;}
+      const point=f.at.clone();point.y+=f.height+f.age;
+      point.project(g.camera);
+      f.el.hidden=point.z>1;
+      f.el.style.left=(point.x+1)*innerWidth/2+f.side*(45+f.age*25)+"px";
+      f.el.style.top=(1-point.y)*innerHeight/2+"px";
+      f.el.style.opacity=Math.min(1,(1.08-f.age)*3);
+    }
+  }
+  function keyLine(items){
+    return items.map(([key,label])=>`<span><kbd>${key}</kbd> ${label}</span>`).join("");
+  }
+  function showMenu(next){
+    phase=next;keys.clear();drag=null;
+    menu.hidden=running();footer.hidden=!running();$("#duelAlert").hidden=true;
+    $("#crest").disabled=!running();
+    if(running()){canvas.focus();return;}
+    const summary=$("#duelSummary"),finished=phase==="end",paused=phase==="paused";
+    const rows=modes.filter(id=>g.results.has(g.resultKey(id)));
+    summary.hidden=!rows.length;
+    menu.classList.toggle("results",!!rows.length);
+    summary.innerHTML="<tr><th>Mode</th><th>Result</th><th>Time</th><th>Your HP</th><th>Enemy HP</th><th>Guards</th><th>Smashes avoided</th></tr>"+
+      rows.map(id=>{
+        const r=g.results.get(g.resultKey(id));
+        return `<tr class="${id===g.mode?"current":""}"><td>${duelModes[id].name}</td><td>${r.win?"Victory":"Defeat"}</td><td>${r.seconds.toFixed(1)} s</td><td>${r.hp}</td><td>${r.left}</td><td>${id==="classic"?"—":r.guards}</td><td>${id==="classic"?"—":r.avoided+" / "+r.heavies}</td></tr>`;
+      }).join("");
+    $("#duelEyebrow").textContent=rows.length?"Latest rounds · Same gear & enemies":"Aldmere  /  Combat trial  /  No progress saved";
+    $("h1").textContent=finished?(g.player.dead?"Warrior fallen":"Victory"):paused?"Fight paused":"Stonegrave Court";
+    $("#duelStart").textContent=paused?"Resume  ·  Enter":finished?"Fight again  ·  Enter":"Begin duel  ·  Enter";
+    $("#duelGear").textContent=g.armored?"Warden’s mail ⇄":"Starter gear ⇄";
+    $("#duelGear").title=g.armored?"Return to the starter cloak, boots and trinket.":"Equip Warden’s mail for extra health, armor and attack.";
+    $("#duelExtra").title="Add or remove a level 10 sword bandit to practice changing targets.";
+    $("#duelExtra").textContent=g.extra?"Brute + Bandit ⇄":"Brute alone ⇄";
+    $("#duelMenu p").textContent=duelModes[g.mode].tip;
+    $("#duelMenu .keyline").innerHTML=keyLine([["WASD","Move"],["Drag","Camera"],["Tab","Target"],["Shift","Roll"],["R","Reset"],["V","Next mode"],["Esc","Pause"]]);
+  }
+  function reset(mode=g.mode,armored=g.armored,extra=g.extra){
+    fx.reset();g.reset(mode,armored,extra);
+    floaters.length=0;$("#duelText").replaceChildren();
+    noticeUntil=settle=accumulator=0;
+    const setup=duelModes[mode];
+    court.style.setProperty("--accent",setup.color);
+    for(const id of modes)tabs[id].setAttribute("aria-pressed",id===mode);
+    ids.forEach((id,i)=>{
+      slots[id].hidden=!setup.actions[i];
+      slots[id].querySelector("span").textContent=setup.actions[i]??"";
+    });
+    $("#crest .eyebrow").textContent=setup.name;
+    $("footer .keyline").innerHTML=keyLine([["WASD","Move"],["Drag","Camera"],["Tab",g.experimental&&!g.tactical?"Lock / cycle":"Target"],
+      ...(g.tactical?[["Space","Slow time"]]:[]),["R","Reset"],["V","Mode"],["Esc","Pause"]]);
+    showMenu("ready");camera(0);hud();canvas.focus();
+  }
+  function start(){
+    if(phase==="end")reset();
+    showMenu("fight");camera(0);
+  }
+  function pause(){if(running())showMenu("paused");}
+  function nextMode(){reset(modes[(modes.indexOf(g.mode)+1)%modes.length]);}
+  for(const [id,mode] of Object.entries(duelModes)){
+    const b=tabs[id]=document.createElement("button");
+    b.style.setProperty("--tint",mode.color);
+    b.innerHTML=`<strong>${mode.name}</strong><small>${mode.kind}</small>`;
+    b.prepend(gameSymbol(talentSymbols[mode.icon]));b.onclick=()=>{if(g.mode!==id)reset(id);};
+    $("nav").append(b);
+  }
+  ids.forEach((id,i)=>{
+    const b=slots[id]=document.createElement("button");
+    b.append(gameSymbol(talentSymbols[["edge","strike","retaliate","whirl","guard"][i]]));
+    const key=document.createElement("kbd");key.textContent=["1","2","3","Shift","Q"][i];
+    b.append(key,document.createElement("span"),document.createElement("small"));
+    b.onclick=()=>{if(running())activate(id);canvas.focus();};$("#duelKeys").append(b);
+  });
+  $("#duelStart").onclick=start;$("#crest").onclick=pause;
+  $("#duelGear").onclick=()=>reset(g.mode,!g.armored,g.extra);
+  $("#duelExtra").onclick=()=>reset(g.mode,g.armored,!g.extra);
+  const alert=$("#duelAlert"),hint=$("#duelHint");
+  function hud(){
+    const p=g.player,m=g.brute,a=m.smash,target=p.target??g.mobs.find(o=>!o.dead)??m;
+    const d=Ti(p.pos,target.pos),near=d<=p.attackRange(target);
+    const auto=p.autoAttack,opportunity=p.parryUntil>g.time&&(!p.cd.retaliate||p.cd.retaliate<p.parryUntil-g.time);
+    const text=(s,value)=>{const el=$(s);if(el.textContent!==value)el.textContent=value;};
+    text("#crest span+span",running()?clock(g.time)+"   ·   Pause":g.armored?"Warden’s mail":"Starter gear");
+    text("#warriorLife",Math.ceil(p.hp)+" / "+p.maxHp+" HP");
+    text("#duelPower",g.manual?Math.floor(p.stam)+" stamina":Math.floor(p.mana)+" rage");
+    text("#duelEnemy",target.name);text("#duelLevel","Level "+target.level);
+    text("#enemyLife",Math.ceil(target.hp)+" / "+target.maxHp+" HP");
+    const focus=!p.target?"No target":g.locked?"Locked":!g.experimental||g.tactical?"Selected":"Assisted";
+    text("#duelRange",focus+" · "+d.toFixed(1)+" m");
+    $("#warriorHP").style.width=p.hp/p.maxHp*100+"%";$("#enemyHP i").style.width=target.hp/target.maxHp*100+"%";
+    if(!running())return;
+    const parry=(p.parryUntil-g.time).toFixed(1)+" s";
+    const exposed=m.exposedUntil>g.time||a?.missed;
+    const preparing=a&&!a.fired;
+    const counter=g.tactical?(opportunity?"Free":exposed?"Double hit":"30 rage"):opportunity?parry:"On parry";
+    function slot(id,label,cd,lit=false,dim=false){
+      const b=slots[id];b.classList.toggle("lit",lit&&!cd);b.classList.toggle("dim",!!cd||dim);
+      const note=cd>0?cd.toFixed(1)+" s":label;
+      if(b.lastChild.textContent!==note)b.lastChild.textContent=note;
+    }
+    slot("attack",g.manual?"14 stamina":auto?"Active":"Start",g.manual?p.cd.cut:0,auto,g.manual&&p.stam<14);
+    slot("strike",g.manual?"31 stamina":g.tactical?"On smash":"20 rage",g.manual?p.cd.cut:p.cd.strike,
+      g.tactical&&preparing,g.manual?p.stam<31:g.tactical?!preparing:p.mana<20);
+    slot("retaliate",counter,p.cd.retaliate,opportunity||g.tactical&&exposed,!opportunity&&(!g.tactical||p.mana<30));
+    slot("roll",g.manual?"22 stamina":"Ready",p.cd.roll,false,g.manual&&p.stam<22);
+    slot("brace",g.bracing()?"Raised":"Ready",g.bracing()?0:p.cd.brace,g.bracing());
+    let cue="",fraction=1,tint="#95ffdf";
+    if(preparing){
+      const left=Math.max(0,smashWindup-a.t);
+      const window=g.manual?.32:braceWindow;
+      let prompt="Maul rising";
+      if(g.tactical&&!p.cd.strike&&target===m)prompt="2 · Interrupt";
+      else if(a.locked){
+        prompt="Sidestep";
+        if(g.bracing())prompt="Shield raised";
+        else if(!p.cd.brace&&(left<=window||g.tactical))prompt=g.manual?"Q · Deflect now":g.tactical?"Q · Brace now":"Q · Guard now";
+      }
+      cue=prompt+"  ·  "+left.toFixed(1)+" s";fraction=left/smashWindup;tint=a.locked?"#ff8b67":"#ffcf77";
+    }else if(exposed){
+      const left=m.exposedUntil>g.time?m.exposedUntil-g.time:a.dur-a.t;
+      cue=(g.tactical?"Exposed  ·  3 to punish":"Brute recovering")+"  ·  "+left.toFixed(1)+" s";
+      fraction=left/(m.exposedUntil>g.time?3:smashRecovery);
+    }else if(g.tactical&&!m.dead){
+      const next=m.attacks%4===3?"Maul smash":"Maul swing";
+      cue=(keys.has("Space")?"Slow time  ·  ":"")+next+" in "+m.swingTimer.toFixed(1)+" s";
+      fraction=m.swingTimer/m.atkSpeed;tint="#dfc9ff";
+    }
+    alert.hidden=!cue;text("#duelAlert span",cue);alert.style.setProperty("--warn",tint);
+    $("#duelAlert i").style.width=Math.min(1,Math.max(0,fraction))*100+"%";
+    const prompt=g.bracing()?"Shield raised":opportunity?"3   ·   "+(g.tactical?"Free Punish":g.manual?"Riposte":"Retaliate")+"   ·   "+parry:
+      !p.target?"Face an enemy or use Tab":!near?"W   ·   Step into sword reach":
+      !g.manual&&!auto?"1   ·   Start attacking":g.manual?"1   ·   Cut     /     2   ·   Sweep":
+      g.tactical?"Hold Space to slow time":auto?"Attacking":"";
+    hint.textContent=g.time<noticeUntil?notice:prompt;
+  }
+  function activate(id){
+    if(id==="roll"){
+      // A direction and Shift often arrive in the same frame.
+      const move=input(),p=g.player;
+      const forward=Number(move.fwd)-Number(move.back),side=Number(move.strafeL)-Number(move.strafeR);
+      if(p.rollT<0)p.moveDir.set(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*side,0,Math.cos(p.yaw)*forward-Math.sin(p.yaw)*side);
+    }
+    g.action(id);
+  }
+  function input(){
+    return {fwd:keys.has("KeyW"),back:keys.has("KeyS"),strafeL:keys.has("KeyA"),strafeR:keys.has("KeyD"),
+      rmb:!!drag||g.manual||g.locked&&g.experimental};
+  }
+  window.addEventListener("keydown",event=>{
+    if(event.altKey||event.metaKey||event.ctrlKey)return;
+    const code=event.code;
+    if(running()&&["Tab","Space"].includes(code))event.preventDefault();
+    if(event.repeat||phase==="settling")return;
+    if(code==="KeyV")return nextMode();
+    if(code==="KeyR")return reset();
+    if(code==="Escape")return phase==="paused"?start():pause();
+    if(!running()){
+      if(code==="Enter"&&document.activeElement?.tagName!=="BUTTON")start();
+      return;
+    }
+    keys.add(code);
+    const id={Digit1:"attack",Digit2:"strike",Digit3:"retaliate",KeyQ:"brace",ShiftLeft:"roll",ShiftRight:"roll",Tab:"focus"}[code];
+    if(id)activate(id);
+  });
+  window.addEventListener("keyup",event=>keys.delete(event.code));
+  window.addEventListener("blur",pause);
+  document.addEventListener("visibilitychange",()=>{if(document.hidden)pause();});
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.onpointerdown=e=>{
+    if(!running())return;
+    canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,moved:false};
+  };
+  canvas.onpointermove=e=>{
+    if(!drag)return;
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<3)return;
+    drag.moved=true;
+    g.yaw=Si(g.yaw-(e.clientX-drag.x)*.006);
+    g.pitch=Tt(g.pitch+(e.clientY-drag.y)*.005,.08,1.04);
+    drag.x=e.clientX;drag.y=e.clientY;
+  };
+  canvas.onpointercancel=()=>{drag=null;};
+  canvas.onpointerup=e=>{
+    if(drag&&!drag.moved){
+      const mob=g.pickMob(e.clientX,e.clientY);
+      if(g.manual&&e.button===0)g.action("attack");
+      else if(mob)g.focus(mob);
+      else{g.locked=false;g.setTarget(null);}
+    }
+    drag=null;
+  };
+  canvas.onwheel=e=>{g.distance=Tt(g.distance+Math.sign(e.deltaY)*.6,3.8,9.5);};
+  function render(now){
+    const real=Math.min(.09,(now-last)/1000);last=now;
+    let dt=running()||phase==="settling"?real:0;
+    if(g.tactical&&keys.has("Space"))dt*=.15;
+    if(phase==="ready"){
+      dt=real;
+      for(const actor of [g.player,...g.mobs])actor.anim.update(dt,actor.st);
+    }else if(running()){
+      camera(dt);accumulator+=dt;
+      while(accumulator>=1/60&&!g.finished){g.step(1/60,input());accumulator-=1/60;}
+      if(g.finished){phase="settling";drag=null;keys.clear();alert.hidden=footer.hidden=true;}
+    }else if(phase==="settling"){
+      settle+=dt;
+      for(const actor of [g.player,...g.mobs])if(actor.dead)actor.anim.update(dt,actor.st);
+      if(settle>1.05)showMenu("end");
+    }
+    camera(0);fx.update(dt);combatText(dt);hud();renderer.render(g.scene,g.camera);
+    requestAnimationFrame(render);
+  }
+  reset("vanguard",false,false);requestAnimationFrame(render);
+}
+// END STONEGRAVE TRIAL
 function boot(){
   return loadFieldKit().then(startFamily).catch(e=>{
     console.error(e);blockFamily("Could not open the family. "+e.message);
   });
 }
 if(typeof window==="undefined")runTrialWorker();
+else if(new URLSearchParams(location.search).has("duel"))startStonegrave();
 else if(navigator.locks?.request){
   navigator.locks.request("aldmere-active-family",{ifAvailable:true},async lock=>{
     if(!lock){blockFamily("This family is open in another tab. Close that game, then reload here.");return;}
