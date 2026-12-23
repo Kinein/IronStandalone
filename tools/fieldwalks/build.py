@@ -11,6 +11,7 @@ from mathutils.bvhtree import BVHTree
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
+sys.dont_write_bytecode=True
 sys.path.insert(0, str(HERE))
 from publish import publish
 
@@ -167,6 +168,9 @@ def finish(name,ao=.28):
     color=mesh.color_attributes.new(name="Paint",type="BYTE_COLOR",domain="CORNER")
     mesh.color_attributes.active_color=color
     tree=BVHTree.FromPolygons(verts,faces) if ao else None
+    corner_ao=tree and name in (embellishments.keys() | {
+        "BankStone","MillRail","RaceWall","Lichen","Indigo","Lancet","GatePier","WaysideOak"})
+    visibility={}
     for p,c in zip(mesh.polygons,colors):
         k=1
         if tree:
@@ -174,8 +178,20 @@ def finish(name,ao=.28):
             hits=sum(1-d/ao for ray in rays if ray.dot(p.normal)>.04
                      for d in [tree.ray_cast(pos,ray,ao)[3]] if d is not None)
             k=max(.56,1-hits*.069)
+        # Blend the face sample with occlusion from all adjoining surfaces.
+        # Reuse a single visibility measurement per vertex on detailed props.
         for i in p.loop_indices:
-            color.data[i].color_srgb=(*rgb(c,k),1)
+            light=k
+            if corner_ao:
+                idx=mesh.loops[i].vertex_index
+                if idx not in visibility:
+                    v=mesh.vertices[idx]
+                    pos=v.co+v.normal*.009
+                    hits=sum(1-d/ao for ray in rays if ray.dot(v.normal)>.08
+                             for d in [tree.ray_cast(pos,ray,ao)[3]] if d is not None)
+                    visibility[idx]=max(.46,1.08-hits*.112)
+                light=k*(.34+.66*visibility[idx])
+            color.data[i].color_srgb=(*rgb(c,light),1)
     mesh.materials.append(material)
     obj=bpy.data.objects.new(name,mesh)
     collection.objects.link(obj)
@@ -187,6 +203,10 @@ def model(name,x=0,z=0,y=0,ao=.28):
     global part,verts,faces,colors,lookup,layout
     part,verts,faces,colors,lookup,layout=name,[],[],[],{},(x,y,z)
     yield
+    detail = embellishments.get(name)
+    if detail:
+        with variation(name):
+            detail()
     finish(name,ao)
 
 def group(name):
@@ -339,7 +359,7 @@ def house(slate=False,detail=True):
                 for s in [-1,1]:
                     beam(pick(wood),(s*(length/2-.05),2.37,.06),(s*(length/2-1.11),3.37,.06),.159)
                     for i in range(5):
-                        plank(pick(stone),(i+.5)*length/5-length/2,.27,.029,length/5-.019,.512,.125)
+                        plank(pick(stone),(i+.5)*length/5-length/2,.262 if s>0 else -.256,.059,length/5-.019,.512,.145)
                 if front:
                     for i in range(-2,3):
                         height=2.36-abs(i)*.67
@@ -377,7 +397,7 @@ def house(slate=False,detail=True):
 
 def trades():
     group("02 · Bellhaven and mill lane")
-    with model("Miller",12,0,ao=.67): house()
+    with model("Miller",12,0,ao=.69): house()
     with model("Cottage",20,0,ao=.57): house(detail=False)
     with model("Tenement",28,0,ao=.49): house(slate=True,detail=False)
     with model("Barrel",4,4):
@@ -433,11 +453,11 @@ def stall(rich):
     # Counter faces +Z. Leave a real aisle for the shopkeeper.
     for s in [-1,1]:
         for k in [-1,1]:
-            beam(pick(wood),(1.72*s,0,k*.917),(1.86*s,3.57,k*.946),.168)
+            beam(pick(wood),(1.72*s,0,k*.917),(1.847*s,3.107,k*.946),.168)
             beam(wood[1],(1.76*s,2.31,k*.93),(1.16*s,2.973,k*.93),.123)
             for y in [.26,2.35]:
                 plank('a97644',s*(1.72+y*.04),y,k*.934,.226,.083,.225,.011)
-        beam(oak,(-1.96,2.98,s*.94),(1.96,2.98,s*.94),.169)
+        beam(oak,(-1.929,2.927,s*.94),(1.929,2.927,s*.94),.169)
         beam(oak,(s*1.82,3.57,0),(s*1.82,2.95,1.18),.132)
     for i in range(16):
         plank(pick(wood),(i-7.5)*.212,.53,.802,.209,1.01,.108)
@@ -447,26 +467,35 @@ def stall(rich):
         plank(pick(wood),0,1.063,.416+.193*j,3.65,.116,.216,.013)
     for s in [-1,1]:
         plank(oak,s*1.562,.55,.935,.21,1.051,.18,.017)
+    # Each stripe shares its edge with the next, from the ridge to the scalloped hem.
     for j in range(8):
-        c=(['ac3530','f6cf90'] if rich else ['ffdfa3','f2bd78'])[j%2]
+        c=(['ad2630','f6cf90'] if rich else ['ffdfa3','edb468'])[j%2]
         def p(i,k):
             x=(j+i)*.515-2.06
-            return (x,[2.93,3.26,3.58,3.31,3.08,2.953,2.73][k]+.071*x*x,
-                    [-1.23,-.68,0,.45,.914,1.277,1.303][k])
+            fold=sin(pi*i)
+            y=[2.93,3.187,3.58,3.264,3.037,2.966,2.739][k]+.059*x*x
+            z=[-1.23,-.68,0,.45,.914,1.277,1.321][k]
+            return (x,y-fold*[.03,.024,.004,.046,.047,.036,.085][k],z+(.046*fold if k==6 else 0))
         for k in range(6):
-            a,b,d,e=p(0,k),p(1,k),p(1,k+1),p(0,k+1)
-            mid=V(d).lerp(V(e),.5)-V((0,.03 if k<5 else .136,.005))
-            polygon(rgb(c,rand(.91,1.02)),a,b,mid)
-            polygon(rgb(c,.93),b,d,mid)
-            polygon(rgb(c,1.025),a,mid,e)
+            shade=rand(.91,1.02)
+            for i in range(4):
+                t,u=i/4,(i+1)/4
+                a,b,d,e=p(t,k),p(u,k),p(u,k+1),p(t,k+1)
+                f=shade*[1.063,.984,.96,.871][i]
+                polygon(rgb(c,f),a,b,d,e)
+                if k==5:
+                    polygon(rgb(c,.79),V(e)+V((0,.012,.002)),V(d)+V((0,.012,.002)),
+                            V(d)+V((0,.031,.003)),V(e)+V((0,.031,.003)))
     if rich:
-        for i in range(7):
-            x=i*.187-.858
-            c=['ecb353','852538','982a33','9f303c','952436','efc271','ffdd92'][i]
-            polygon(c,(x,1.13,.46),(x+.187,1.13,.46),(x+.187,1.133,1.13),(x,1.133,1.13))
-            y=.514+.062*sin(i*1.83)
-            polygon(c,(x,1.14,1.132),(x+.187,1.14,1.132),(x+.186,y,1.166),(x,y-.087,1.182))
-            polygon('dfa34c',(x,y+.031,1.188),(x+.186,y+.118,1.181),(x+.186,y,1.18),(x,y-.087,1.194))
+        for i in range(12):
+            c=['ecb353']+['962538']*7+['feb953']+['ffda93']*3
+            def drape(t,h):
+                return (-.863+.109*t,1.141-h*(.57+.119*sin(t*.372)),1.126+h*(.07+.043*sin(t*1.656)))
+            x=-.863+.109*i
+            polygon(c[i],(x,1.127,.46),(x+.109,1.127,.46),drape(i+1,0),drape(i,0))
+            for h,H in [(0,.865),(.865,.94),(.94,1)]:
+                polygon(rgb('e7a74f' if h==.865 else c[i],.94+.087*sin(i*1.656)),
+                        drape(i,h),drape(i+1,h),drape(i+1,H),drape(i,H))
         for i in range(4):
             x=-1.264+.129*i
             with at(x,1.201+i%2*.146,.697,rand(-.21,.2),roll=rand(-.136,.16)):
@@ -511,7 +540,7 @@ def nature():
                       (.132,.76,.048,.314,.298)],7,.18,shade=.17)
                 for k in range(12):
                     x,z=rand(-.26,.48),rand(-.2,.283)
-                    loft(pick(fern),[(x,.613,z,.19,.16),(x,rand(.71,.804),z,.123,.14)],5,.14)
+                    loft(pick(fern),[(x,.523,z,.199,.176),(x,rand(.653,.771),z,.067,.098)],5,.14)
     with model("Boulder",13,-8,ao=0):
         loft('78716c',[(0,-.36,0,.784,.654),(0,.186,0,.94,.87),(.096,.578,.096,.673,.711),
               (.07,.745,.1,.326,.313)],7,.19,shade=.15)
@@ -601,7 +630,7 @@ def nature():
         for x,y,s in [(-.376,.477,.66),(.146,.677,.68),(.34,.283,.54),(0,0,1)]:
             with at(x,y,0,rand(-.36,.41),scale=s):
                 loft('de9b5b',[(0,-.102,.021,.22,.21),(0,.033,.116,.42,.412)],9,.079)
-                loft('b54c2f',[(0,.018,.116,.478,.456),(0,.123,.091,.384,.318),(0,.217,0,.172,.158)],9,.08)
+                loft('b54c2f',[(0,.018,.116,.447,.444),(0,.123,.091,.384,.318),(0,.217,0,.172,.158)],9,.08)
     with model("ArchingRoot",33,-9,ao=.49):
         knots=[(-5.4,1.29,-.63),(-4.2,2.33,-.559),(-3.1,2.72,-.38),(-1.27,3.24,.39),
                (.56,3.35,.56),(2.32,2.931,.32),(3.36,2.56,.156),(4.34,1.526,.13),(5.2,.19,.147)]
@@ -610,7 +639,7 @@ def nature():
                 ps=[(x,y+rand(-.24,.24),z+rand(-.25,.25)) for x,y,z in knots]
                 chain(pick(bark),ps,[rand(.35,.76) for _ in ps],7)
                 if j%2==0:
-                    chain('64742b',[(x,y+.56,z+.15) for x,y,z in ps],[rand(.247,.526) for _ in ps],7)
+                    chain('64742b',[(x,y+.56,z+.15) for x,y,z in ps],[rand(.258,.416) for _ in ps],7)
         for i in range(23):
             x=rand(-3.76,3.82)
             y=3.12-.104*x*x
@@ -998,9 +1027,634 @@ def street_details():
                      (.321,3.577,1.12),(-.172,6.42,1.069),(.163,11.571,.834)]
                 chain(pick(bark),pts,[.513,.57,.327,.289,.294,.214],7)
                 if j%2==1:
-                    chain('738037',[(0,-.153,3.081*k),(-.113,.961,2.343*k),(.081,1.631,1.825),
-                         (.298,3.531,1.363)],[.248,.327,.211,.041],6)
+                    chain('675d32',[(0,-.153,3.081*k),(-.113,.961,2.343*k),(.081,1.631,1.825),
+                         (.298,3.531,1.363)],[.199,.204,.113,.013],6)
 
+
+# Secondary work uses an independent seed per asset. Adding a shingle or a
+# fern here must not change the existing travellers, elk, or distant scenery.
+@contextmanager
+def variation(key):
+    previous = rng.getstate()
+    rng.seed("Aldmere/" + key)
+    try:
+        yield
+    finally:
+        rng.setstate(previous)
+
+def vine(x,y,z,length,scale=1):
+    p=V((x,y,z))
+    for j in range(round(length/.145)):
+        q=p+V((rand(-.053,.053),-.145,rand(-.013,.014)))
+        rod('695022',p,q,.012,n=4)
+        for s in (-1,1):
+            with at(*q,yaw=rand(-.38,.38),roll=s*rand(.32,1.08),scale=scale*rand(.67,1.17)):
+                c=pick(['7b8b21','9ea430','618128','a6ad37','617128'])
+                for k in (-1,1):
+                    polygon(rgb(c,1+.12*k),(0,0,0),(.09*k,.012,.033),(.117*k,-.106,.054),(0,-.074,.095))
+                    polygon(rgb(c,.93+.11*k),(0,-.074,.095),(.117*k,-.106,.054),
+                            (.056*k,-.117,.067),(0,-.227,.107))
+        p=q
+
+def pin(x,y,z,r=.027):
+    rod('493325',(x,y,z-.017),(x,y,z+.012),r*1.35,n=7)
+    rod('cb9654',(x,y,z+.011),(x,y,z+.026),r,r*.76,6)
+
+def roofwork():
+    for k in range(4):
+        front=k%2==0
+        length=6 if front else 5.1
+        with at(yaw=k*pi/2):
+            with at(z=2.55 if front else 3):
+                # Pegged projecting beams and exposed joist ends.
+                for j in range(9):
+                    u=length*(j-4)/8
+                    plank(pick(wood),u,3.319,.193,.149,.202,.448,.018)
+                    if j%2==0:
+                        pin(u,3.327,.413,.041)
+                        beam('744125',(u,2.973,.063),(u,3.311,.313),.106)
+                for x in [-1.04]+([1.11] if k>1 else []):
+                    with at(x,1.99,.062):
+                        for s in [-1,1]:
+                            for h in [-.42,.42]:
+                                plank('49362b',s*.539,h,.161,.284,.051,.041)
+                                pin(s*.63,h,.187,.016)
+                            for j in [0,1]:
+                                plank(['594432','7c654b','423631','5d5041'][int(s+1)+j],
+                                      s*.17,-.246+j*.53,.123,.285,.449,.022)
+                                # Sunlit glass corner and recessed divider.
+                                polygon('978164',(s*.17-.134,j*.53-.06,.135),
+                                        (s*.17+.111,j*.53-.06,.135),(s*.17-.134,j*.53-.157,.135))
+                        plank('aa7349',0,.622,.073,1.095,.128,.26,.019)
+                        plank('c38748',0,-.603,.164,1.231,.088,.364,.014)
+                with at(-1.08,1.27,.322):
+                    for j in range(6):
+                        plank(pick(wood),j*.168-.42,0,.209,.162,.26,.053)
+                    for h in [-.114,.114]: plank('c28347',0,h,.238,1.093,.049,.044)
+                    for x in [-.383,.383]:
+                        plank('493329',x,0,.264,.05,.276,.039)
+                        pin(x,.085,.287,.014)
+                    for j in range(11):
+                        with at(rand(-.48,.49),rand(.18,.36),rand(.037,.246),roll=rand(-.42,.42)):
+                            for n in range(5):
+                                with at(roll=n*tau/5):
+                                    polygon('ffe5a7' if j%3 else 'fd7341',(0,0,0),(-.029,.044,.014),
+                                            (.001,.071,.027),(.028,.041,.018))
+                            rod('ec982c',(0,0,0),(0,0,.03),.023,n=5)
+                for s in [-1,1]:
+                    vine(s*(length*.5-.043),3.29,.168,rand(1.37,2.62))
+                    vine(s*(length*.5-.236),3.34,.176,rand(.39,1.13),.79)
+                    if front:
+                        beam('6a3820',(s*2.99,3.55,.09),(0,6.108,.09),.146)
+                        beam('9f6237',(s*.817,3.4,.108),(s*1.941,4.421,.108),.124)
+    # Moss and pale chips on the laps of the clay tiles.
+    tilt=math.atan2(2.76,3.405)
+    for s in (-1,1):
+        with at(y=6.3,roll=-s*tilt):
+            for j in range(9):
+                u=(j+.996)*math.hypot(3.405,2.76)/9
+                for m in range(7):
+                    z=rand(-2.976,2.976)
+                    c=pick(['efa257','da8d51','ad9e3b','87882e','b8a240'])
+                    for i in range(3):
+                        zz=z+rand(-.107,.11)
+                        polygon(c,(s*u,.158,zz),(s*(u-.05),.173,zz-.034),
+                                (s*(u-.039),.176,zz+rand(.062,.178)),(s*u,.159,zz+.066))
+    for j in range(3):
+        plank('906352',-1.41,6.94+j*.084,-1.23,.74,.075,.746,.018)
+    for x in [-1.581,-1.239]:
+        rod('a75b37',(x,7.082,-1.23),(x,7.59,-1.23),.154,.124,8)
+        rod('d1895d',(x,7.517,-1.23),(x,7.621,-1.23),.168,n=8)
+        rod('44332a',(x,7.618,-1.23),(x,7.625,-1.23),.113,n=8)
+
+def wheelwork():
+    # Keyed scarf joints, edge straps, pegs and wet paddle lips.
+    for s in (-1,1):
+        ring('936035',0,0,.713*s,.314,.029,24)
+        ring('db9a52',0,0,.789*s,.232,.021,18)
+        for j in range(8):
+            with at(roll=j*pi/4):
+                plank('654025',0,1.813,.594*s,.202,.317,.062,.015)
+                for y in [.512,1.714,1.907]:
+                    rod('442f24',(0,y,.562*s),(0,y,.645*s),.051,n=6)
+                    rod('d49b5c',(0,y,.643*s),(0,y,.659*s),.036,n=6)
+                rod('ffcb72',(0,.231,.779*s),(0,.231,.823*s),.031,n=6)
+                for x in [-.065,.058]:
+                    polygon('bc804d',(x,.525,s*.571),(x+.012,1.35,s*.571),(x,1.61,s*.571))
+    for j in range(32):
+        with at(roll=j*tau/32):
+            for s in (-1,1):
+                plank('4e3a32',0,2.029,s*.49,.351,.033,.204)
+                beam('ab7140',(.071,1.852,s*.404),(.061,2.061,s*.217),.059)
+
+def stonework():
+    # Keystone with a repeating wing motif and ivy growing out of mortar.
+    for k in [0,pi]:
+        with at(yaw=k):
+            relief('e6cca2',[(-.201,.742),(.201,.742),(.304,1.517),(-.304,1.517)],1.683,.169)
+            diamond('947051',0,1.161,1.782,.169)
+            diamond('f4d5a2',0,1.161,1.808,.101)
+            for x in [-4.26,-3.9,-3.67,3.172,4.52]:
+                vine(x,1.51*(1-(x/6)**2),1.724,rand(.432,1.741),.82)
+            for x in [-5.5,-2.5,.5,3.5,5.5]:
+                with at(x,1.51*(1-(x/6)**2),1.52):
+                    plank('b69c78',0,.946,0,.551,.088,.545,.016)
+                    plank('ddc399',0,1.271,0,.456,.082,.448,.026)
+                    diamond('917053',0,.735,.267,.121)
+
+def postwork():
+    for s in [-1,1]:
+        pin(s*.192,1.167,.241,.012)
+        for y in [.915,1.057]:
+            plank('553327',s*.197,y,.237,.106,.031,.023)
+        plank('ec963d',s*.248,1.065,.222,.015,.442,.017)
+        beam('f88a3d',(0,1.501,.264),(s*.306,1.31,.264),.029)
+    plank('5f2718',0,.827,0,.606,.051,.51,.012)
+    relief('ffe6a4',[(-.107,.95),(.107,.95),(.107,1.071),(-.107,1.071)],.248,.021)
+    for s in [-1,1]:beam('9e4625',(s*.102,1.062,.261),(0,.993,.261),.011)
+    diamond('b63820',0,.993,.269,.027)
+    for i in range(3):
+        rod(['776457','a58c64','584632'][i],(0,.134*i-.065,0),(0,.134*i+.075,0),.193-i*.032,n=8)
+
+def mill_bank():
+    with model("RaceWall",4,18,ao=.39):
+        for j in range(4):
+            for i in range(10):
+                with at((i-4.5+.45*(j%2))*.846,j*.41-.89,rand(-.041,.019),roll=rand(-.019,.019)):
+                    plank(pick(['7b7370','8f826e','9a9585','8b7f70']),0,0,0,.838,.404,.794,.043)
+        for i in range(23):
+            vine(rand(-3.87,3.87),.504,.423,rand(.22,.874),.641)
+    with model("MillRail",11,18,ao=.14):
+        for x in [-1,1]:
+            plank(pick(wood),x,.056,0,.204,2.26,.223,.022)
+            plank('b98b59',x,1.18,0,.161,.03,.178,.009)
+            for y in [.379,.891]:
+                plank('49362b',x,y,0,.227,.162,.235,.009)
+                pin(x,y,.23,.041)
+        for y in [.379,.891]:
+            plank(pick(wood),0,y,.148,2.33,.151,.142,.019)
+            for i in range(13):
+                x=rand(-1,.916)
+                k=y+rand(-.047,.048)
+                polygon(pick(['c28653','603721']),(x,k,.22),(x+rand(.076,.29),k+.014,.22),
+                        (x+.024,k+.013,.22))
+    with model("Spray",14,18,ao=0):
+        # Every droplet gets an individual flight phase. Keep the four corners
+        # of its cross section in one column of the phase grid.
+        for i in range(144):
+            with at((i%12-5.5)*.11,rand(0,.795),(i//12-5.5)*.11,roll=rand(-.456,.456)):
+                r=rand(.005,.019)
+                c=pick(['efffff','b0d7dc','fffff7'])
+                rod(c,(0,0,0),(0,r*rand(1.27,2.44),0),r,r*.31,4)
+
+
+def lampwork():
+    for k in range(4):
+        with at(yaw=k*pi/2):
+            for s in [-1,1]:
+                beam('6f402a',(s*.174,.219,.196),(s*.084,.125,.196),.017)
+                beam('6f402a',(s*.174,-.218,.196),(s*.084,-.127,.196),.017)
+                plank('aa6833',s*.189,0,.199,.014,.488,.018)
+            diamond('9c5621',0,.031,.211,.041)
+    for y,r in [(.313,.337),(.414,.135),(-.323,.21)]:
+        rod('ad7040',(0,y-.018,0),(0,y+.016,0),r,n=4)
+    rod('764025',(0,-.389,0),(0,-.336,0),.046,.102,7)
+    oval('ecae54',0,-.392,0,.043,n=6)
+
+def cooper():
+    for i in range(14):
+        with at(yaw=tau*i/14):
+            for y,r in [(.133,.418),(.71,.443),(.921,.411)]:
+                pin(0,y,r-.004,.013)
+            for x in [-.049,.012,.069]:
+                y=rand(.18,.31)
+                polygon(pick(['774122','bc8051']),(x,y,.387+(y-.26)*.129+.03),
+                        (x+.011,.443,.443),(x,.496,.446))
+    for j in range(6):
+        x=(j-2.5)*.11
+        plank(pick(wood),x,1.017,0,.106,.039,2*sqrt(.339**2-x*x))
+    rod('b58b5c',(.18,1.036,.084),(.18,1.071,.084),.043,n=7)
+
+def counter():
+    for s in [-1,1]:
+        beam('97552e',(s*1.791,.06,1.288),(s*1.741,1.092,.894),.154)
+        for i in range(3):
+            beam('a96230',(s*(1.736+i*.042),.21,1.318),(s*(1.706+i*.042),.935,1.043),.011)
+        for x in [.536,.999,1.404]:
+            for y in [.081,.284,.772]:
+                pin(s*x,y,.857,.012)
+        for h in [.079,1.02]:
+            plank('bc814b',s*1.781,h,1.289-h*.38,.242,.117,.226,.016)
+            pin(s*1.781,h,1.402-h*.38)
+        for y in [2.41,2.447,2.484]:
+            plank('c28648',s*1.82,y,.93,.228,.029,.234,.008)
+        for y in [.146,1.014]:
+            pin(s*1.561,y,1.031,.034)
+    for x in [-1.21,.83,1.33]:
+        for y in [.18,.938]:
+            pin(x,y,.962,.021)
+
+def goldsmith():
+    counter()
+    # Shelves for the stock behind the open counter, clear of the merchant.
+    for y in [.97,1.451,1.934]:
+        plank('825034',0,y,-.932,3.481,.101,.409,.018)
+        plank('c38147',0,y,-.714,3.499,.041,.016)
+    for s in [-1,1]:
+        for y in [1.029,1.509,1.989]:
+            for i in range(4):
+                with at((.496+i*.329)*s,y,-.881,yaw=rand(-.144,.156)):
+                    if i%2==0:
+                        c=pick(['613447','426463','465579','893740'])
+                        loft(c,[(0,0,0,.091,.087),(0,.079,0,.139,.137),
+                                (0,.192,0,.126,.128),(0,.234,0,.048,.048),(0,.293,0,.052,.052)],8)
+                        rod('d69944',(0,.286,0),(0,.34,0),.064,n=8)
+                        diamond('ecac56',0,.138,.133,.043)
+                    else:
+                        for k in range(3):
+                            plank(pick(['b58452','694630','924732']),0,.046+k*.094,0,.282,.088,.232,.014)
+                            for x in [-.093,.093]:plank('cc9750',x,.046+k*.094,.118,.016,.081,.013)
+    # Hinged coffer with a vaulted lid behind the wrapped contracts.
+    with at(-1.259,1.119,.229,yaw=.17):
+        for j in range(4):
+            plank(wood[j],0,.053+j*.096,0,.758,.095,.508,.01)
+        for i in range(9):
+            with at(y=.374,roll=0,pitch=(i-4)*pi/9):
+                plank(pick(wood),0,.237,0,.763,.046,.09,.005)
+        for s in [-1,1]:
+            rod('60341f',(s*.357,.366,0),(s*.382,.366,0),.241,n=13)
+            for i in range(9):
+                with at(y=.374,pitch=(i-4)*pi/9):
+                    plank('b27a3c',s*.273,.266,0,.053,.022,.098)
+            plank('ab713c',s*.273,.199,.262,.064,.378,.038)
+            for y in [.089,.318]:pin(s*.273,y,.287,.013)
+        plank('e59e47',0,.366,.284,.119,.149,.032,.009)
+        diamond('512e26',0,.373,.316,.031)
+    # Brass lip around each cut stone, and a stepped scale plinth.
+    for i in range(3):
+        x=.214+i*.194
+        rod('ca7934',(x,1.147,.849),(x,1.19,.849),.079,.103,9)
+        for k in range(5):
+            with at(x,1.19,.849,yaw=tau*k/5):
+                rod('ffdb7c',(0,0,.083),(0,.049,.097),.011,.006,5)
+    plank('b97534',1.179,1.259,.722,.413,.032,.31,.007)
+    for s in [-1,1]:
+        x=1.179+s*.32
+        rod('ffce63',(x,1.578,.722),(x,1.595,.722),.172,n=12)
+        rod('96512c',(x,1.595,.722),(x,1.598,.722),.141,n=12)
+        pin(x,1.926+s*.022,.735,.019)
+    for i in range(4):
+        x=-.607+.161*i
+        with at(x,1.144,.861+rand(-.076,.084)):
+            for j in range(1+i):
+                rod(pick(['edab48','ffda74']),(0,.017*j,0),(0,.017*j+.016,0),.069,n=10)
+            rod('f7c861',(0,.017*i+.014,0),(0,.017*i+.019,0),.052,n=10)
+            with at(y=.017*i+.02,pitch=-pi/2):
+                diamond('cb7630',0,0,0,.029)
+    # Small enamel badge on the runner.
+    with at(-.381,.831,1.226,scale=.24):
+        wings(0,-.193,0,.8)
+        diamond('ffda74',0,.22,.031,.337)
+        diamond('992738',0,.22,.083,.194)
+
+def groceries():
+    counter()
+    for i in range(4):
+        with at((i-1.5)*.752,1.116,.692):
+            for y in [.055,.172]:
+                plank('b78042',0,y,.307,.754,.092,.03)
+                for x in [-.307,.307]:pin(x,y,.334,.012)
+            for k in range(5):
+                x=(k-2)*.116
+                c=['ee4425','adc944','ffab21','df3923'][i]
+                oval(c,x,.378-abs(x*.283),.121,.081,n=5)
+                leafblade('75962f',(x,.449,.126),(x+.062,.483,.202),.024)
+    for j in [-1,1]:
+        for i in range(3):
+            with at(j*(1.341-i*.192),2.927,.796):
+                a=(0,-rand(.16,.396),0)
+                rod('716034',(0,.112,0),a,.012,n=4)
+                for k in range(4):
+                    with at(*a,yaw=k*2.39):
+                        leafblade('82993c',(0,0,0),(.04,-.245,.122),.069,bend=(0,.015,.05))
+                        rod('d69532',(.013,0,.025),(0,-.193,.094),.031,.015,6)
+
+def market_props():
+    with model("Indigo",17,18,ao=.14):
+        polygon('593051',(-.41,.844,-.33),(.44,.844,-.33),(.44,.847,.492),(-.41,.847,.492))
+        for i in range(8):
+            def hem(j,t):
+                return (-.41+j*.106,.847-t*(.392-.045*abs(j-4)),.495+t*(.044+.024*cos(j*2.1)))
+            for l,h in [(0,.845),(.845,.914),(.914,1)]:
+                polygon('faae4b' if l==.845 else pick(['70406a','713c60','6a335b']),
+                        hem(i,l),hem(i+1,l),hem(i+1,h),hem(i,h))
+        rod('714321',(0,.851,0),(0,1.172,0),.141,.177,10)
+        for y in [.901,1.129]:
+            rod('c88951',(0,y-.016,0),(0,y+.016,0),.175 if y<1 else .185,n=10)
+        for j in range(6):
+            with at(0,.95,0,yaw=j*2.4,pitch=.133+.073*j):
+                h=rand(.591,.798)
+                rod('ffdc9a',(0,0,0),(0,h,0),.056,n=9)
+                rod('a9794d',(0,h,0),(0,h+.003,0),.031,n=9)
+                rod('9e3f36',(0,.357,0),(0,.39,0),.059,n=8)
+    with model("GatePier",20,18,ao=.32):
+        for i in range(7):
+            plank(pick(['776566','857272','94807a','917e7b']),0,.336+i*.644,0,1.236-i*.046,.638,.958-i*.044,.045)
+            if i in (0,1,6):plank('a58d79',0,.636+i*.644,0,1.348-i*.042,.126,1.033-i*.026,.022)
+        for i in range(3):
+            vine(-.312+i*.263,4.699,.39,rand(.73,2.086),.83)
+        with at(0,2.213,.487,scale=.32):
+            relief('813046',[(-1.1,1.29),(1.1,1.29),(.841,-.853),(0,-1.546),(-.841,-.853)],0,.148)
+            diamond(gold,0,.319,.113,.335)
+            wings(0,-.27,.118,.818)
+    with model("Lancet",23,18,ao=.23):
+        for s in [-1,1]:
+            plank('a68772',s*.462,0,0,.177,1.174,.231,.016)
+        for i in range(11):
+            a=i*pi/11+.012
+            b=(i+1)*pi/11-.012
+            relief(pick(stone),[(r*cos(t),.586+r*sin(t)) for r,t in [(.358,a),(.56,a),(.56,b),(.358,b)]],0,.236)
+        plank('8b6a61',0,-.613,0,1.217,.166,.386,.023)
+        plank(dark,0,.129,-.066,.773,1.516,.109)
+        for x in [-.17,.17]:
+            plank('ffa636',x,.068,.015,.283,1.204,.046)
+            for z in [-.23,.322]:plank(dark,x,z,.051,.315,.044,.032)
+        diamond('ffad55',0,.766,.028,.118)
+    with model("CrownKeep",25,26,ao=.4):
+        # A tiered skyline with watchtowers and a climbing outer wall.
+        for i in range(-4,5):
+            h=7.8-abs(i)*.97
+            x=i*2.04
+            plank('544766',x,h*.5,0,2.11,h,3.713)
+            plank('877478',x,h,0,2.126,.21,3.992)
+            for j in range(3):
+                plank('ffc250',x+(j-1)*.52,h-.861,1.871,.187,.546,.05)
+                plank('887585',x+(j-1)*.671,h+.253,1.883,.389,.567,.341)
+        for x,z,h,r in [(-8,0,5.6,1),(-5,0,7.4,1.16),(5,0,7.4,1.16),(8,0,5.6,1),
+                        (0,-1,12.76,1.77),(-2.87,-1,9.43,1.22),(2.87,-1,9.43,1.22)]:
+            with at(x,0,z):
+                rod('76627b',(0,.1,0),(0,h,0),r,r*.874,8)
+                for y in [h-.187,h-1.64]:
+                    rod('a18b86',(0,y,0),(0,y+.143,0),r*.994,n=8)
+                for k in range(8):
+                    with at(yaw=k*pi/4):
+                        plank('ffba45',0,h-.871,r*.834,r*.242,.864,.124)
+                rod('493957',(0,h,0),(0,h+r*1.977,0),r*1.128,.042,8)
+                rod('e19247',(0,h+r*1.91,0),(0,h+r*2.37,0),.038,n=5)
+                y=h+r*2.25
+                polygon('d53f48',(0,y,0),(r,y+.07,0),(r*.582,y-.396,0),(0,y-.417,0))
+
+
+def moss_patch(x,y,z,r):
+    with at(x,y,z,scale=r):
+        c=pick(['7e932a','849636','697d2f','9ea13b','778432'])
+        loft(c,[(0,-.331,0,.891,.827),(.047,.031,0,1,.883),(.072,.197,.183,.613,.561)],7,.198,shade=.14)
+        for k in range(12):
+            with at(yaw=k*2.4):
+                d=rand(.413,.903)
+                a=(0,.056,d-.22)
+                leafblade(rgb(c,rand(1.05,1.34)),a,(.08,rand(.134,.468),d),.081)
+                polygon(rgb(c,rand(.83,1.2)),(-.17,.117,.628),(.09,.137,.557),
+                        (.06,rand(-.389,-.162),.983),(-.132,-.064,.952))
+
+def archwork():
+    # Interlaced roots turn into flaring buttresses on both sides of the arch.
+    for s in [-1,1]:
+        for j in range(6):
+            t=j/5
+            z=1.19-2.013*t
+            ps=[(s*5.25,-.092,1.63+z),(s*4.186,.727,z+.831),
+                (s*3.31,1.527,.857+z),(s*2.97,2.284,.436+z),
+                (s*2.162,2.418+.721*t,.908+z),(s*.823,3.031+.578*t,.813+z),
+                (-s*.536,3.164,.833+z),(-s*2.14,3.144,z+.483)]
+            chain(pick(bark),ps,[.563,.721,.551,.426,.524,.415,.337,.179],7)
+            if j in (0,1):
+                chain('84603e',[(x,y+.093,a+.367) for x,y,a in ps[:6]],[.16,.22,.145,.16,.136,.013],5)
+    # Attach the flared trunk to the root bridge.
+    for j in range(13):
+        with at(-1.407,3.333,-.51,yaw=j*tau/13):
+            ps=[(.627,-.067,2.376),(.476,.183,2.078),(.193,.641,1.776),(.021,1.811,1.119),
+                (-.24,3.513,1.004),(-.39,7.23,.712),(-.046,11.44,.703)]
+            chain(pick(bark),ps,[.052,.267,.626,.491,.424,.381,.269],7)
+            if j%2:
+                for a,b,c in ps[1:4]:
+                    moss_patch(a,b+.32,c+.138,rand(.373,.521))
+    for i in range(53):
+        x=rand(-4.334,4.334)
+        h=4.314-.128*x*x
+        moss_patch(x,h+rand(-.169,.144),rand(.413,1.727),rand(.268,.694))
+    for j in range(29):
+        x=rand(-3.614,3.524)
+        y=3.63-.116*x*x
+        z=rand(.98,1.593)
+        d=rand(.397,1.92)
+        ps=[(x,y,z),(x+.153,y-.37*d,z+.13),(x+.062,y-.73*d,z+.108),(x+.13,y-d,z)]
+        chain('514531',ps,[.069,.043,.018,.008],5)
+        for k in range(7):
+            t=k/7
+            a=V((x+.1,y-t*d,z+.12))
+            leafblade(pick(['6e8231','839337','526c32']),a,a+V((.167*(-1)**k,-.212,.061)),.062,(.41,.4,1))
+
+def old_bark():
+    for j in range(21):
+        with at(yaw=j*tau/21):
+            z=rand(1.97,2.369)
+            y=rand(1.44,2.29)
+            pts=[(0,-.21,2.826),(-.114,.462,z+.234),(.094,1.12,z-.171),
+                 (.161,y,1.496),(-.091,2.951,1.363),(.137,4.336,1.171),(-.067,6.094,.973)]
+            chain(pick(['815633','48312a','976644','4b352a']),pts,[.141,.186,.193,.153,.102,.127,.046],5)
+            if j%3!=0:
+                for x,h,d in pts[1:4]:
+                    moss_patch(x,h,d+.022,rand(.153,.373))
+            if j%2:
+                for x,h,d in pts[2:5]:
+                    polygon('ad8153',(x-.08,h-.102,d+.197),(x+.003,h+.526,d+.051),
+                            (x+.03,h-.134,d+.184),(x+.024,h-.313,d+.219))
+
+def gills():
+    # Collars and radial, russet cap ridges on a clump of bracket fungi.
+    for x,y,s in [(-.376,.477,.66),(.146,.677,.68),(.34,.283,.54),(0,0,1)]:
+        with at(x,y,0,scale=s):
+            for i in range(13):
+                a=(i-6)*.215
+                with at(yaw=a):
+                    r=.542-.052*abs(a)
+                    rod('ce8a52',(0,-.126,.068),(0,.021,r),.016,.008,4)
+                    polygon('fd9e50',(-.045,.063,r),(.028,.073,r+.016),
+                            (.008,.176,r*.47),(-.009,.17,r*.453))
+            loft('ab4223',[(0,.018,.096,.477,.469),(0,.068,.107,.452,.423)],13,.037)
+            loft('f69243',[(0,.037,.107,.491,.478),(0,.061,.099,.462,.464)],13,.044)
+            loft('ce6232',[(0,.097,.097,.414,.419),(0,.174,.071,.32,.294),(0,.237,.038,.129,.15)],11,.071)
+            for i in range(11):
+                a=rand(-1.183,1.183)
+                with at(yaw=a):
+                    polygon('f8ad65',(-.03,.162,.382),(.024,.146,.414),(.033,.183,.332),(-.009,.19,.319))
+
+def fiddleheads():
+    for s in [-1,1]:
+        with at(.06*s,0,0,roll=-.203*s,scale=1 if s==1 else .76):
+            for j in range(13):
+                a=j*.392
+                d=.235*(1-j/26)
+                with at(s*(.235-d*cos(a)),1.09+d*sin(a),0,roll=-s*a):
+                    for k in [-1,1]:
+                        leafblade(pick(['a6b730','bad044','d1d856']),(0,0,0),(-s*.064,.077,k*.051),.031)
+    # Broad, drooping compound leaves on the camera side of the crown.
+    for j in range(6):
+        with at(yaw=j*2.39,scale=rand(.77,1.052)):
+            def pos(t):
+                return V((.127*sin(4*t),.048+t*(2.144-1.727*t),1.122*t))
+            chain('c5c849',[pos(i/9) for i in range(10)],[.016-i*.0014 for i in range(10)],4)
+            for i in range(9):
+                t=.124+.094*i
+                for s in [-1,1]:
+                    k=(1.03-t)**.662
+                    a=pos(t+.026*s)
+                    d=V((s*.315*k,.038*t,.211*k))
+                    leafblade(rgb('a5b932',.81+t*.31),a,a+d,.101*k,(s*.097,1.71-2.86*t,1),(.01,.033,.016))
+
+def forest_props():
+    with model("Lichen",37,17,ao=.21):
+        for i in range(14):
+            angle=tau*i/14
+            with at(yaw=angle):
+                x=rand(-.146,.146)
+                moss_patch(x,rand(-.036,.022),rand(.412,.807),rand(.137,.319))
+    with model("BankStone",40,17,ao=.31):
+        # Splintered granite with a sloping bed and inset strata.
+        for j in range(3):
+            with at([0,.447,-.617][j],-.032*j,[.018,.184,.146][j],yaw=j*1.173,
+                    roll=.216-j*.144,scale=[1,.72,.477][j]):
+                c=pick(['665e57','726862','6e6c6d'])
+                rings=[]
+                rim=[rand(.838,1.17) for _ in range(9)]
+                for h,r in [(-.632,.817),(-.117,1),(.261,.905),(.62,.656),(.746,.423)]:
+                    row=[]
+                    for i,k in enumerate(rim):
+                        a=-tau*i/9
+                        row.append((k*r*cos(a)+h*.19,h+rand(-.047,.048),k*r*.853*sin(a)))
+                    if rings: join(rgb(c,.93+.269*h),rings[-1],row,.221,False)
+                    rings.append(row)
+                polygon(c,*reversed(rings[0]))
+                polygon('998977',*rings[-1])
+                for i in [0,2,3,7]:
+                    a,b,d,e=[V(rings[k][u]) for k,u in [(2,i),(2,i+1),(3,i+1),(3,i)]]
+                    m=(a+b+d+e)/4
+                    o=V((m.x,.22,m.z))*.048
+                    polygon('b4a377',a.lerp(e,.31)+o, m+o+V((0,-.045,0)),
+                            b.lerp(d,.751)+o,m+o+V((0,.034,0)))
+                for a in range(7):
+                    with at(yaw=a*2.4):
+                        moss_patch(0,.692,.381,rand(.159,.321))
+    with model("WoodSorrel",43,17,ao=.048):
+        for j in range(15):
+            with at(rand(-.347,.391),0,rand(-.343,.292),yaw=2.4*j,scale=rand(.52,1.33)):
+                rod('8d9c32',(0,-.034,0),(.04,.137,0),.007,.004,4)
+                for k in range(3):
+                    with at(.04,.137,0,yaw=tau*k/3):
+                        c=pick(['748f36','99b639','bcca3c'])
+                        for s in [-1,1]:
+                            polygon(rgb(c,1+.094*s),(0,0,0),(.048*s,.037,.066),(.033*s,.024,.094),(0,.017,.083))
+        for k in range(4):
+            with at(rand(-.23,.23),0,rand(-.292,.254),scale=rand(.72,1.26)):
+                rod('819539',(0,0,0),(0,.183,0),.004,n=4)
+                for i in range(5):
+                    with at(y=.183,yaw=i*tau/5):
+                        leafblade('fff4d6',(0,0,0),(0,.036,.067),.026)
+                rod('ffbf39',(0,.185,0),(0,.202,0),.017,n=5)
+
+
+def saplings():
+    with model("Sprig",46,15,ao=0):
+        stem=[(-.108,.152,0),(.184,.063,.071),(.412,-.027,.179),(.663,-.048,.078),(.834,-.132,.144)]
+        chain('64452e',stem,[.019,.014,.011,.008,.003],5)
+        for j,q in enumerate(stem[1:]):
+            for s in [-1,1]:
+                with at(*q,yaw=rand(-.417,.443),roll=rand(-.441,.143)):
+                    tip=(.233,rand(-.214,-.054),s*.314)
+                    rod('775027',(0,0,0),tip,.008,.003,4)
+                    for n in range(3):
+                        with at(*(V(tip)*(1-.307*n)),yaw=rand(-.64,.48),roll=rand(-.763,.393),scale=rand(.77,1.094)):
+                            c=pick(['93a624','c6bd29','a0b933','dfb836','bbc432'])
+                            for k in [-1,1]:
+                                polygon(rgb(c,1+.126*k),(0,0,0),(.086*k,-.05,.03),(.083*k,-.128,.074),
+                                       (.019,-.223,.048),(.014,-.102,.089))
+                            polygon('eecc50',(-.006,0,.014),(.006,0,.022),(.018,-.102,.092))
+    with model("Foxbells",44,11,ao=.1):
+        for j in range(4):
+            with at((j-1.42)*.12,0,rand(-.233,.23),yaw=1.317*j,roll=rand(-.24,.24),scale=rand(.746,1.246)):
+                chain('647828',[(0,0,0),(.01,.649,0),(.063,1.097,.011),(.131,1.239,0)],[.016,.01,.007,.004],5)
+                for i in range(5):
+                    with at(yaw=i*2.39):
+                        leafblade('69832a',(0,.123,0),(.064,rand(.298,.557),.324),.092,bend=(0,.156,0))
+                for i in range(13):
+                    with at(.006+.006*i,.566+i*.052,0,yaw=i*2.39,pitch=.357,scale=1-.044*i):
+                        rod('7e3c7f',(0,0,0),(0,0,.068),.012,.045,7)
+                        rod(pick(['ca61af','ed86bc','bb57b0']),(0,0,.062),(0,0,.131),.046,.058,7)
+                        rod('ffb8d7',(0,0,.125),(0,0,.143),.062,.056,7)
+                        rod('863679',(0,0,.143),(0,0,.144),.044,n=7)
+
+def valley():
+    with model("Ridge",59,8,ao=.36):
+        for j in range(9):
+            x=(j-4)*2.71
+            h=5.1-abs(x)*.326
+            loft('4c4357',[(x,-18,0,3.8,5.27),(x,h-1.15,0,2.795,4.07),
+                (x+.27,h,.11,1.948,3.73)],7,.173,shade=.27)
+            for k in range(3):
+                x1=x+(k-1)*1.321
+                with at(x1,h-rand(2.12,4.04),3.612,yaw=rand(-.231,.232),scale=rand(.779,1.142)):
+                    plank('715665',0,-2.899,0,1.237,6.019,1.219)
+                    rod('3b3655',(0,.083,0),(0,.74,0),1.079,.091,4)
+                    for w in [-.283,.283]:plank('fea83a',w,-.42,.621,.177,.417,.044)
+                    if j%2==1:plank('ffa93a',0,-1.082,.625,.166,.314,.048)
+    with model("KingRoad",59,-3,ao=.26):
+        for j in range(6):
+            with at((j-2.5)*3.613,0,0):
+                plank('60516b',-1.807,-9.06,0,.656,19.351,.919)
+                plank('705969',0,.213,0,3.63,.547,1.246)
+                for i in range(13):
+                    a=i*pi/13
+                    b=(i+1)*pi/13
+                    relief('7c6979',[(1.526*cos(a),-1.277+1.28*sin(a)),(1.526*cos(a),.041),
+                        (1.526*cos(b),.041), (1.526*cos(b),-1.277+1.28*sin(b))],0,.798)
+                plank('ffc95d',-1.82,.721,0,.149,.369,.16)
+        plank('60516b',10.838,-9.06,0,.656,19.351,.919)
+
+
+
+embellishments = {
+    'Wingpost': postwork, 'Wheel': wheelwork, 'Span': stonework, 'Miller': roofwork,
+    'Goldsmith': goldsmith, 'Lantern': lampwork, 'Barrel': cooper, 'Fruit': groceries,
+    'ArchingRoot': archwork, 'Shelves': gills, 'Buttress': old_bark, 'RoyalFern': fiddleheads,
+}
+
+def orchard():
+    with model("WaysideOak",38,24,ao=.59):
+        # The crown breaks into fans of short shoots around each branch.
+        trunk=[(0,-.496,0),(.138,.239,-.064),(.107,1.71,.042),(-.22,2.833,.012),
+               (.113,3.737,.084),(.372,4.967,.091)]
+        chain('68472f',trunk,[.573,.378,.285,.253,.227,.098],9)
+        for k in range(7):
+            with at(yaw=k*2.39):
+                chain('7e5633',[(.163,.58,0),(.438,.192,.09),(.887,-.072,-.054)],[.146,.146,.069],6)
+        for j in range(11):
+            with at(yaw=j*2.4):
+                x=(1-j/12)**.57*2.079
+                y=3.993+.172*j+rand(-.28,.197)
+                chain('805633',[(.014,2.19+.167*j,0),(.451,2.808+.177*j,.257),
+                      (x*.773,y-.931,.127),(x,y,.04)],[.172,.138,.101,.039],6)
+                for k in range(4):
+                    with at(x+rand(-.66,.362),y+rand(-.336,.387),rand(-.834,.905),yaw=2.4*k):
+                        c=pick(['92a330','b6b132','92a42b','a2ab31','71832a'])
+                        loft(c,[(0,-.569,0,.544,.582),(.076,-.086,0,1.113,1.054),
+                                (.026,.467,.126,.816,.723),(.123,.758,.051,.486,.403)],7,.162,shade=.137)
+                        for i in range(23):
+                            with at(yaw=i*2.4,y=rand(-.368,.473)):
+                                a=rand(.757,1.101)
+                                b=rgb(c,rand(.69,1.272))
+                                polygon(b,(a,.086,-.162),(a+.301,-.18,.076),
+                                        (a+.051,.143,.215),(a-.098,.322,-.021))
 
 def start():
     global material
@@ -1020,13 +1674,20 @@ def start():
     elk()
     actors()
     street_details()
+    group('09 · Field details')
+    mill_bank()
+    market_props()
+    forest_props()
+    saplings()
+    valley()
+    orchard()
     for area in bpy.context.screen.areas:
         if area.type=='VIEW_3D':
             view=area.spaces.active
             view.shading.color_type='VERTEX'
             view.overlay.show_overlays=False
-            view.region_3d.view_location=(10,0,1.8)
-            view.region_3d.view_distance=40
+            view.region_3d.view_location=(24,-5,2.2)
+            view.region_3d.view_distance=60
     bpy.context.preferences.filepaths.save_version=0
     bpy.ops.wm.save_as_mainfile(filepath=str(HERE/'Field-Walks.blend'),compress=True)
     publish()

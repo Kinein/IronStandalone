@@ -42,8 +42,11 @@ test("walks use the exported meshes in the overworld and hand the skeleton back 
     lab:{},switcher:{},solids:{add(){}}};
   const rig=api.x0(api.heroLook({role:"ranger",race:"dwarf",face:"oval",color:"Chestnut"}));
   g.player={rig,root:rig.root,rollT:-1};
-  const models={mill:["Wheel","Span","Miller"],gate:["Goldsmith","Jeweller","Coin"],
-    brook:["Elk","Step","ArchingRoot"]};
+  const models={
+    mill:["Wheel","Span","Miller","RaceWall","MillRail","WaysideOak","Spray","WoodSorrel"],
+    gate:["Goldsmith","Jeweller","Coin","Indigo","Lancet","GatePier","CrownKeep","Ridge","KingRoad"],
+    brook:["Elk","Step","ArchingRoot","Lichen","BankStone","Foxbells","Sprig","Spray"]
+  };
   for(const v of api.walks.slice(0,3)){
     api.streamWalks(g,v.x,v.z);
     const walk=g.walks.get(v);
@@ -51,6 +54,11 @@ test("walks use the exported meshes in the overworld and hand the skeleton back 
     for(const name of models[v.id]){
       assert.equal(walk.root.getObjectByName(name).geometry,api.fieldKit.get(name));
     }
+    walk.root.traverse(obj=>{
+      if(!obj.isInstancedMesh)return;
+      assert.ok(obj.instanceMatrix.array.every(Number.isFinite),obj.name);
+      assert.ok(obj.count>0,obj.name);
+    });
     api.wearFieldLook(g,v);
     g.walkPreview=v;
     api.poseFieldLook(g);

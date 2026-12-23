@@ -39,3 +39,16 @@ Both commands write [the GLB](../../assets/field-walks.glb) and embed a compress
 ```sh
 node --test tests/field-walks.test.cjs
 ```
+
+## Exporting the scenery on its own
+
+Use the saved master to make a Blender library and GLB of the 50 environment meshes. This keeps characters, the elk and the animated coin out of the selection. It leaves the master and the standalone page unchanged.
+
+```sh
+"$BLENDER" -b --factory-startup --disable-autoexec \
+  --python-exit-code 1 --python tools/fieldwalks/scenery.py
+```
+
+The command writes `Aldmere-Scenery.blend` and `Aldmere-Scenery.glb` in `local-specs/aldmere-detail/`. The seven collections group the assets by use. Object origins match the game pivots. Select both `Lantern` and `Glass` when moving the assembled lamp. The game animates `Spray` and turns the wheel in code, so these pieces are stationary in the gallery.
+
+The detailed props use face and vertex occlusion baked into the corner colors. Use `variation()` for additional work on an existing mesh so changes to its random sequence stay local. Keep each spray droplet inside its 0.11 m column in the horizontal plane so all its vertices share one flight phase.

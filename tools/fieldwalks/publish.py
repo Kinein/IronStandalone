@@ -10,7 +10,7 @@ import bpy
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def publish():
+def pack_glb():
     data = bytearray()
     doc = dict(asset=dict(version="2.0", generator="Aldmere • field walks / Blender"),
                scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], accessors=[], bufferViews=[],
@@ -64,8 +64,12 @@ def publish():
     doc['buffers']=[dict(byteLength=len(data))]
     header=json.dumps(doc,separators=(',',':')).encode()
     header+=b' ' * (-len(header)%4)
-    glb=(struct.pack('<4s4I',b'glTF',2,28+len(header)+len(data),len(header),0x4E4F534A)+header+
-         struct.pack('<2I',len(data),0x004E4942)+data)
+    return (struct.pack('<4s4I',b'glTF',2,28+len(header)+len(data),len(header),0x4E4F534A)+header+
+            struct.pack('<2I',len(data),0x004E4942)+data)
+
+
+def publish():
+    glb=pack_glb()
     (ROOT/'assets/field-walks.glb').write_bytes(glb)
     payload=base64.b64encode(gzip.compress(glb,compresslevel=7,mtime=0)).decode()
     page=ROOT/'index.html'
@@ -75,7 +79,7 @@ def publish():
         text=text.replace('<script type="module">',tag+'</script>\n<script type="module">',1)
     start=text.index(tag)+len(tag)
     page.write_text(text[:start]+payload+text[text.index('</script>',start):])
-    print("Published",len(doc["meshes"]),"meshes,",len(glb),"bytes,",len(payload),"inline")
+    print("Published",len(glb),"bytes,",len(payload),"inline")
 
 
 if __name__ == "__main__":
