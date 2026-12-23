@@ -20,6 +20,9 @@ ROWS = {
     "06 · Woodland": "SilverBirch Crown HillOak WaysideOak Buttress ArchingRoot Ancient CrownBough GroveFir Cypress",
     "07 · Wing Hill": "Monument HillRuins HillFragments Ridge",
     "08 · High ward": "CrownKeep KingRoad WardTower WardHouse WardWall",
+    "09 · Ledges and field margins": "Scarp WindOak Meadow Hedgerow Grist Thistle",
+    "10 · Castle and festival": "Donjon BellSpire Mantlet SlateDormer PosyBox Festival Cartouche Apothecary Parterre",
+    "11 · Falls and undergrowth": "Hemlock LicoriceFern Linden Cascade Ripple",
 }
 
 

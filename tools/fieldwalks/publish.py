@@ -100,7 +100,11 @@ def publish():
     if tag not in text:
         text=text.replace('<script type="module">',tag+'</script>\n<script type="module">',1)
     start=text.index(tag)+len(tag)
-    page.write_text(text[:start]+payload+text[text.index('</script>',start):])
+    text=text[:start]+payload+text[text.index('</script>',start):]
+    clouds=(ROOT/'tools/fieldwalks/concepts/clouds-study.jpg').read_bytes()
+    marker='const fieldCloud="data:image/jpeg;base64,'
+    offset=text.index(marker)+len(marker)
+    page.write_text(text[:offset]+base64.b64encode(clouds).decode()+text[text.index('"',offset):])
     print("Published",len(glb),"bytes,",len(payload),"inline")
 
 

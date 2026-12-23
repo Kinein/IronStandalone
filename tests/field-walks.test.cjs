@@ -22,6 +22,8 @@ context.document.getElementById=id=>id==="field-walks"?{textContent:inline}:unde
 
 test("the offline page ships the current Blender GLB and imports finite, painted triangles",async()=>{
   assert.deepEqual(gunzipSync(Buffer.from(inline,"base64")),read("assets/field-walks.glb"));
+  const clouds=html.match(/const fieldCloud="data:image\/jpeg;base64,([^"]+)"/)[1];
+  assert.deepEqual(Buffer.from(clouds,"base64"),read("tools/fieldwalks/concepts/clouds-study.jpg"));
   await api.loadFieldKit();
   for(const [name,geo] of api.fieldKit){
     const {position,normal,color,uv}=geo.attributes;
@@ -77,11 +79,13 @@ test("walks use the exported meshes in the overworld and hand the skeleton back 
   g.player={rig,root:rig.root,rollT:-1};
   const models={
     mill:["Wheel","Span","Miller","RaceWall","MillRail","WaysideOak","Spray","WoodSorrel",
-      "Monument","HillRuins","HillFragments","Ridge"],
+      "Monument","HillRuins","HillFragments","Ridge","Scarp","WindOak","Meadow","Hedgerow",
+      "Grist","Thistle","Apothecary"],
     gate:["Goldsmith","Jeweller","Coin","Indigo","Lancet","GatePier","CrownKeep","Ridge","KingRoad",
-      "WardHouse","WardTower","WardWall","Cypress"],
+      "WardHouse","WardTower","WardWall","Cypress","Donjon","BellSpire","Mantlet","SlateDormer",
+      "PosyBox","Festival","Cartouche","Parterre"],
     brook:["Elk","Step","ArchingRoot","Lichen","BankStone","Foxbells","Sprig","Spray",
-      "Ancient","CrownBough","GroveFir"]
+      "Ancient","CrownBough","GroveFir","Cascade","Ripple","LicoriceFern","Hemlock","Linden"]
   };
   for(const v of api.walks.slice(0,3)){
     api.streamWalks(g,v.x,v.z);
@@ -154,16 +158,17 @@ test("the roads follow the terrain and Bellhaven has separate upper and lower cr
     return [0,1,2].map(k=>(max.getComponent(k)-min.getComponent(k))*
       Math.hypot(...m.elements.slice(k*4,k*4+3)));
   }
-  assert.ok(dimensions(mill,"Monument")[0]>72);
-  assert.ok(dimensions(gate,"CrownKeep")[1]>33);
-  assert.ok(dimensions(brook,"ArchingRoot")[0]>22);
-  assert.ok(dimensions(brook,"Ancient")[1]>37);
+  assert.ok(dimensions(mill,"Monument")[0]>135);
+  assert.ok(dimensions(gate,"CrownKeep")[1]>39);
+  assert.ok(dimensions(gate,"Donjon")[1]>75);
+  assert.ok(dimensions(brook,"ArchingRoot")[0]>29);
+  assert.ok(dimensions(brook,"Ancient")[1]>54);
   const crossing=x=>point(api.crownFrame,x,0);
-  const [ax,az]=crossing(-45),[bx,bz]=crossing(-15);
-  assert.ok(Math.abs(Math.hypot(bx-ax,bz-az)-60)<.01);
-  let y=gen.height(...crossing(-45));
-  for(let i=0;i<=120;i++){
-    const p=crossing(-45+i/4);
+  const [ax,az]=crossing(-60),[bx,bz]=crossing(-15);
+  assert.ok(Math.abs(Math.hypot(bx-ax,bz-az)-90)<.01);
+  let y=gen.height(...crossing(-60));
+  for(let i=0;i<=180;i++){
+    const p=crossing(-60+i/4);
     const next=gen.ground(...p,y);
     assert.ok(Math.abs(next-y)<.12,"gap in the viaduct at "+p);
     y=next;

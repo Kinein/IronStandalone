@@ -17,6 +17,7 @@ MARBLE=('e8dfbe','f3e7cc','d1c9b9','dad6c8','fff1ce','c8c1b6')
 GRANITE=('6e6271','877878','776f77','9c8b80','767180','736879')
 GILT='e9ae43'
 TRIM='513438'
+SLATE_ROOF=('4e536c','58597a','5d6386')
 
 
 @contextmanager
@@ -59,44 +60,47 @@ def hewn(c, outline, depth, bevel=.052):
 
 
 def limestone_feather(s,i):
-    # Slab joints follow the crown of the wing. Each feather has both a
-    # chamfered front and a back, visible around the lookout.
-    end=[4.157,5.538,6.918,7.77,8.231][i]
-    h=[1.077,1.704,2.38,3.012,3.674][i]
-    y=[2.139,3.308,4.817,6.621,8.49][i]
-    foot=1.778
+    # Four rising flights. The top edges of successive courses splay apart
+    # towards the sky. Each voussoir has its own broken arris and bevel.
+    end=(4.61,6.45,7.77,8.68)[i]
+    foot=1.48
     def pos(t,u):
-        rise=(y-h-.733)*(.774*t+.226*t*t)
-        w=.618+.415*t+.117*i*t
-        return s*(foot+(end-foot)*t+.209*t*u),h+rise+(u-.5)*w+.317
-    def slab(t,u,jitter):
-        x,k=pos(t,u)
-        return (x+s*jitter,k)
-    n=2+i//2
-    for j in range(n):
-        low=j/n+.002
-        high=(j+1)/n-.002
-        tip=j+1==n
-        outline=[slab(low,0,-.045),slab((low+high)*.5,.008,-.018),slab(high,0,-.084),
-                 slab(high,.193,.026),slab(high,.774,.057 if tip else 0),
-                 slab(high,1,-.022 if tip else -.082),slab(low,1,-.139),slab(low,.761,-.015)]
-        c=pick(MARBLE)
-        depth=.764-.074*i-.123*low
-        hewn(c,outline,depth,.063)
-        if i and j%2==0:
-            with at(z=depth+.002):
-                u=low+.378*(high-low)
-                polygon('998882',(*pos(u,1),0),(*pos(u+.014,.721),0),(*pos(u+.014,1),0))
-                polygon('b4a393',(*pos(u+.014,.722),0),(*pos(u+.013,.817),0),(*pos(u+.041,.588),0))
+        x=foot+(end-foot)*t
+        d=x-foot
+        top=4.52+.431*d+.022*d*d
+        width=.733+.038*d
+        return s*(x+(.203+t*.151)*(u-.5)),top-(3-i)*width*1.126-(1-u)*width
+    count=(3,4,5,6)[i]
+    cuts=[0]+[(j+rand(-.127,.149))/count for j in range(1,count)]+[1]
+    for j in range(count):
+        a,beta=cuts[j]+.0014,cuts[j+1]-.0014
+        tip=j==count-1
+        corners=[(a+.011,0),(beta-.019,.015),(beta,.18),
+                 (beta,.818),(beta-.011,1),(a+.008,1),(a,.85),(a,.079)]
+        depth=1.056-.092*i-.252*a
+        # The stagger is in depth too. The lip sits proud of the course above.
+        with at(z=rand(-.039,.039)):
+            hewn(pick(MARBLE),[pos(t,u) for t,u in corners],depth,.084 if tip else .054)
+            for k in (-1,1):
+                def face(t,u):return (*pos(t,u),k*(depth+.002))
+                # Short chisel scars cut into the sunlit corners.
+                t=a+.27*(beta-a)
+                polygon('f8ebcc',face(a+.013,.922),face(t,.884),face(t+.017,.972))
+                polygon('af9f92',face(beta-.05,.114),face(beta-.011,.27),face(beta-.018,.094))
+                if (i+j)%3!=0:
+                    t=a+.552*(beta-a)
+                    polygon('817681',face(t,.973),face(t-.009,.688),face(t+.006,.962))
+                    polygon('91838a',face(t-.009,.7),face(t-.006,.702),face(t+.014,.493))
+                    polygon('fff0c8',face(t-.01,.699),face(t+.014,.49),face(t+.017,.599))
 
 
 def wing_hill():
     with study("Monument",.273,STONE):
         for s in (-1,1):
-            for i in range(5):
+            for i in range(4):
                 limestone_feather(s,i)
             # Piers lean inward. The inner edge stays clear above the road.
-            sections=[(2.712,-1.47,.06,1.849,1.924),(2.444,.33,0,1.553,1.642),
+            sections=[(2.712,-3.25,.06,1.849,1.924),(2.444,.33,0,1.553,1.642),
                       (1.889,2.413,.078,1.019,1.204),(1.691,4.359,0,.794,.917)]
             loft('ded4bc',[(s*x,y,z,w,d) for x,y,z,w,d in sections],7,.028,shade=.119)
             for k in (-1,1):
@@ -105,8 +109,23 @@ def wing_hill():
                     for j in range(3):
                         x=2.866+j*.541
                         with at(x*sign,0,.722-.311*j):
-                            loft(pick(MARBLE),[(0,-1.577,0,.757,1.066),
+                            loft(pick(MARBLE),[(0,-3.14,0,.851,1.114),
                               (-sign*.233,.45,0,.69,.982),(-sign*(.914+.122*j),2.72-j*.674,0,.226,.194)],6,.12,shade=.16)
+                    # Split granite ribs flow out of the piers into the hill.
+                    for j in range(6):
+                        u=sign*(1.71+j*.487)
+                        w=1.708-j*.136
+                        h=(3.12,3.83,2.526,1.718,1.391,.823)[j]
+                        with at(u,0,w,yaw=rand(-.18,.18)):
+                            loft(pick(MARBLE),[(0,-3.27,.174,.66,.875),
+                               (0,.228,0,.513,.733),(-sign*.31,h*.623,-.327,.369,.434),
+                               (-sign*(.602+.053*j),h,-.831,.202,.18)],7,.128,shade=.187)
+                        with at(u+sign*.17,0,w+.431,yaw=rand(-.34,.26)):
+                            r=rand(.39,.66)
+                            h=rand(.09,.548)-.058*j
+                            loft(pick(MARBLE),[(0,-3.14,0,.81,.908),
+                                 (0,h-.317,0,r,.726),(-.143*sign,h,-.226,r*.626,r*.633),
+                                 (-.261*sign,h+.185,-.361,r*.37,r*.291)],7,.169,shade=.136)
                     # Inset gilt lozenge in the center of the original gateway.
                     with at(sign*1.781,2.173,1.269,pitch=-.182):
                         hewn('978571',[(0,-.713),(.269,0),(0,.86),(-.269,0)],.136)
@@ -117,7 +136,7 @@ def wing_hill():
                         with at(sign*(1.71+j*.682),-.28,1.275-.214*j,yaw=rand(-.166,.218)):
                             plank(pick(MARBLE),0,0,0,.662,.896,1.188,.064)
                             plank('ada287',0,.193,0,.691,.118,1.223,.022)
-                with at(s*1.4,.092,k*1.708,scale=.48):
+                with at(s*1.471,.327,k*2.087,scale=.48):
                     for j in range(3):
                         b.oval(pick(b.fern),s*.518*j,0,0,.614,.454,.489,6,.193)
     with asset("HillRuins",74,16,STONE):
@@ -128,7 +147,7 @@ def wing_hill():
                     for k in (-1,1):
                         for u in (-1,1):
                             plank('bcb59f',u*.191,0,k*.396,.039,.532,.021)
-            plank('b8aa8e',x,-.638,0,1.187,1.673,1.214,.062)
+            plank('b8aa8e',x,-1.421,0,1.187,3.239,1.214,.062)
             for y,w,c in [(.164,1.164,'938571'),(.297,1.039,'ebd9b8'),(2.49,.89,'bea688'),
                           (2.633,1.039,'f1dfbf')]:
                 plank(c,x,y,0,w,.145,w,.024)
@@ -177,6 +196,9 @@ def tower(size,height):
         with at(yaw=k*pi/2):
             for j in [-1,1]:
                 lancet(j*.715,height-1.973,r,.824,k<2 or j==1)
+            # Dressed string courses and bolted shutters above the foundation.
+            for i in range(3):
+                plank(pick(GRANITE),.69,1.971+i*.442,r-.034,.775,.427,.117)
             for j in range(7):
                 plank(pick(GRANITE),-r+.062,j*.656+.721,r-.062,.421,.638,.357,.027)
             plank('36263b',0,2.724,r+.019,.13,.71,.043)
@@ -184,17 +206,21 @@ def tower(size,height):
 
 def ward_house():
     with asset("WardHouse",76,26,ao=.218):
-        plank('aa7c62',0,1.063,0,4.616,6.288,4.195)
+        plank('aa816c',0,1.063,0,4.616,6.288,4.195)
         plank('716173',0,-.871,0,4.767,2.617,4.354)
         relief('a07661',[(-2.307,4.05),(2.307,4.05),(0,6.421)],0,4.189)
         for k in [-1,1]:
             with at(k*1.247,5.263,0,roll=-k*.773):
                 plank('322a40',0,-.069,0,3.786,.228,4.996)
                 for j in range(7):
-                    plank(pick(('384164','434163','3d466c','49466a')),k*(j-3)*.527,.07,0,.578,.132,4.957)
+                    for row in range(6):
+                        z=(row-2.5)*.827
+                        with at(k*(j-3)*.527,.075,z,pitch=rand(-.043,.022),roll=-k*.064):
+                            plank(pick(('3b4f73','435177','45578b','4a5279')),0,0,0,.59,.133,.821)
                 for u in (-1,1):
                     plank('603f36',0,-.046,u*2.479,3.926,.274,.142,.016)
-        plank('615368',0,6.609,0,.311,.247,5.138,.029)
+        for j in range(9):
+            plank(pick(SLATE_ROOF),0,6.609,(j-4)*.571,.343,.241,.56,.029)
         plank('675369',-1.307,5.929,-1.229,.683,1.829,.669,.018)
         plank('907675',-1.307,6.876,-1.229,.832,.253,.738,.018)
         for k in range(4):
@@ -278,7 +304,7 @@ def city():
     ward_house()
     with study("KingRoad",.229,STONE):
         for s in [-1,1]:
-            plank('6b6073',2.311*s,-5.806,0,.37,11.021,3.668)
+            plank('6b6073',2.311*s,-6.166,0,.37,11.751,3.668)
             plank('867686',0,.381,1.659*s,4.993,.844,.418)
             plank('c19b86',0,.861,1.661*s,4.997,.15,.494,.021)
             for j in range(4):
@@ -417,3 +443,5 @@ def build():
     city()
     deepwood()
     landscaping()
+    import vistas
+    vistas.build()

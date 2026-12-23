@@ -22,15 +22,17 @@ The [landscape sheet](concepts/04-horizons.png) guides the scenery built by [hor
 
 - At Brackenford, follow the path between the cottages, take the right fork and follow the switchbacks up Wing Hill. The path leads between the two piers.
 - At Bellhaven, pass under the market arch and bear left towards the lit gatehouse. The street to the left below the gatehouse leads across the viaduct. The lower lane crosses beneath it. The houses are exterior models.
-- At Deepwood, cross the stream and turn upstream on the far bank. Each old tree combines an `Ancient` trunk with seven `CrownBough` branches. The trail threads between the roots.
+- At Deepwood, cross the stream and turn upstream on the far bank. Each old tree combines an `Ancient` trunk with seven or eight `CrownBough` branches. The trail threads between the roots.
 
-The Blender library retains the original mesh dimensions. In `index.html`, `WalkBuilder.at` accepts a final uniform scale for an assembly. It scales child transforms, collision shapes and light positions together, and returns sampled ground heights in local units.
+[vistas.py](vistas.py) builds the additional scenery after [horizons.py](horizons.py). The [Brackenford](concepts/01-brackenford-study.jpg), [Bellhaven](concepts/02-bellhaven-study.jpg) and [Deepwood](concepts/03-deepwood-study.jpg) studies show the main silhouettes, close details and plant shapes. Only the [day and dusk clouds](concepts/clouds-study.jpg) go on the sky dome. The far peaks behind Wing Hill use the same height field as the roads.
 
-| Landmark | Placement scale | In the world |
+| Landmark | In the world | Where to edit |
 | --- | --- | --- |
-| Wing Hill | 2.1× the original pair | The wings span about 73 m. |
-| Bellhaven | 2× for the high ward | The keep rises 28 m above its pivot. The six bridge bays span 60 m. |
-| Deepwood | 1.5× for the old trees, firs and root arch | The root arch spans about 23 m. Each old tree keeps its individual size variation. |
+| Wing Hill | Four courses of stone feathers span 136 m. Six ledges rise to the gap between the wings. | The Wing Hill feature, `summitRoad` and `millHill` in the game, and `Monument` in the Blender kit |
+| Bellhaven | The inner keep rises 61 m above its pivot. The nine viaduct arches span 90 m. | `crownFrame`, `crownRoad`, `viaduct` and the `Donjon` and `KingRoad` meshes |
+| Deepwood | A 30 m root arch spans the cascades. The old trees vary individually around a base scale of 2.24. | `groveRoad`, `treeScale`, the root assembly and the stream profile |
+
+In `index.html`, `WalkBuilder.at` accepts a final uniform scale for an assembly. It scales child transforms, collision shapes and light positions together, and returns sampled ground heights in local units. The landmark dimensions above are measured after placement. Several meshes extend well below their pivots to meet sloping ground.
 
 Keep bridge collision, terrain and building placement together when editing the routes. The upper streets use `crownFrame` units. Convert endpoints and widths to site metres before calling `deck`. Street lamps, barrels and crates use the inverse scale to stay at human scale beside the buildings. The arch openings leave the lower lane clear.
 
@@ -65,7 +67,7 @@ To regenerate everything from [build.py](build.py), run the command below **only
   --python-exit-code 1 --python tools/fieldwalks/build.py
 ```
 
-Both commands write [the GLB](../../assets/field-walks.glb) and embed a compressed copy in `index.html` for offline play. The game builds the surrounding terrain, water and lighting at runtime. Run the following check to verify the two copies match, load the meshes and exercise traveller movement and restoration.
+Both commands write [the GLB](../../assets/field-walks.glb) and embed a compressed copy in `index.html` for offline play. Both commands also refresh the embedded cloud texture. The game builds the surrounding terrain, water and lighting at runtime. Run the following check to verify the two copies match, load the meshes and exercise traveller movement and restoration.
 
 ```sh
 node --test tests/field-walks.test.cjs
@@ -73,13 +75,13 @@ node --test tests/field-walks.test.cjs
 
 ## Exporting the scenery on its own
 
-Use the saved master to make a Blender library and GLB of the 58 environment meshes. This keeps characters, the elk and the animated coin out of the selection. It leaves the master and the standalone page unchanged.
+Use the saved master to make a Blender library and GLB of the 78 environment meshes. This keeps characters, the elk and the animated coin out of the selection. It leaves the master and the standalone page unchanged.
 
 ```sh
 "$BLENDER" -b --factory-startup --disable-autoexec \
   --python-exit-code 1 --python tools/fieldwalks/scenery.py
 ```
 
-The command writes `Aldmere-Scenery.blend` and `Aldmere-Scenery.glb` in `local-specs/aldmere-detail/`. The eight collections group the assets by use. Object origins match the game pivots. Select both `Lantern` and `Glass` when moving the assembled lamp. The game animates `Spray` and turns the wheel in code, so these pieces are stationary in the gallery.
+The command writes `Aldmere-Scenery.blend` and `Aldmere-Scenery.glb` in `local-specs/aldmere-detail/`. The eleven collections group the assets by use. Object origins match the game pivots. Select both `Lantern` and `Glass` when moving the assembled lamp. The game animates `Spray` and turns the wheel in code, so these pieces are stationary in the gallery.
 
 The detailed props use face and vertex occlusion baked into the corner colors. Use `variation()` for additional work on an existing mesh so changes to its random sequence stay local. Keep each spray droplet inside its 0.11 m column in the horizontal plane so all its vertices share one flight phase.
