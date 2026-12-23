@@ -1,0 +1,84 @@
+"""Export the evaluated Human 13 meshes for the local Aldmere viewer."""
+from base64 import b64encode
+import gzip
+import json
+from pathlib import Path
+import runpy
+
+import bpy
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+SOURCE = HERE.parent / "Human-13/Human-13.blend"
+# Import only the shared helpers. The Noble script runs its batch in __main__.
+helpers = runpy.run_path(str(HERE.parents[1] / "Noble/Viewer/export.py"))
+read, occlusion = helpers["read"], helpers["occlusion"]
+
+
+def geometry(group, deps):
+    points, normals, triangles, corner_normals, paint = [], [], [], [], []
+    offset = 0
+    for original in sorted(group.objects, key=lambda ob: ob.name):
+        if original.type != "MESH" or original.hide_render:
+            continue
+        obj = original.evaluated_get(deps)
+        mesh = obj.data
+        matrix = np.asarray(obj.matrix_world)
+        linear = matrix[:3, :3]
+        points.append(read(mesh.vertices, "co", 3) @ linear.T + matrix[:3, 3])
+        normals.append(read(mesh.vertices, "normal", 3) @ np.linalg.inv(linear))
+        loops = read(mesh.loop_triangles, "loops", 3, 'i').ravel()
+        triangles.append(read(mesh.loops, "vertex_index", 1, 'i')[loops].reshape(-1, 3) + offset)
+        offset += len(mesh.vertices)
+        corner_normals.append(read(mesh.corner_normals, "vector", 3)[loops] @ np.linalg.inv(linear))
+        attr = mesh.color_attributes["Pigment"]
+        assert attr.domain == "CORNER"
+        color = read(attr.data, "color", 4)[loops, :3]
+        # Noble.Stage uses sRGB pigment, glossy eyes (6) and cloth (13).
+        kind = 6 if obj.name.startswith("Eyes") else (0 if group.name.startswith("01") else 13)
+        paint.append(np.column_stack((np.clip(color, 0, 1)**(1/2.2)*255, np.full(len(loops), kind))))
+    return tuple(np.concatenate(items) for items in (points, normals, triangles, corner_normals, paint))
+
+
+def export():
+    bpy.ops.wm.open_mainfile(filepath=str(SOURCE), load_ui=False, use_scripts=False)
+    scene = bpy.context.scene
+    deps = bpy.context.evaluated_depsgraph_get()
+    groups = [next(c for c in scene.collection.children if c.name.startswith(key))
+              for key in ("01 ", "02 ", "03 ")]
+    blocks = [geometry(group, deps) for group in groups]
+    # The body always comes first, so removing all equipment uses a shorter draw.
+    bare = len(blocks[0][2])
+    offset = 0
+    for p, _, faces, _, _ in blocks:
+        faces += offset
+        offset += len(p)
+    points, normals, faces, corners, colors = [np.concatenate(field) for field in zip(*blocks)]
+    assert len(faces) == 20000 and faces.size <= 65536
+    normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-8)
+    corners /= np.maximum(np.linalg.norm(corners, axis=1, keepdims=True), 1e-8)
+    covered = occlusion(points, normals, faces)
+    size = len(blocks[0][0])
+    exposed = occlusion(points[:size], normals[:size], faces[:bare])
+    # Blender X/Z/-Y becomes right/up/toward the eye in the side view.
+    # Center and uniformly scale to the signed-short range of the Noble renderer.
+    center = [-.216, 0., 1.012]
+    scale = .84
+    swizzle = lambda xyz: xyz[:, [0, 2, 1]] * [1, 1, -1]
+    index = faces.ravel()
+    xyz = np.rint(swizzle(points[index] - center) * scale * 29000)
+    assert np.abs(xyz).max() < 32768
+    # Keep corner normals and pigment discontinuities on adjacent coat facets.
+    fields = [xyz.astype('<i2'), np.rint(swizzle(corners) * 127).astype('i1'),
+              np.rint(colors).astype('u1'), covered[index], exposed[index[:bare*3]]]
+    packed = gzip.compress(b''.join(a.T.tobytes() for a in fields), compresslevel=9, mtime=0)
+    snapshot = dict(triangles=len(faces), bare=bare, scale=scale,
+                    data=b64encode(packed).decode('ascii'))
+    path = HERE / 'assets/human13.js'
+    path.parent.mkdir(exist_ok=True)
+    path.write_text('const ridingHorse = ' + json.dumps(snapshot, separators=(',', ':')) + ';\n')
+    print(f'{path.name} — {len(faces):,} equipped, {bare:,} bare triangles')
+
+
+if __name__ == '__main__':
+    export()

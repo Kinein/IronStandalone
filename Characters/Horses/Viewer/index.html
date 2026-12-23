@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Aldmere · Cinnamon · Horse viewer</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="../../Noble/Viewer/studio.css">
+  <link rel="stylesheet" href="horse.css">
+  <script defer src="../../Noble/Viewer/renderer.js"></script>
+  <script defer src="assets/human13.js"></script>
+  <script defer src="viewer.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true">
+        <path fill="currentColor" d="M21 2l4.3 9-4.3 8-4.3-8zM1 8l12.5 8L21 28l7.5-12L41 8l-7.5 18L21 32 8.5 26z"/>
+        <path d="M10 30l11 6 11-6" fill="none" stroke="currentColor" stroke-width="2"/>
+      </svg>
+      <h1>Aldmere</h1><span>Horse viewer</span>
+    </div>
+    <div class="seg" id="modes" role="group" aria-label="Comparison layout">
+      <button data-mode="model" title="Inspect a single horse"><i data-icon="solo"></i><span>Model</span></button>
+      <button data-mode="side" title="Compare with the concept drawing (C)" aria-pressed="true"><i data-icon="split"></i><span>Side by side</span></button>
+      <button data-mode="overlay" title="Overlay the model on the drawing (O)"><i data-icon="overlay"></i><span>Overlay</span></button>
+      <button data-mode="pair" title="Compare two models"><i data-icon="compare"></i><span>A / B</span></button>
+    </div>
+    <div class="right">
+      <button id="concept" class="outlined" hidden title="Show or hide the drawing (C)"><i data-icon="art"></i><span>Concept art</span></button>
+      <button id="full" aria-label="Toggle fullscreen" title="Fullscreen"><i data-icon="full"></i></button>
+    </div>
+  </header>
+  <main>
+    <template id="panel">
+      <section class="pane">
+        <div class="bar">
+          <div class="versions">
+            <label class="picker"><span class="letter"></span><span class="label"></span><i data-icon="down"></i>
+              <select>
+                <option value="equipped">Cinnamon · Equipped</option>
+                <option value="bare">Cinnamon · Bare</option>
+              </select>
+            </label>
+          </div>
+          <div class="right">
+            <span class="stats" title="Visible triangles"></span>
+            <button class="solo" title="Inspect this horse"><i data-icon="solo"></i></button>
+          </div>
+        </div>
+        <div class="space">
+          <div class="ground"></div>
+          <canvas class="view" tabindex="0"></canvas>
+          <div class="message" role="status">Opening horse…</div>
+          <canvas class="axes" width="156" height="156" aria-hidden="true"></canvas>
+          <div class="zoom">
+            <button class="out" aria-label="Zoom out" title="Zoom out"><i data-icon="minus"></i></button>
+            <button class="percent" aria-label="Fit horse" title="Fit horse"></button>
+            <button class="in" aria-label="Zoom in" title="Zoom in"><i data-icon="plus"></i></button>
+          </div>
+        </div>
+      </section>
+    </template>
+    <button id="swap" title="Swap models (S)" aria-label="Swap models" hidden><i data-icon="swap"></i></button>
+    <section id="art" aria-label="Concept art">
+      <div class="bar">
+        <label class="picker"><i data-icon="art"></i><span id="drawing-title">Auto</span><i data-icon="down"></i>
+          <select id="drawing" aria-label="Reference drawing">
+            <option value="auto">Auto · Follow camera</option>
+            <optgroup label="Body">
+              <option value="equipped">Equipped profile</option><option value="bare">Bare profile</option>
+              <option value="front">Front</option><option value="back">Back</option><option value="top">Top</option>
+            </optgroup>
+            <optgroup label="Details">
+              <option value="bridle">Head &amp; bridle</option><option value="face">Bare head</option>
+              <option value="saddle">Saddle</option><option value="hoof">Hoof</option><option value="tail">Tail</option>
+            </optgroup>
+            <optgroup label="Full sheets">
+              <option value="tackSheet">Tack sheet</option><option value="bodySheet">Turnaround</option>
+            </optgroup>
+          </select>
+        </label>
+        <div class="right">
+          <button id="align" title="Restore automatic alignment" aria-label="Restore automatic alignment"><i data-icon="fit"></i></button>
+          <button id="close" title="Hide drawing (C)" aria-label="Hide drawing"><i data-icon="close"></i></button>
+        </div>
+      </div>
+      <div class="space">
+        <canvas tabindex="0" aria-label="Concept drawing, drag to pan and scroll to zoom"></canvas>
+        <div class="message" hidden role="status">Opening concept…</div>
+        <span class="credit">Human 13 <b>·</b> Concept art</span>
+      </div>
+    </section>
+    <label id="blend" hidden>Model <input id="opacity" type="range" min="0" max="100" step="1" value="50" aria-label="Model opacity"><output for="opacity">50%</output></label>
+  </main>
+  <footer>
+    <div class="tools">
+      <div class="group">
+        <button id="link" aria-label="Link cameras" title="Link cameras (L)"></button>
+        <label class="picker"><i data-icon="focus"></i><span id="focus-label">Full body</span><i data-icon="down"></i>
+          <select id="focus" aria-label="Frame a region">
+            <option value="body">Full body</option><option value="head">Head</option>
+            <option value="neck">Mane &amp; neck</option><option value="saddle">Saddle</option>
+            <option value="fore">Forelegs</option><option value="hind">Hind legs</option>
+            <option value="hoof">Hoof</option><option value="tail">Tail</option>
+          </select>
+        </label>
+      </div>
+      <div class="seg" id="angles" role="group" aria-label="Camera angle">
+        <button data-angle="14" data-pitch="3" title="Match the equipped concept">Match</button>
+        <button data-angle="0">Side</button>
+        <button data-angle="45" data-pitch="8" title="Three-quarter view">¾</button>
+        <button data-angle="90">Front</button>
+        <button data-angle="-90">Back</button>
+        <button data-angle="0" data-pitch="90">Top</button>
+      </div>
+      <div class="group right">
+        <button id="clay" aria-label="Clay" title="Toggle clay shading (G)" aria-pressed="false"><i data-icon="clay"></i><span>Clay</span></button>
+        <button id="reset" title="Reset cameras and drawing (R)" aria-label="Reset cameras and drawing"><i data-icon="reset"></i></button>
+      </div>
+    </div>
+    <div class="help">
+      <span><i data-icon="orbit"></i>Drag to rotate</span>
+      <span><i data-icon="pan"></i>Shift + drag to pan</span>
+      <span><i data-icon="wheel"></i>Scroll to zoom</span>
+      <span><i data-icon="fit"></i>Double-click to fit</span>
+      <span id="adjust"><i data-icon="art"></i><span>Drag drawing to align</span></span>
+    </div>
+    <div class="touch-help">Drag to rotate · Pinch to zoom · Double-tap to fit</div>
+  </footer>
+  <div hidden>
+    <img id="tack" alt="" src="../../Concepts/Horses/Human-13/tack.png">
+    <img id="body" alt="" src="../../Concepts/Horses/Human-13/body.png">
+    <img id="profile" alt="" src="../../Concepts/Horses/Human-13/profile.png">
+  </div>
+  <noscript>Enable JavaScript to view the horse.</noscript>
+</body>
+</html>

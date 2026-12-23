@@ -1,0 +1,506 @@
+'use strict';
+
+const $ = (query, el=document) => el.querySelector(query);
+const $$ = (query, el=document) => [...el.querySelectorAll(query)];
+const paths = {
+  overlay:'M4 4h12v12H4zM8 16v4h12V8h-4',
+  compare:'M2 5h8v14H2zM14 5h8v14h-8z',
+  art:'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM3 17l5-5 3 3 5-6 5 6M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0',
+  full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+  solo:'M10 5H5v5M5 5l6 6m3 8h5v-5m0 5-6-6',
+  split:'M3 4h18v16H3zM12 4v16',
+  down:'M6 9l6 6 6-6',
+  minus:'M5 12h14', plus:'M5 12h14M12 5v14', close:'M6 6l12 12M18 6 6 18',
+  swap:'M3 8h17l-4-4M21 16H4l4 4', triangle:'M12 3 2 20h20Z',
+  link:'M10 13.5a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7L11 5m2 14-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 7 0',
+  unlink:'M8 3v3M3 8h3m12 8h3m-5 2v3M14 5l1-1a4 4 0 0 1 6 6l-3 3a4 4 0 0 1-5 0m-3 6-1 1a4 4 0 0 1-6-6l3-3a4 4 0 0 1 5 0',
+  focus:'M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3m0 8v3q0 2-2 2h-3M8 21H5q-2 0-2-2v-3M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+  fit:'M9 4H4v5m11-5h5v5M9 20H4v-5m11 5h5v-5M9 9h6v6H9z',
+  clay:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M5 15a9.5 9.5 0 0 0 14-9M9 18a11 11 0 0 0 11-9',
+  reset:'M4 10a8.3 8.3 0 1 1 .5 6M4 4v6h6',
+  orbit:'M17 7c3 .9 5 2.8 5 5 0 3-4.5 5-10 5s-10-2-10-5c0-2.2 2-4 5-5m2 7 3 3-3 3',
+  pan:'M12 3v18M3 12h18M9 6l3-3 3 3M6 9l-3 3 3 3m12-6 3 3-3 3M9 18l3 3 3-3',
+  wheel:'M5 10a7 7 0 1 1 14 0v5a7 7 0 1 1-14 0ZM12 6v4'
+};
+const icon = name => '<svg aria-hidden="true" class="icon glyph-'+name+'" viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';
+function axes(canvas,c){
+  const ctx=canvas.getContext('2d');
+  ctx.clearRect(0,0,156,156);
+  const a=Math.cos(c.yaw),b=Math.sin(c.yaw),s=Math.sin(c.pitch),t=Math.cos(c.pitch);
+  const directions=[[a,b*s,-b*t,'#ec9388','X'],[-b,a*s,-a*t,'#95cba8','Y'],[0,t,s,'#92b9f4','Z']];
+  ctx.lineWidth=2.5;
+  ctx.font='600 20px -apple-system, sans-serif';
+  ctx.textAlign='center';
+  ctx.textBaseline='middle';
+  for(const [x,y,z,col,label] of directions.sort((l,r)=>l[2]-r[2])){
+    if (z<-.97) continue;
+    ctx.strokeStyle=ctx.fillStyle=col;
+    ctx.beginPath();ctx.moveTo(78,78);ctx.lineTo(78+x*40,78-y*40);ctx.stroke();
+    if(z<.96) ctx.fillText(label,78+55*x,79-55*y);
+  }
+  ctx.fillStyle='#e2e1de';ctx.beginPath();ctx.arc(78,78,4,0,2*Math.PI);ctx.fill();
+}
+
+// One expanded corner buffer preserves the faceted paint and custom normals.
+// Both tack states share positions and use their own baked contact shadows.
+async function unpack(snapshot) {
+  const {triangles,bare,data} = snapshot;
+  const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const buffer = await new Response(stream).arrayBuffer();
+  const count = 3*triangles;
+  if (buffer.byteLength !== count*14+bare*3 || count > 65536) throw Error('Incomplete horse geometry');
+  let offset = 0;
+  function lanes(Type, width) {
+    const raw = new Type(buffer,offset,count*width);
+    offset += raw.byteLength;
+    const values = new Type(raw.length);
+    for(let i=0;i<count;i++) for(let j=0;j<width;j++) values[i*width+j]=raw[j*count+i];
+    return values;
+  }
+  const positions=lanes(Int16Array,3), normals=lanes(Int8Array,3), colors=lanes(Uint8Array,4);
+  function asset(n, shadowOffset) {
+    const vertex = new Uint8Array(n*19);
+    new Int16Array(vertex.buffer,0,n*3).set(positions.subarray(0,n*3));
+    new Int8Array(vertex.buffer,n*10,n*3).set(normals.subarray(0,n*3));
+    for (let i=0;i<n;i++) vertex.set(colors.subarray(i*4,i*4+4),13*n+5*i);
+    vertex.set(new Uint8Array(buffer,shadowOffset,n),18*n);
+    const indices=Uint16Array.from({length:n},(_,i)=>i);
+    return {poses:[{vertex,indices}],images:[],count:n,triangles:n/3};
+  }
+  return {equipped:asset(count,offset),bare:asset(bare*3,offset+count)};
+}
+
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
+const rad=Math.PI/180;
+const pressed=(el,on)=>el.setAttribute('aria-pressed',String(on));
+const main=$('main'), art=$('#art'), drawing=$('#drawing'), slider=$('#opacity');
+const region=$('#focus'), artCanvas=$('canvas',art);
+// Model coordinates in the supplied tack sheet, with 250 design pixels per metre.
+// [X, depth toward camera, Y from top, width, height, depth]
+const areas={
+  body:[472,0,265,607,515,215],
+  head:[241,0,112,208,220,116],
+  neck:[333,0,147,284,251,132],
+  saddle:[518,0,207,254,232,218],
+  fore:[385,0,390,180,290,127],
+  hind:[674,0,373,220,317,146],
+  hoof:[403,32,477,88,102,58],
+  tail:[680,0,261,218,269,158]
+};
+// Crops in 768-wide sheet coordinates. Each anchor maps a drawing landmark
+// to the corresponding model landmark instead of fitting the entire collage.
+const refs={
+  equipped:['tack',[38,0,396,270],236,132.5,.5,'body'],
+  bare:['profile',[0,0,768,768],383,365,1.376,'body'],
+  front:['body',[382,0,143,291],452.5,145,.53,'body'],
+  back:['body',[566,0,157,291],644.5,145,.53,'body'],
+  top:['body',[22,313,442,168],235,393,.59,'body'],
+  bridle:['tack',[438,0,330,268],545,106,1.01,'head'],
+  face:['body',[492,285,276,227],587,372,.827,'head'],
+  saddle:['tack',[40,271,289,241],190,386,1.19,'saddle'],
+  hoof:['tack',[333,272,169,240],417,411,2.01,'hoof'],
+  tail:['tack',[511,269,233,243],615,381,.875,'tail'],
+  tackSheet:['tack',[0,0,768,512]],
+  bodySheet:['body',[0,0,768,512]]
+};
+const camera=()=>({yaw:14*rad,pitch:3*rad,focus:'body',zoom:1,x:0,y:0});
+const alignment=()=>({x:0,y:0,zoom:1});
+let mode='side', active=0, linked=true, clay=false, third=false, models;
+let manual=alignment(), detached=alignment(), frame=0;
+const panes=['equipped','bare'].map((id,i)=>{
+  const el=$('#panel').content.firstElementChild.cloneNode(true);
+  main.insertBefore(el,art);
+  const name=i?'B':'A';
+  el.dataset.slot=i;
+  el.setAttribute('aria-label','Model '+name);
+  $('.letter',el).textContent=name;
+  const canvas=$('.view',el), select=$('select',el);
+  select.setAttribute('aria-label','Model '+name+' equipment');
+  return {el,i,canvas,select,id,cam:camera(),message:$('.message',el)};
+});
+for(const node of $$('i[data-icon]')) node.outerHTML=icon(node.dataset.icon);
+if(!document.fullscreenEnabled) $('#full').hidden=true;
+
+function equip(p,id) {
+  p.id=p.select.value=id;
+  const title=p.select.selectedOptions[0].text;
+  const prefix=document.createElement('span');
+  prefix.className='horse-name';
+  prefix.textContent='Cinnamon · ';
+  $('.label',p.el).replaceChildren(prefix,id==='equipped'?'Equipped':'Bare');
+  p.canvas.setAttribute('aria-label',title+', interactive 3D model');
+  if(!models || !p.stage) return;
+  const mesh=models[id];
+  p.stage.set(mesh);
+  $('.stats',p.el).innerHTML=icon('triangle')+mesh.triangles.toLocaleString('en-US')+' tris';
+  p.message.hidden=true;
+  draw();
+}
+function createStage(p){
+  try {
+    p.stage=new Noble.Stage(p.canvas);
+    equip(p,p.id);
+  } catch(e) {
+    p.message.hidden=false;
+    p.message.textContent=e.message;
+  }
+}
+
+function autoView(p) {
+  const {pitch,yaw,focus}=p.cam;
+  if(pitch>55*rad) return 'top';
+  if(Math.abs(Math.sin(yaw))>.78) return Math.sin(yaw)>0?'front':'back';
+  if(focus==='head') return p.id==='bare'?'face':'bridle';
+  if(focus==='saddle' && p.id==='equipped') return 'saddle';
+  if(focus==='hoof' || focus==='tail') return focus;
+  return p.id;
+}
+function updateControls() {
+  const p=panes[active], c=p.cam;
+  for(const q of panes) q.el.classList.toggle('active',mode==='pair' && !linked && p===q);
+  for(const b of $$('#angles button'))
+    pressed(b,Math.cos(c.yaw-b.dataset.angle*rad)>.99999 && Math.abs(c.pitch-(b.dataset.pitch||0)*rad)<.005);
+  region.value=c.focus;
+  $('#focus-label').textContent=region.selectedOptions[0].text;
+  const view=drawing.value==='auto'?autoView(p):drawing.value;
+  $('#drawing-title').textContent=(drawing.value==='auto'?'Auto · ':'')+$('option[value="'+view+'"]',drawing).text;
+  $('#blend output').textContent=slider.value+'%';
+}
+function layout(next) {
+  mode=next;
+  const pair=mode==='pair', overlay=mode==='overlay';
+  art.hidden=mode==='model'||(pair&&!third);
+  main.className=mode+(!art.hidden&&!overlay?' with-art':'');
+  $('#swap').hidden=$('#concept').hidden=!pair;
+  $('#blend').hidden=!overlay;
+  $('#adjust').hidden=art.hidden;
+  $('#adjust span').textContent=overlay?'Alt + drag to align art':'Drag drawing to align';
+  for(const b of $$('#modes button')) pressed(b,b.dataset.mode===mode);
+  pressed($('#concept'),third);
+  pressed($('#link'),linked);
+  pressed($('#clay'),clay);
+  $('#link').hidden=mode==='model';
+  $('#link').innerHTML=icon(linked?'link':'unlink')+'<span>'+(linked?'Linked':'Separate')+'</span>';
+  $('#link').title=pair?'Link model cameras (L)':'Link model zoom and pan to art (L)';
+  $('#link').setAttribute('aria-label',linked?'Unlink cameras':'Link cameras');
+  for(const p of panes) {
+    p.el.hidden=!pair && p.i!==active;
+    const button=$('.solo',p.el);
+    button.innerHTML=icon(pair?'solo':'compare');
+    button.title=pair?'Expand this horse':'Compare two models';
+    button.setAttribute('aria-label',button.title);
+  }
+  artCanvas.tabIndex=overlay?-1:0;
+  draw();
+}
+function activate(p){
+  if(active!==p.i) {active=p.i;draw()}
+}
+function sync(p) {
+  if(linked) Object.assign(panes[1-p.i].cam,p.cam);
+  draw();
+}
+function resetArt() {manual=alignment();detached=alignment();draw()}
+function reset() {
+  for(const p of panes) p.cam=camera();
+  drawing.value='auto';
+  slider.value='50';
+  resetArt();
+}
+function focus(p,name) {
+  Object.assign(p.cam,{focus:name,zoom:1,x:0,y:0});
+  resetArt();
+  sync(p);
+}
+// Project in the same basis as Noble.Stage. The pivot stays in the region on orbit.
+function project([x,d,y],cam) {
+  x-=472; y=265-y;
+  const a=Math.cos(cam.yaw), b=Math.sin(cam.yaw);
+  return [a*x+b*d, Math.cos(cam.pitch)*y+Math.sin(cam.pitch)*(b*x-a*d)];
+}
+function unit(p) {
+  const {clientWidth:w,clientHeight:h}=p.canvas, c=p.cam;
+  const [,,,width,height,depth]=areas[c.focus];
+  const a=Math.abs(Math.cos(c.yaw)), b=Math.abs(Math.sin(c.yaw));
+  const sx=Math.max(width*a,depth*b)+Math.min(width*a,depth*b)*.28;
+  const sy=Math.abs(Math.cos(c.pitch))*height+Math.abs(Math.sin(c.pitch))*(width*b+depth*a);
+  const bottom=mode==='overlay'?60:h<320?37:48;
+  return Math.max(.001,Math.min((w-24)/sx,(h-bottom-6)/sy));
+}
+function centerY(h) {
+  const margin=mode==='overlay'?38:h<320?23:33;
+  return h/2-Math.min(margin/2,h*.075);
+}
+function drawHorse(p) {
+  const c=p.cam, k=unit(p)*c.zoom;
+  const {clientWidth:w,clientHeight:h}=p.canvas;
+  const [x,y]=project(areas[c.focus],c);
+  const dx=c.x-x, dy=c.y-y+(h/2-centerY(h))/k;
+  const factor=.004*ridingHorse.scale;
+  p.stage?.draw({...c,x:dx*factor,y:dy*factor},0,k/factor,clay);
+  p.canvas.style.opacity=mode==='overlay'?slider.value/100:1;
+  const ground=$('.ground',p.el);
+  const [gx,gy]=project([540,0,518],c);
+  ground.style.width=k*(90+410*Math.abs(Math.cos(c.yaw)))+'px';
+  ground.style.height=k*(19+65*Math.abs(Math.sin(c.pitch)))+'px';
+  ground.style.left=w/2+(gx+dx)*k+'px';
+  ground.style.top=h/2-(gy+dy)*k+'px';
+  ground.style.opacity=String(Math.max(0,1-Math.abs(c.pitch)*1.5));
+  $('.percent',p.el).textContent=Math.round(100*c.zoom)+'%';
+  axes($('.axes',p.el),c);
+}
+function draw() {
+  if(frame) return;
+  frame=requestAnimationFrame(()=>{
+    frame=0;
+    for(const p of panes) if(!p.el.hidden) drawHorse(p);
+    if(!art.hidden) drawArt(panes[active]);
+    updateControls();
+  });
+}
+
+function drawArt(p) {
+  const w=artCanvas.clientWidth,h=artCanvas.clientHeight;
+  if(!w||!h) return;
+  const dpr=Math.min(devicePixelRatio,2);
+  if(artCanvas.width!==Math.round(w*dpr)||artCanvas.height!==Math.round(h*dpr)) {
+    artCanvas.width=Math.round(w*dpr);
+    artCanvas.height=Math.round(h*dpr);
+  }
+  const ctx=artCanvas.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  const auto=drawing.value==='auto', key=auto?autoView(p):drawing.value;
+  const [sheet,[left,top,width,height],ax,ay,ratio,anchor]=refs[key];
+  const img=$('#'+sheet), msg=$('.message',art);
+  msg.hidden=!!img.naturalWidth;
+  if(!msg.hidden) {
+    msg.textContent=img.complete?'Could not load the drawing.':'Opening concept…';
+    return;
+  }
+  let x=w/2+manual.x, y=centerY(h)+manual.y;
+  let scale=manual.zoom*Math.min((w-10)/width,(h-18)/height);
+  const c=p.cam;
+  const reflect=auto && !['front','back'].includes(key) && Math.cos(c.yaw)<0;
+  if(auto) {
+    // All side drawings share one scale per region. A pinned drawing is free
+    // to move separately, including the two complete multi-view sheets.
+    const framing=linked || mode==='pair' ? c : detached;
+    const k=unit(p)*framing.zoom;
+    scale=k*manual.zoom/ratio;
+    const [u,v]=project(areas[c.focus],c);
+    const [a,b]=project(areas[anchor],c);
+    x+=(a-u+framing.x)*k;
+    y-=(b-v+framing.y)*k;
+  }
+  const source=img.naturalWidth/768;
+  ctx.translate(x,y);
+  ctx.scale(reflect?-scale:scale,scale);
+  const dx=auto?left-ax:-width/2, dy=auto?top-ay:-height/2;
+  ctx.drawImage(img,left*source,top*source,width*source,height*source,dx,dy,width,height);
+  if(anchor) {
+    // Blend the crop into the parchment without including adjacent drawings.
+    ctx.globalCompositeOperation='destination-in';
+    for(const vertical of [true,false]){
+      const gradient=ctx.createLinearGradient(dx,dy,dx+(vertical?0:width),dy+(vertical?height:0));
+      for(const stop of [0,.025,.975,1]) gradient.addColorStop(stop,stop===0||stop===1?'transparent':'black');
+      ctx.fillStyle=gradient;
+      ctx.fillRect(dx-1,dy-1,width+2,height+2);
+    }
+    ctx.globalCompositeOperation='source-over';
+  }
+}
+
+function magnify(p,amount,x=0,y=0) {
+  if(!p) {
+    const next=clamp(manual.zoom*amount,.12,18);
+    manual.x=x+(manual.x-x)*next/manual.zoom;
+    manual.y=y+(manual.y-y)*next/manual.zoom;
+    manual.zoom=next;
+    draw();
+    return;
+  }
+  const c=p.cam, k=unit(p), old=1/(k*c.zoom);
+  c.zoom=clamp(c.zoom*amount,.27,20);
+  const change=1/(k*c.zoom)-old;
+  c.x+=x*change;
+  c.y-=y*change;
+  sync(p);
+}
+function interact(canvas,p) {
+  const fingers=new Map();
+  let moveDrawing=false, pan=false, moved=0, lastTap=0;
+  const point=e=>{
+    const r=canvas.getBoundingClientRect();
+    return [e.clientX-r.left-r.width/2,e.clientY-r.top-centerY(r.height)];
+  };
+  function fit(){
+    if(!p) return resetArt();
+    activate(p);focus(p,'body');
+  }
+  canvas.ondblclick=fit;
+  canvas.oncontextmenu=e=>e.preventDefault();
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault();
+    if(p) activate(p);
+    const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
+    const target=e.altKey && mode==='overlay'?null:p;
+    magnify(target,Math.exp(-clamp(delta*(e.ctrlKey ? .009 : .0019),-1,1)),...point(e));
+  },{passive:false});
+  canvas.onpointerdown=e=>{
+    if(p) activate(p);
+    if(fingers.size>=2)return;
+    canvas.setPointerCapture(e.pointerId);
+    if(!fingers.size) {
+      moveDrawing=!p||(mode==='overlay' && e.altKey);
+      pan=moveDrawing||e.shiftKey||e.button!==0;
+      moved=0;
+    } else moved=20;
+    fingers.set(e.pointerId,point(e));
+    canvas.classList.add('dragging');
+  };
+  canvas.onpointermove=e=>{
+    if(!fingers.has(e.pointerId))return;
+    const prev=fingers.get(e.pointerId), pt=point(e);
+    let dx=pt[0]-prev[0],dy=pt[1]-prev[1];
+    moved+=Math.hypot(dx,dy);
+    if(fingers.size===2) {
+      const other=[...fingers.values()].find(x=>x!==prev);
+      const dist=v=>Math.max(3,Math.hypot(v[0]-other[0],v[1]-other[1]));
+      magnify(moveDrawing?null:p,dist(pt)/dist(prev),(other[0]+prev[0])/2,(other[1]+prev[1])/2);
+      dx/=2;dy/=2;
+    }
+    fingers.set(e.pointerId,pt);
+    if(moveDrawing) {manual.x+=dx;manual.y+=dy;draw();return}
+    const c=p.cam;
+    if(pan||e.shiftKey||fingers.size===2) {
+      c.x+=dx/(unit(p)*c.zoom);
+      c.y-=dy/(unit(p)*c.zoom);
+    } else {
+      c.yaw+=dx*.009;
+      c.pitch=clamp(c.pitch+dy*.008,-Math.PI/2,Math.PI/2);
+    }
+    sync(p);
+  };
+  canvas.onpointerup=e=>{
+    if(e.pointerType==='touch' && moved<6) {
+      const now=performance.now();
+      if(lastTap && now-lastTap<320) fit();
+      lastTap=now;
+    }
+  };
+  canvas.onlostpointercapture=e=>{
+    fingers.delete(e.pointerId);
+    if(!fingers.size)canvas.classList.remove('dragging');
+  };
+  canvas.onkeydown=e=>{
+    if(p) activate(p);
+    const x=(e.key==='ArrowRight')-(e.key==='ArrowLeft');
+    const y=(e.key==='ArrowDown')-(e.key==='ArrowUp');
+    if(!x&&!y)return;
+    e.preventDefault();
+    if(!p){manual.x+=x*16;manual.y+=y*16;draw();return}
+    const c=p.cam;
+    if(e.shiftKey) {
+      c.x+=x*24/(unit(p)*c.zoom);
+      c.y-=y*24/(unit(p)*c.zoom);
+    } else {
+      c.yaw+=x*15*rad;
+      c.pitch=clamp(c.pitch+y*15*rad,-Math.PI/2,Math.PI/2);
+    }
+    sync(p);
+  };
+}
+
+const observer=new ResizeObserver(draw);
+for(const p of panes) {
+  const at=s=>$(s,p.el);
+  createStage(p);
+  p.canvas.addEventListener('webglcontextlost',e=>{
+    e.preventDefault();p.stage=null;
+    p.message.hidden=false;p.message.textContent='Recovering graphics…';
+  });
+  p.canvas.addEventListener('webglcontextrestored',()=>createStage(p));
+  p.el.onpointerdown=()=>activate(p);
+  p.select.onchange=()=>{
+    activate(p);
+    const current=p.id, other=panes[1-p.i];
+    equip(p,p.select.value);
+    // Keep an alternate ready when selecting gear from a single-model layout.
+    if(mode!=='pair' && p.id===other.id) equip(other,current);
+    resetArt();
+  };
+  at('.in').onclick=()=>{activate(p);magnify(p,1.25)};
+  at('.out').onclick=()=>{activate(p);magnify(p,.8)};
+  at('.percent').onclick=()=>{activate(p);focus(p,'body')};
+  at('.solo').onclick=()=>{activate(p);layout(mode==='pair'?(third?'side':'model'):'pair')};
+  interact(p.canvas,p);
+  observer.observe(p.canvas);
+}
+interact(artCanvas,null);
+observer.observe(artCanvas);
+for(const img of $$('img')) img.onload=img.onerror=draw;
+for(const b of $$('#modes button')) b.onclick=()=>layout(b.dataset.mode);
+for(const b of $$('#angles button')) b.onclick=()=>{
+  const p=panes[active];
+  Object.assign(p.cam,{yaw:b.dataset.angle*rad,pitch:(b.dataset.pitch||0)*rad});
+  resetArt();sync(p);
+};
+function toggleArt() {
+  if(mode==='pair'){third=!third;layout(mode)}
+  else layout(mode==='model'?'side':'model');
+}
+$('#close').onclick=$('#concept').onclick=toggleArt;
+$('#align').onclick=()=>{
+  drawing.value='auto';
+  resetArt();
+  detached={...panes[active].cam};
+};
+drawing.onchange=resetArt;
+slider.oninput=draw;
+region.onchange=()=>focus(panes[active],region.value);
+$('#reset').onclick=reset;
+$('#swap').onclick=()=>{
+  const [a,b]=panes;
+  [a.cam,b.cam]=[b.cam,a.cam];
+  const first=a.id;
+  equip(a,b.id);equip(b,first);
+  activate(panes[1-active]);
+};
+$('#link').onclick=()=>{
+  linked=!linked;
+  if(linked)resetArt();
+  else detached={...panes[active].cam};
+  sync(panes[active]);layout(mode);
+};
+$('#clay').onclick=()=>{clay=!clay;pressed($('#clay'),clay);draw()};
+$('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.matches('select,input'))return;
+  const k=e.key.toLowerCase(), p=panes[active];
+  const actions={r:'reset',l:'link',g:'clay',s:'swap'};
+  if(Object.hasOwn(actions,k) && !$('#'+actions[k]).hidden)$('#'+actions[k]).click();
+  if(k==='c')toggleArt();
+  if(k==='o')layout(mode==='overlay'?'side':'overlay');
+  if(k==='='||k==='+'||k==='-') magnify(e.target===artCanvas?null:p,k==='-' ? .8 : 1.25);
+  if(k==='escape'&&mode!=='side')layout('side');
+});
+function preset(){
+  const view=location.hash.slice(1);
+  active=0;
+  linked=true;clay=false;third=false;
+  reset();
+  equip(panes[0],view==='bare'?'bare':'equipped');
+  equip(panes[1],view==='bare'?'equipped':'bare');
+  if(Object.hasOwn(areas,view))focus(panes[active],view);
+  layout(['model','overlay','pair'].includes(view)?view:'side');
+}
+window.addEventListener('hashchange',preset);
+preset();
+unpack(ridingHorse).then(data=>{
+  models=data;
+  for(const p of panes) equip(p,p.id);
+}).catch(e=>{
+  for(const p of panes) p.message.textContent='Cannot load horse. '+e.message;
+});

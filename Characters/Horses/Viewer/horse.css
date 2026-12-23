@@ -1,0 +1,131 @@
+/* The layout and controls share the Aldmere studio theme. */
+.brand span {display:inline}
+#modes button[aria-pressed=true] .icon, #link .icon {color:var(--gold)}
+#angles button[data-angle="45"] {font-size:17px}
+#angles button {padding:0 12px}
+#concept {padding:0 9px}
+.versions .picker {border-radius:8px;box-shadow:none;padding:0 12px}
+.pane .label {min-width:0}
+.pane .bar>.right {gap:8px}
+.pane {background:radial-gradient(ellipse at 50% 42%,#53525a 0%,#393a43 50%,#272830 83%,#22232a 100%)}
+#art {background:#bb9b8e}
+#art .space, #art .bar {background:transparent}
+#art .bar>.picker {background:#28272be6;color:#fcf1ec}
+#art .right button {color:#452f2c}
+#art .right button:hover {background:#452f2c1f}
+#art .credit {position:absolute;bottom:23px;left:20px;letter-spacing:.04em;font:500 12px system-ui;color:#452f2c;pointer-events:none}
+#art .credit b {font-weight:500;opacity:.7;padding:0 3px}
+#art .message {color:#432e2c}
+#art .space canvas {cursor:move;height:100%}
+.pane .space canvas.view {height:100%;max-height:100%}
+section {min-height:0}
+#blend {
+  position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:5;
+  display:flex;align-items:center;gap:12px;padding:8px 14px;color:var(--text);font-size:12px;
+  background:var(--glass);border-radius:8px;border:1px solid #ffffff20
+}
+#blend input {width:clamp(115px,18vw,290px);accent-color:var(--gold);cursor:ew-resize}
+#blend output {min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+main.overlay #art {position:absolute;inset:0;pointer-events:none}
+main.overlay .pane {z-index:1;background:none}
+main.overlay .pane .bar {padding-right:0;justify-content:flex-start;gap:12px}
+main.overlay .pane .stats {color:#3a2724}
+main.overlay #art .bar {justify-content:flex-end;gap:8px;pointer-events:auto}
+main.overlay .pane .bar {pointer-events:none}
+main.overlay .pane .versions {pointer-events:auto}
+main.overlay .pane {pointer-events:none}
+main.overlay .pane .space {pointer-events:auto}
+main.overlay .ground, main.overlay .credit, main.overlay .axes, main.overlay .solo {display:none}
+main.overlay #art .bar>.picker {color:var(--text)}
+main.overlay .pane.active {box-shadow:none}
+#art .bar .picker {max-width:calc(100% - 88px)}
+#drawing-title {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#link {min-width:0}
+#link:disabled {opacity:.5}
+.help {gap:20px}
+@container(max-width:415px){
+  .versions .picker {padding:0 9px;gap:6px}
+  .bar .right {gap:2px}
+  #art .bar .picker {font-size:12px;gap:5px}
+  .label {font-size:12px}
+}
+@container(max-width:265px) {
+  .bar, #art .bar {height:45px;padding:0 6px}
+  .pane .bar {position:relative}
+  .pane .bar>.right {position:static}
+  .versions .picker {gap:4px;padding:0 6px}
+  .pane .label {max-width:105px;overflow:hidden;text-overflow:ellipsis}
+  .horse-name {display:none}
+  .pane .letter {display:block}
+  #art .bar .picker {max-width:calc(100% - 62px);padding:0 5px}
+  #art .right button:has(>svg:only-child){width:28px}
+  #art .bar .picker>.glyph-art {display:none}
+}
+@media(min-width:1161px) and (max-width:1220px){.brand span {display:none}}
+@media(max-width:1020px) {
+  .brand span {display:none}
+  #modes button {padding:0 10px}
+  .help {gap:14px}
+}
+@media(max-width:880px){
+  #modes .icon, #concept span, #adjust {display:none}
+  #angles button {padding:0 9px;min-width:0}
+  .help {font-size:11px}
+  main.overlay .stats {display:none}
+}
+@media(max-width:700px){
+  #modes button {padding:0 8px}
+  #angles {order:4;flex-basis:100%}
+  #angles button {flex:1;height:31px}
+  .help {display:none}
+  header {height:54px;padding:0 9px}
+  .brand h1 {display:none}
+  .brand svg {width:27px}
+  .tools {gap:5px}
+  .tools #link span, .tools #clay span {display:block;font-size:12px}
+  .group {gap:0}
+  .group button,.group .picker {padding:0 7px;font-size:12px}
+  footer {padding:5px 8px}
+}
+@media(max-width:650px) {
+  main.with-art.side,main.pair:not(.with-art) {display:grid;grid-template-columns:1fr;grid-template-rows:1fr 1fr}
+  main.pair:not(.with-art) #swap {top:50%;left:50%;transform:translate(-50%,-50%) rotate(90deg)}
+  main.with-art.pair .pane .space .view,main.with-art.side .pane .space .view {max-height:100%}
+  main.with-art #art .space canvas {height:100%}
+  main.overlay {display:flex}
+  #art .bar, .pane .bar {height:43px;padding:0 9px}
+  .pane .bar .picker, #art .bar .picker {height:30px}
+  #art .credit {bottom:7px;left:10px;font-size:10px}
+  #blend {gap:6px;bottom:6px;left:10px;transform:none;font-size:11px;padding:4px 8px}
+  #blend input {width:26vw}
+  #blend output {min-width:31px}
+  #art .bar .picker {font-size:12px}
+  main.overlay #art .bar .picker {max-width:calc(100% - 245px);min-width:55px}
+  main.overlay #art .bar .glyph-art,main.overlay #close {display:none}
+  main.overlay #art .bar {gap:0}
+  main.overlay .label {max-width:117px;overflow:hidden;text-overflow:ellipsis}
+  #link, #clay {padding:0 6px}
+}
+@media(max-width:520px){
+  .brand {display:none}
+  #modes {flex:1}
+  #modes button {flex:1;font-size:12px;padding:0 5px;gap:0}
+  #concept {margin-left:6px}
+  .pane .stats {font-size:10px}
+  main.overlay #art .bar .picker {max-width:calc(100% - 200px)}
+  main.overlay .horse-name {display:none}
+}
+@media(max-width:385px) {
+  .tools #link span,.tools #clay span {display:none}
+  main.overlay .label {max-width:85px}
+  main.overlay #art .bar .picker {max-width:calc(100% - 163px)}
+  .pane .stats {display:none}
+}
+@media(max-height:500px){
+  #art .bar,.pane .bar,header {height:40px}
+  .help,.touch-help,#art .credit {display:none}
+  .zoom, #blend {bottom:3px}
+  #blend {padding:4px 8px}
+  .axes {display:none}
+  footer {padding:4px}
+}
