@@ -5456,13 +5456,13 @@ function buildAldmere(){
     ["house","Widow's Cottage",-5510,-4430],["ruins","Old Bell Cairn",-5330,-5180],
     ["cave","Boarback Den",-4300,-5050],["graveyard","Hollow Rest",-5115,-4420],
     ["watchtower","Southgate Watch",-4850,-3960],["farm","Hollowbrook Pens",-4885,-4680,{yaw:0}]);
-  hill("Wing Hill",-4646,-4167,62,20.86);
+  hill("Wing Hill",-4646,-4167,72,23.2);
   hill("Oakfold",-4688,-4271,63,26);
   hill("East Brow",-4570,-4264,81,22);
   grove("Oakfold Wood",-4681,-4255,68,"oak",59);
   grove("East Brow Wood",-4555,-4238,57,"birch",42);
-  hill("Crown Hill",-361,3734,40,9.625);
-  hill("West Spur",-401,3776,28,8.981);
+  hill("Crown Hill",-373,3729,68,16.9);
+  hill("West Spur",-453,3813,56,16.7);
   hill("Watcher's Rise",-4520,-5000,198,21);hill("Boarback Knoll",-4300,-5050,165,18);
   lake("Mirrormere",-5320,-4090,146);grove("Hollowbrook Copse",-5220,-4970,182,"oak",68);
   river("Silverrun",[6,13],[-4690,-5080],[-4800,-4930],[-5050,-4850],[-5440,-4660],[-5700,-4740],[-6130,-4900]);
@@ -5742,8 +5742,8 @@ function buildAldmere(){
   // Local coordinates are in metres. The traveller faces -Z. The same
   // survey is serialized to terrain workers and used when walking here.
   const vistas=[
-    {id:"mill",name:"Brackenford",x:-4670,z:-4044,yaw:0,r:56,base:9.7,water:-.64,dist:4.156,pitch:.094,side:.154,eye:1.586,replace:true},
-    {id:"gate",name:"Bellhaven",x:-285,z:3803,yaw:.39,r:32,base:11.72,dist:3.58,pitch:.069,side:.303,eye:1.451},
+    {id:"mill",name:"Brackenford",x:-4670,z:-4044,yaw:0,r:56,base:9.7,water:-.64,dist:4.156,pitch:-.061,side:.154,eye:1.586,replace:true},
+    {id:"gate",name:"Bellhaven",x:-285,z:3803,yaw:.39,r:32,base:11.72,dist:3.58,pitch:-.027,side:.303,eye:1.451},
     {id:"brook",name:"Deepwood",x:-2310,z:-1300,yaw:0,r:56,base:23,water:-.44,dist:3.851,pitch:.148,side:1.169,eye:1.55},
     {id:"forge",name:"Understone",x:-640,z:-3100,yaw:0,r:79,base:54.94,dist:5.62,pitch:.058,side:1.68,replace:true},
     {id:"oven",name:"Bakers’ Row",x:-315,z:3750,yaw:.39,r:20,base:11.68,dist:4.94,pitch:.12,side:.71,replace:true},
@@ -7486,24 +7486,29 @@ class WalkBuilder{
     this.game=game;this.v=v;this.rng=fn(Ns(v.x,v.z,3401));
     this.layers={};this.layer="main";this.solid=false;
     this.bulbs=[];this.lights=[];this.actions=[];
-    this.pose=[0,0,0,1,0];this.root=new _t();
+    this.unit=1;this.pose=[0,0,0,1,0];this.root=new _t();
     this.root.position.set(v.x,v.base,v.z);this.root.rotation.y=v.yaw;this.root.name=v.name;
   }
   random(a=0,b=1){return a+(b-a)*this.rng();}
   pick(list){return list[Math.floor(this.rng()*list.length)];}
-  at(x,y,z,angle,draw){
-    const pose=this.pose,origin=this.point([x,y,z]),c=Math.cos(angle),s=Math.sin(angle);
+  // Build a landmark in local units. All child placements and collision
+  // triangles share this transform. Ground samples travel back to local space.
+  at(x,y,z,angle,draw,scale=1){
+    const unit=this.unit,pose=this.pose,origin=this.point([x,y,z]),c=Math.cos(angle),s=Math.sin(angle);
     this.pose=[...origin,pose[3]*c-pose[4]*s,pose[3]*s+pose[4]*c];
-    draw();this.pose=pose;
+    this.unit*=scale;
+    try{draw();}finally{this.pose=pose;this.unit=unit;}
   }
   point([x,y,z]){
     const p=this.pose;
+    x*=this.unit;y*=this.unit;z*=this.unit;
     return [p[0]+x*p[3]+z*p[4],p[1]+y,p[2]-x*p[4]+z*p[3]];
   }
   ground(x,z){
     const v=this.v,[u,y,w]=this.point([x,0,z]);
-    return (u*u+w*w<(.69*v.r)**2?vistaLevel(v,u,w):
-      this.game.gen.height(...visitPoint(v,u,w))-v.base)-y;
+    const level=u*u+w*w<(.69*v.r)**2?vistaLevel(v,u,w):
+      this.game.gen.height(...visitPoint(v,u,w))-v.base;
+    return (level-y)/this.unit;
   }
   path(z){return vistaPath(this.v.id,z);}
   on(layer,draw){const old=this.layer;this.layer=layer;draw();this.layer=old;}
@@ -7573,10 +7578,10 @@ class WalkBuilder{
   }
   bulb(x,y,z,r=1,power=0,tint="#ffac46"){
     const p=this.point([x,y,z]);
-    this.bulbs.push([p,r,tint]);
+    this.bulbs.push([p,r*this.unit,tint]);
     if(power)this.lights.push([p,power,tint]);
   }
-  // Continuous sloping decks are shared with mobs and resume-from-save.
+  // Deck endpoints and widths are in the site frame, in metres.
   deck(x,z,X,Z,h,H,half){
     const [ax,az]=visitPoint(this.v,x,z),[bx,bz]=visitPoint(this.v,X,Z);
     this.game.gen.addDeck({ax,az,bx,bz,h0:this.v.base+h,h1:this.v.base+H,half});
@@ -7589,6 +7594,7 @@ class WalkBuilder{
     pose.position.set(...this.point([x,y,z]));
     pose.rotation.set(pitch,Math.atan2(this.pose[4],this.pose[3])+yaw,roll,"YXZ");
     if(Array.isArray(scale))pose.scale.set(...scale);else pose.scale.setScalar(scale);
+    pose.scale.multiplyScalar(this.unit);
     pose.updateMatrix();
     const batches=this.batches??=new Map(),id=key+"/"+layer;
     if(!batches.has(id))batches.set(id,{key,layer,transforms:[]});
@@ -7599,7 +7605,7 @@ class WalkBuilder{
     const mesh=fieldProp(this.game,this.v,key,layer);
     mesh.position.set(...this.point([x,y,z]));
     mesh.rotation.y=Math.atan2(this.pose[4],this.pose[3])+yaw;
-    mesh.scale.setScalar(scale);
+    mesh.scale.setScalar(scale*this.unit);
     this.root.add(mesh);this.actions.push(t=>action(mesh,t));
   }
   addBatches(){
@@ -8055,7 +8061,7 @@ function walkMaterial(game,layer,v,painted=false){
 // irradiance, local sun direction. Daylight fades back to the biome on foot.
 const walkWeather={
   mill:["#1965d7","#a2d4ff","#ffffff","#95b5de",291,"#ffe4be","#ffdba7",3.64,1.976,[-.627,.993,-.511]],
-  gate:["#101747","#3752b2","#494990","#494f89",201,"#ffcaad","#a49bea",.893,1.49,[.63,.69,.36]],
+  gate:["#101747","#3752b2","#494990","#494f89",281,"#ffcaad","#a49bea",.893,1.49,[.63,.69,.36]],
   brook:["#0e454f","#215564","#296269","#287780",49,"#ffdf95","#b1cfcd",3.71,1.58,[.76,1,-.52]],
   forge:["#3e2b4a","#cc795e","#744961","#bd8796",87,"#ff9e65","#f0d7ee",2.48,1.53,[-.58,.81,.26]],
   oven:["#254985","#8ba6dc","#6177ac","#657c9b",82,"#ffd1a0","#ffcdbd",1.14,1.09,[.45,.42,-.8]],
@@ -8071,11 +8077,11 @@ function lightWalk(g){
   // Retain the local light along the ascent, independently of travel and HUD.
   const dx=p.x-millApproach.x,dz=p.z-millApproach.z;
   const hill=Math.hypot(dx-.19*Tt(-dz,0,123),dz+Tt(-dz,0,123));
-  const [uHill,wHill]=vistaLocal(crownFrame,p.x,p.z);
-  const city=Math.min(Math.hypot(uHill,wHill-Tt(wHill,0,103)),
+  const [uHill,wHill]=wardLocal(p.x,p.z);
+  const city=Math.min(Math.hypot(uHill,wHill-Tt(wHill,0,58)),
     Math.hypot(uHill-Tt(uHill,-55,0),wHill));
   if(!site&&hill<54)site=millApproach;
-  if(!site&&city<49)site=marketApproach;
+  if(!site&&city<39)site=marketApproach;
   g.walkFeet?.value.copy(p);
   const uniforms=walkSkyUniforms;
   uniforms.walkSky.value.set(0,0,0);
@@ -8093,7 +8099,7 @@ function lightWalk(g){
   if(!site)return;
   const {id,x,z,r,yaw}=site;
   const d=Math.hypot(p.x-x,p.z-z);
-  const approach=id==="mill"?qe(54,24,hill):id==="gate"?qe(49,16,city):0;
+  const approach=id==="mill"?qe(54,24,hill):id==="gate"?qe(39,18,city):0;
   const a=Math.max(approach,qe(r,r*.58,d));
   const [top,rim,cloud,fog,range,sun,fill,k,b,dir]=walkWeather[id];
   const sky=g.sky.u,c=new me(),mix=(color,col)=>color.lerp(c.set(col),a);
@@ -8644,7 +8650,7 @@ function millWalk(b){
   }
   for(const [x,z,h] of [[6.28,-3.482,8.65],[-5.6,1.7,11],[-10.88,-20,9],[13,-11,11],[11,-26,6],[-10,3,7],[17,4,9],[6,9,9]])birch(b,x,z,h);
   for(const s of [-1,1])for(let i=0;i<13;i++)
-    b.place("Bough",s*(2.94+i*.243),4.013+.078*i,-.74-i*.225,s>0?Math.PI+.243*i:.221*i,.716,"leaves",.02+i*.019);
+    b.place("Bough",s*((s>0?4.16:2.94)+i*.243),4.013+.078*i,-.74-i*.225,s>0?Math.PI+.243*i:.221*i,.716,"leaves",.02+i*.019);
   for(const [x,z,r] of [[-9.83,-23,1.466],[-.48,-25.5,.87],[17.819,-32.4,1.64],
       [-3.321,-40.38,1.402],[19.211,-46.337,1.359],[-16.021,-6.609,1.331],[12.655,-5.224,1.278]]){
     const y=b.ground(x,z);
@@ -8676,19 +8682,23 @@ function millWalk(b){
   b.place("Porter",-3.12,top(1.88),-15.15,1.42,.97);
   b.place("Pilgrim",1.58,.075,-19.86,.19,.96);
   leafyBranch(b,[-5.6,4.355,1.7],[-2.327,3.664,-.634],-.371,.948);
-  leafyBranch(b,[6.28,4.917,-3.482],[3.204,3.882,-1.147],3.311,1.117);
+  leafyBranch(b,[6.28,4.917,-3.482],[4.346,4.184,-1.147],3.311,1.064);
   millHill(b);
 }
 // Roads sample the same height field as the traveller. Place all the
 // masonry, clearance checks and props in the same frame as the paving.
 const summitRoad=[[1,-17],[3,-22],[5,-26],[7.5,-33],[7,-44],[12,-53],[13,-64],
   [17,-70],[15,-76],[11,-81],[12,-85],[20,-89],[26,-93],[27,-97],
-  [22,-100],[16,-103],[15,-107],[19,-109.5],[26,-113],[27,-116],[23,-120],[23,-126],[24,-132]];
-const crownRoad=[[0,69],[-2,60],[-4,53],[-4,48],[0,41],[4,37],[5,30],
-  [4,27],[0,24],[-4,21],[-5,17],[-4.5,14],[0,10],[0,3],[0,-9]];
-const groveRoad=[[5.72,-4.42],[6.68,-7],[5.41,-11.43],[5.88,-14.5],[7.94,-17],
-  [8.44,-21],[6.98,-24],[4.54,-28],[4.15,-32],[6.8,-39],[8.5,-44]];
-const crownFrame={x:-361,z:3734,yaw:.806};
+  [22,-100],[16,-103],[15,-107],[19,-109.5],[23,-111.5],[23.42,-114],[22,-120],[23,-126],[24,-132]];
+const crownRoad=[[3.64,41],[1.97,37.5],[0.5,33],[-0.5,30],
+  [1,27],[0,24],[-4,21],[-5,17],[-4.5,14],[0,10],[0,3],[0,-9]];
+const groveRoad=[[5.72,-4.42],[9.29,-6.84],[10.49,-10.51],[9.42,-14.5],[8.96,-17],
+  [9.18,-21],[8.71,-24],[6.7,-28],[5.72,-32],[6.8,-39],[8.5,-44]];
+const crownFrame={x:-373,z:3729,yaw:.806,scale:2};
+function wardLocal(x,z){
+  const [u,w]=vistaLocal(crownFrame,x,z);
+  return [u/crownFrame.scale,w/crownFrame.scale];
+}
 function roadDistance(path,x,z){
   let nearest=Infinity;
   for(let i=1;i<path.length;i++){
@@ -8699,28 +8709,29 @@ function roadDistance(path,x,z){
   return Math.sqrt(nearest);
 }
 function highWard(x,z){
-  if(Math.abs(x-crownFrame.x)>84||Math.abs(z-crownFrame.z)>84)return false;
-  const [u,w]=vistaLocal(crownFrame,x,z);
-  return Math.hypot(u,w)<45||Math.abs(w)<8&&u> -62&&u<0||
-    w>34&&w<72&&Math.abs(u)<10;
+  if(Math.abs(x-crownFrame.x)>133||Math.abs(z-crownFrame.z)>133)return false;
+  const [u,w]=wardLocal(x,z);
+  return Math.hypot(u,w)<34||Math.abs(w)<11&&u> -65&&u<0||
+    w>26&&w<44&&Math.abs(u)<16;
 }
 function landmarkClearing(x,z){
   if(Math.abs(x+4647)<58&&z< -4075&&z> -4205){
     const u=x-millApproach.x,w=z-millApproach.z;
     return Math.hypot(u-23,w+123)<28||roadDistance(summitRoad,u,w)<5;
   }
-  return Math.abs(x+365)<82&&Math.abs(z-3738)<84&&highWard(x,z);
+  return highWard(x,z);
 }
 function onLandmarkRoad(x,z){
   if(Math.abs(x+4657)<22&&z< -4060&&z> -4180)
     return roadDistance(summitRoad,x-millApproach.x,z-millApproach.z)<1.54;
   if(!highWard(x,z))return false;
-  const [u,w]=vistaLocal(crownFrame,x,z);
+  const [u,w]=wardLocal(x,z);
   return roadDistance(crownRoad,u,w)<2||Math.abs(w)<1.83&&u<0&&u> -59||
     Math.abs(w-18)<2&&Math.abs(u)<22||Math.abs(w-31)<2&&Math.abs(u)<19;
 }
 function laidRoad(b,path,width,kind){
   const town=kind==="city",wood=kind==="grove";
+  const sett=town?Math.pow(b.unit,-.72):1;
   const colors=town?["#95786d","#886e71","#af9277","#8a7578","#907875"]:
     wood?["#654938","#815539","#866441","#674838"]:["#c99762","#dba864","#b28a5e","#e8bc83"];
   function edge(i){
@@ -8731,10 +8742,10 @@ function laidRoad(b,path,width,kind){
   b.on(town?"cobbles":wood?"trail":"hillpath",()=>{
     for(let i=1;i<path.length;i++){
       const a=edge(i-1),c=edge(i);
-      const n=Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/(town?.723:.887));
+      const n=Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/(town?.723*sett:.887));
       function p(u,t,lift){
         const x=Ye(a[0]+u*a[2],c[0]+u*c[2],t/n),z=Ye(a[1]+u*a[3],c[1]+u*c[3],t/n);
-        return [x,b.ground(x,z)+lift,z];
+        return [x,b.ground(x,z)+lift/b.unit,z];
       }
       for(let j=0;j<n;j++){
         for(const s of [-1,1]){
@@ -8743,12 +8754,12 @@ function laidRoad(b,path,width,kind){
         }
         let u=-width+b.random(-.1,.11);
         while(u<width-.13){
-          const end=Math.min(width+b.random(-.064,.079),u+b.random(.56,1.184));
+          const end=Math.min(width+b.random(-.064,.079),u+sett*b.random(.56,1.184));
           const lift=b.random(.052,.073);
           const cut=(end-u)*.13;
           b.face(b.pick(colors),p(u+cut,j,lift),p(end-cut,j,lift),p(end,j+.14,lift),p(end,j+.84,lift),
             p(end-cut,j+.967,lift),p(u+cut,j+.965,lift),p(u,j+.774,lift),p(u,j+.1,lift));
-          u=end+.024;
+          u=end+.024*sett;
         }
       }
     }
@@ -8761,17 +8772,17 @@ function outcrop(b,x,z,a,s,layer){
 }
 function millHill(b){
   const x=23,z=-123,y=b.ground(x,z);
-  b.place("Monument",x,y,z,-.19,2.053,"summit");
   b.at(x,y,z,-.19,()=>{
+    b.place("Monument",0,0,0,0,2.053,"summit");
     b.obstacle(()=>{
       for(const s of [-1,1]){
         b.rod("#fff",[s*5.31,-2.8,0],[s*3.47,8.94,0],3.54,1.79,9);
         b.box("#fff",s*5.283,.38,0,6.012,2.519,5.234);
       }
     });
-  });
+  },2.1);
   laidRoad(b,summitRoad,1.314,"hill");
-  for(const [u,w,a,s] of [[9,-120,.34,1.41],[39,-123,-.53,1.22],[5,-108,-.49,1.07],
+  for(const [u,w,a,s] of [[1,-120,.34,2.53],[47,-118,-.53,2.43],[5,-108,-.49,1.07],
       [34,-102,-.377,1.031],[13,-93,.68,.776],[31,-82,-.063,.891]]){
     const h=b.ground(u,w);
     b.place("HillRuins",u,h,w,a,s,"summit");
@@ -8779,15 +8790,15 @@ function millHill(b){
       for(const k of [-1,1])b.obstacle(()=>b.box("#fff",k*1.731*s,s,0,1.02*s,4.36*s,1.02*s));
     });
   }
-  for(const [u,w,a,s] of [[12,-115,.16,1.52],[35,-113,-.26,1.316],[44,-115,-.59,1.531],
+  for(const [u,w,a,s] of [[10,-113,.16,1.929],[36,-113,-.26,1.714],[44,-115,-.59,1.531],
     [5,-102,.48,1.425],[26,-105,.13,1.433],[38,-101,-.341,1.65],[3,-94,.731,1.431],
     [15,-96,.11,1.439],[36,-90,-.772,1.451],[46,-95,-.517,1.216],[23,-83,-.19,1.075],
     [8,-78,.52,.656],[-4,-90,.47,1.51],[34,-70,-.31,1.063]]){
     outcrop(b,u,w,a,s,"summit");
   }
-  for(const [u,w,a,s] of [[-2,-92,.971,.783],[7,-114,2,.97],[36,-119,1.3,1.314],
+  for(const [u,w,a,s] of [[-2,-92,.971,.783],[4,-113,2,1.46],[42,-114,1.3,1.61],
       [31,-107,-.76,.718],[27,-87,.361,.984],[11,-100,.342,.721],[30,-131,-.511,.864],
-      [17,-125,.97,.935],[7,-62,-.52,.864],[20,-75,.51,.725]]){
+      [20,-131,.97,1.241],[7,-62,-.52,.864],[20,-75,.51,.725]]){
     const h=b.ground(u,w);
     b.place("HillFragments",u,h,w,a,s,"summit");
     b.obstacle(()=>b.box("#fff",u,h+.26*s,w,3.187*s,1.218*s,1.315*s,a));
@@ -8824,7 +8835,7 @@ function millHill(b){
   }
   for(let i=0;i<196;i++){
     const u=b.random(-52,79),w=b.random(-154,-42),size=b.random(.64,1.494);
-    if(Math.hypot(u-x,w-z)<22||roadDistance(summitRoad,u,w)<5.73||Math.abs(u+.19*w)<10.3)continue;
+    if(Math.hypot(u-x,w-z)<33||roadDistance(summitRoad,u,w)<5.73||Math.abs(u+.19*w)<10.3)continue;
     const h=b.ground(u,w);
     if(h< -2)continue;
     b.place("HillOak",u,h,w,i,size,"grove");
@@ -8834,13 +8845,13 @@ function millHill(b){
 
 function viaduct(b){
   // Both ends meet natural ground. The deck leaves the valley floor open.
-  const west=b.ground(-45,0)+.072,east=b.ground(-15,0)+.072;
+  const west=b.ground(-45,0)+.072/b.unit,east=b.ground(-15,0)+.072/b.unit;
   const slope=(east-west)/30;
   for(let i=0;i<6;i++){
     const x=-45+i*5,h=west+slope*i*5;
     b.place("KingRoad",x+2.5,h+slope*2.5,0,0,[Math.hypot(1,slope),1,1],"citadel",Math.atan(slope));
     const a=b.point([x-.02,h,0]),c=b.point([x+5.02,h+slope*5,0]);
-    b.deck(a[0],a[2],c[0],c[2],a[1],c[1],1.874);
+    b.deck(a[0],a[2],c[0],c[2],a[1],c[1],1.874*b.unit);
     b.obstacle(()=>{
       b.box("#fff",x+2.5,h-.23+slope*2.5,0,5.012,.454,3.624);
       for(const s of [-1,1])b.box("#fff",x+2.5,h+.374+slope*2.5,s*1.66,5.03,.86,.411);
@@ -8851,17 +8862,17 @@ function viaduct(b){
 function wardGround(b){
   // Continuous soil under the streets, even while the next terrain tile streams in.
   const row=(z)=>{
-    const l=-61+Math.max(0,Math.min(1,(z-9)/33))*32+Math.max(0,z-42)*.484;
-    const r=32-Math.max(0,z-33)*.478;
-    return Array.from({length:65},(_,i)=>{
-      const x=Ye(l,r,i/64);
-      const rim=Math.min(i,64-i,z+20,83-z);
-      return [x,b.ground(x,z)+(rim===0?-.387:.018),z];
+    const l=-61+Tt((z-9)/21,0,1)*32+Math.max(0,z-30)*1.21;
+    const r=32-Math.max(0,z-10)*.574;
+    return Array.from({length:97},(_,i)=>{
+      const x=Ye(l,r,i/96);
+      const rim=Math.min(i,96-i,z+20,44-z);
+      return [x,b.ground(x,z)+(rim===0?-.387:.005),z];
     });
   };
   b.on("ward",()=>{
     let back=row(-20);
-    for(let z=-19;z<=83;z++){
+    for(let z=-19.5;z<=44;z+=.5){
       const front=row(z);
       for(let i=1;i<front.length;i++)
         b.face("#796e68",back[i-1],front[i-1],front[i],back[i]);
@@ -8878,13 +8889,13 @@ function wardGardens(b){
     }
   }
   wall(-23,13.7,1,-Math.PI/2);
-  wall(24,18.717,3,Math.PI/2);
+  wall(24,14.817,2,Math.PI/2);
   wall(-20,-12,5,0);
   wall(4,-12,5,0);
   wall(-57,-6,3,0);
   wall(-50,6,2,0);
-  for(const [u,w] of [[-17,-14],[-5,4],[9,3],[18,6],[-19,13],[-13,26],[16,21],
-      [-18,34],[13,36],[-6,47],[6,52],[-9,60],[15,57],[-49,5],[-38,6],[-29,-16],[-46,-5],[-55,-4],[-14,-15],[15,-14]]){
+  for(const [u,w] of [[-17,-14],[-5,4],[9,3],[18,6],[-19,13],[-17,25],[18,19],
+      [-18,34],[15.4,38.6],[-6,40],[-49,5],[-38,6],[-29,-16],[-46,-5],[-55,-4],[-14,-15],[15,-14]]){
     for(let i=0;i<3;i++){
       const x=u+.721*i,z=w+.871*Math.sin(i*2.9+w)+i*.753,h=b.ground(x,z);
       if(roadDistance(crownRoad,x,z)<2.818)continue;
@@ -8923,7 +8934,9 @@ function highCity(b){
   const first=b.bulbs.length;
   const [cx,cz]=vistaLocal(b.v,crownFrame.x,crownFrame.z);
   const bearing=crownFrame.yaw-b.v.yaw;
-  const entry=[cx+69*Math.sin(bearing),cz+69*Math.cos(bearing)];
+  const [u,w]=crownRoad[0],s=crownFrame.scale;
+  const entry=[cx+s*(u*Math.cos(bearing)+w*Math.sin(bearing)),
+    cz+s*(w*Math.cos(bearing)-u*Math.sin(bearing))];
   laidRoad(b,[[-7.6,-14],[-7.14,-23],[-9.61,-26],entry],1.72,"city");
   b.at(cx,0,cz,bearing,()=>{
     const h=b.ground(0,0);
@@ -8940,38 +8953,40 @@ function highCity(b){
     });
     laidRoad(b,crownRoad,1.714,"city");
     laidRoad(b,[[-15,0],[-10,1],[-7,6],[0,7],[8,7],[12,3]],1.419,"city");
-    laidRoad(b,[[-21,19],[-13,17],[-5,17],[2,18],[9,17],[18,19],[24,18]],1.37,"city");
-    laidRoad(b,[[-19,27],[-8,30],[2,31],[10,33],[16,33]],1.36,"city");
+    laidRoad(b,[[-21,19],[-13,17],[-5,17],[2,18],[8,17],[18,16],[22,14]],1.37,"city");
+    laidRoad(b,[[-19,27],[-8,30],[.5,33],[4,33]],1.36,"city");
     viaduct(b);
     // A lower lane crosses the valley through the fourth arch.
     laidRoad(b,[[-34,-16],[-32.5,-8],[-32.5,6],[-29,11],[-28,17],[-21,19]],1.127,"city");
+    const arch=Ye(b.ground(-45,0),b.ground(-15,0),12.5/30);
     for(const s of [-1,1]){
-      fieldLamp(b,-32.5,b.ground(-32.5,0)+3.36,1.975*s,.786);
-      b.rod("#453842",[-32.5,b.ground(-32.5,0)+3.696,1.91*s],[-32.5,b.ground(-32.5,0)+4.348,1.91*s],.034,.034,5);
+      fieldLamp(b,-32.5,arch-1.42,1.975*s,.681);
+      b.rod("#453842",[-32.5,arch-1.16,1.91*s],[-32.5,arch-.27,1.91*s],.034,.034,5);
     }
     laidRoad(b,[[-45,0],[-52,0],[-58,.84],[-63,4]],1.613,"city");
     wardGardens(b);
-    for(const [x,z] of [[-30.23,-7],[-34.82,5.4],[-47,2.4],[-55,-2.61],[-2.61,8],[-1.88,16],[3.6,24],[-6.98,54],[-5,62],[2.67,66],[2.596,44],[7.48,34]])
-      wayLamp(b,x,z,3.134,x>0?0:Math.PI);
-    for(const [x,z] of [[-12,9],[-8,21],[14,20],[8,37],[-8,41],[4,48],[-4,62]]){
-      const y=b.ground(x,z);
-      b.place("Barrel",x,y,z,z,.861);
-      b.place("Crate",x+.827,b.ground(x+.827,z),z-.33,.329,.781);
-      b.obstacle(()=>b.box("#fff",x+.36,y+.381,z,1.662,.841,.914));
+    for(const [x,z] of [[-30.23,-7],[-34.82,5.4],[-47,2.4],[-55,-2.61],[-2.61,8],[-1.88,16],[3.6,24],[-3.4,28],[3.3,31],[-.94,37],[5.98,39]])
+      b.at(x,b.ground(x,z),z,x>0?0:Math.PI,()=>wayLamp(b,0,0,3.62),1/b.unit);
+    for(const [x,z] of [[-12,9],[-8,21],[14,18],[-8,40],[5.2,36]]){
+      b.at(x,b.ground(x,z),z,0,()=>{
+        b.place("Barrel",0,0,0,z,.861);
+        b.place("Crate",.827,b.ground(.827,-.33),-.33,.329,.781);
+        b.obstacle(()=>b.box("#fff",.36,.381,0,1.662,.841,.914));
+      },1/b.unit);
     }
     for(const [x,z,s] of [[-54,5,.958],[-8,-2,1.16],[7.88,-4,.919],[-14,4,.886],[14,2,.821],
-       [-23,11,.83],[21,11,.924],[-9,22,.86],[7,22,.93],[24,22,.768],[-21,24,.774]]){
+       [-23,11,.83],[21,11,.924],[-9,22,.86],[5.9,19,.93],[25,18,.768],[-21,24,.774]]){
       const y=b.ground(x,z);
       b.place("WardTower",x,y,z,0,s,"citadel");
       b.bulb(x,y+5.23*s,z+1.995*s,2.18*s,0,"#ff9b37");
       b.obstacle(()=>b.box("#fff",x,y+2.71*s,z,3.947*s,9.256*s,3.95*s));
     }
+    // The east side of the fork stays open all the way to Bakers’ Row.
     for(const [x,z,a,s] of [[-18.71,5.61,.21,.913],[-9,10,.23,.778],[-15,11,.051,.837],[-24,5.361,.411,.688],
       [5,11,-.39,.721],[10.12,12,-.2,.856],[15.38,11,.19,.807],[22,4,-.511,.83],
       [-15,22,.094,.871],[-22,31,.6,.749],[-14,34,.21,.771],[-8,36,1.17,.837],
-      [13,23,-.431,.878],[18.5,24,.136,.923],[11,28,-1.02,.743],[19,31,-.36,.887],
-      [-11,42,1.244,.866],[11,42,-1,.819],[-14,51,1.41,.907],[10,52,-1.29,.882],
-      [-13,61,1.61,.91],[10.25,62,-1.26,.841],
+      [-6.9,26,.14,.863],[-12,26,-.12,.746],[-6,32,1.154,.739],
+      [-14,40,1.41,.907],[-3.45,39,.761,.788],[13.56,41.51,-1.29,.819],
       [-21,-9,.19,.826],[-14,-9,2.781,.943],[14,-7,-2.71,.89],[19,-2,-1.617,.764]]){
       const y=b.ground(x,z);
       b.place("WardHouse",x,y,z,a,s,"citadel");
@@ -8986,7 +9001,7 @@ function highCity(b){
         [-22,13,.951,1.251],[-23,8,.824,1.071],[29,5,-.927,1.33],[-28,-11,1.55,1.82]])
       outcrop(b,x,z,a,s,"citadel");
     lightWard(b,first);
-  });
+  },crownFrame.scale);
 }
 
 function gateWalk(b){
@@ -9040,7 +9055,9 @@ function gateWalk(b){
     }
   }
   const X=-7.618,Z=-11.47,c=["#847579","#a39186","#998888","#937f77","#76626a"];
-  walkArch(b,X,3.846,Z,2.77,2.51,.711,c,19);
+  // Three extra courses frame the enlarged keep above the market.
+  const rise=3*.676;
+  walkArch(b,X,3.846+rise,Z,2.77,2.51,.711,c,19);
   for(const s of [-1,1]){
     const x=X+s*4.34;
     b.obstacle(()=>b.box("#fff",x+s*1.67,4.61,Z,6.41,10.22,2.12));
@@ -9068,13 +9085,14 @@ function gateWalk(b){
     fieldLamp(b,x,2.96,Z+1.92,.938,6);
     b.beam("#56361b",[x,3.47,Z+1.12],[x,3.47,Z+2.01],.098);
   }
-  b.wall(()=>b.box("#796365",X,8.52,Z,5.8,2.42,2.183));
+  b.wall(()=>b.box("#796365",X,8.52+rise/2,Z,5.8,2.42-rise,2.183));
+  const lift=rise+.54;
   for(let j=-5;j<=5;j++){
     const x=X+j*.484;
-    b.box("#392b31",x,6.861,Z,.147,2.36,.158);
-    b.rod("#30272a",[x,5.803,Z],[x,5.459,Z],.116,.016,4);
+    b.box("#392b31",x,6.861+lift,Z,.147,2.36,.158);
+    b.rod("#30272a",[x,5.803+lift,Z],[x,5.459+lift,Z],.116,.016,4);
   }
-  for(const y of [5.964,6.48])b.box("#372734",X,y,Z,5.24,.148,.176);
+  for(const y of [5.964,6.48])b.box("#372734",X,y+lift,Z,5.24,.148,.176);
   for(let j=0;j<6;j++){
     const x=X+3.46+j*1.234;
     if(j>=2)b.place("Sprig",x,7.623-j*.341,Z+1.473,.1,1.168,"leaves",-1.217);
@@ -9282,9 +9300,11 @@ function brookWalk(b){
   const occupied=[];
   const crossingRandom=b.rng;
   b.rng=fn(73417);
-  function ancient(x,z,s,angle){
+  const treeScale=1.5;
+  function ancient(x,z,size,angle){
+    const s=size*treeScale;
     const y=b.ground(x,z);
-    if(roadDistance(groveRoad,x,z)<3.05*s||occupied.some(([u,w,k])=>Math.hypot(u-x,w-z)<(s+k)*3.42))return;
+    if(roadDistance(groveRoad,x,z)<3.44*s||occupied.some(([u,w,k])=>Math.hypot(u-x,w-z)<(s+k)*2.65))return;
     occupied.push([x,z,s]);
     b.place("Ancient",x,y,z,angle,s,"wildwood");
     b.at(x,y,z,angle,()=>{
@@ -9300,18 +9320,18 @@ function brookWalk(b){
       }
     });
   }
-  for(const [x,z,s,a] of [[13.715,-4.71,.96,2.66],[-4.419,-18.54,1.168,.41],[14.54,-18.37,1.32,-1.76],
-     [3.18,-21.5,.91,-.73],[-7,6,1,1.2],[9,9,1.2,.06],[-11.72,-10.433,1.266,.527],
-     [12.829,-28.617,1.014,.1],[15.471,-10.847,.867,-2.36],[.421,-35.417,.93,2.117]])ancient(x,z,s,a);
+  for(const [x,z,s,a] of [[15.71,-4.71,.96,2.66],[-6.28,-19.34,1.168,.41],[20.26,-18.37,1.32,-1.76],
+     [2.97,-22.6,.91,-.73],[-7,6,1,1.2],[9,9,1.2,.06],[-14.71,-10.433,1.266,.527],
+     [14.829,-29.617,1.014,.1],[25.471,-10.847,.867,-2.36],[.091,-35.417,.93,2.117]])ancient(x,z,s,a);
   // Seed the outer wood separately from the props along the crossing.
   const woodland=fn(43714);
   for(let i=0;i<78;i++){
-    const a=2.4*i,r=18+woodland()*21,x=Math.sin(a)*r,z=Math.cos(a)*r;
+    const a=2.4*i,r=22+woodland()*26,x=Math.sin(a)*r,z=Math.cos(a)*r;
     if(Math.abs(x-2)>4&&Math.hypot(x-ex,z-ez)>8)ancient(x,z,.702+woodland()*.571,a);
   }
   for(let i=0;i<85;i++){
-    const a=2.4*i,r=21+woodland()*19,x=Math.sin(a)*r,z=Math.cos(a)*r,s=.721+woodland()*.886;
-    if(roadDistance(groveRoad,x,z)<3||Math.abs(x-2)<2||occupied.some(([u,w,k])=>Math.hypot(u-x,w-z)<3.413*k))continue;
+    const a=2.4*i,r=21+woodland()*25,x=Math.sin(a)*r,z=Math.cos(a)*r,s=treeScale*(.721+woodland()*.886);
+    if(roadDistance(groveRoad,x,z)<3.64||Math.abs(x-2)<2||occupied.some(([u,w,k])=>Math.hypot(u-x,w-z)<3.413*k))continue;
     const h=b.ground(x,z);
     b.place("GroveFir",x,h,z,a,s,"wildwood");
     b.obstacle(()=>b.rod("#fff",[x,h-.51,z],[x,h+7*s,z],.711*s,.416*s,6));
@@ -9326,11 +9346,14 @@ function brookWalk(b){
   }
   b.rng=crossingRandom;
 
-  b.place("ArchingRoot",.43,-.776,-14,-.024,[1.167,1.091,1.082]);
-  b.obstacle(()=>{
-    b.rod("#fff",[-3.71,-.86,-14.351],[-2.9,7.011,-14.58],1.79,1.42,9);
-    b.rod("#fff",[4.69,-.86,-14.262],[4.49,1.531,-14.36],1.033,.856,8);
-  });
+  b.at(-.35,0,-14.65,0,()=>{
+    b.place("ArchingRoot",0,-.776,0,-.024,[1.167,1.091,1.082]);
+    b.place("Shelves",-2.113,4.174,1.232,.317,1.239);
+    b.obstacle(()=>{
+      b.rod("#fff",[-4.14,-.86,-.351],[-3.33,7.011,-.58],1.79,1.42,9);
+      b.rod("#fff",[4.26,-.86,-.262],[4.06,1.531,-.36],1.033,.856,8);
+    });
+  },treeScale);
   for(const [x,z,s] of [[-.988,-2.671,.826],[-1.504,-5.644,1.194],[5.169,-5.439,.797],
       [3.523,.41,.671],[10.038,-7.524,1.143],[-1.746,-3.324,1.12]])
     b.place("Foxbells",x,b.ground(x,z),z,-x,s,"leaves");
@@ -9347,12 +9370,11 @@ function brookWalk(b){
   b.place("Buttress",-3.437,-.211,-1.72,.184,.982);
   b.obstacle(()=>b.rod("#fff",[-3.437,-.73,-1.72],[-3.22,8,-1.72],1.66,1.1,8));
   b.place("Shelves",-2.151,2.489,-1.071,.971,.919);
-  b.place("Shelves",-1.683,4.174,-12.768,.317,1.239);
-  b.place("Shelves",11.15,2.16,-5.483,-.86,1.25);
+  b.place("Shelves",11.86,3.24,-5.87,-.86,1.875);
   for(const s of [-1,1])for(let i=0;i<9;i++)
     b.place("Bough",1+s*(2.317+i*.334),3.805+.193*i,-.41-i*.65,s>0?Math.PI:.1,.593,"leaves",.169);
   for(const [x,z,h] of [[-1.551,.654,.51],[-1.706,-1.467,.736],[-2.082,-5.518,.823],[-2.991,-7.41,1.19],
-    [-.479,-11,1.32],[5.28,.6,1.1],[8.49,-4,1.04],[3.473,-10.51,1.14],[8.43,-14,1.46],[1.632,.041,.421]]){
+    [-.479,-11,1.32],[5.28,.6,1.1],[9.5,-4,1.04],[3.473,-10.51,1.14],[7.06,-14,1.28],[1.632,.041,.421]]){
     b.place("RoyalFern",x,b.ground(x,z),z,-.137,h,"leaves");
   }
   for(let i=0;i<116;i++){
@@ -9368,18 +9390,20 @@ function brookWalk(b){
   }
   for(let i=0;i<114;i++){
     const x=b.random(-5,11),z=b.random(-16,1.64),y=b.ground(x,z);
-    if(y>-.25&&(x<-1.03||x>4.8)&&Math.hypot(x-ex,z-ez)>2.13)
+    if(y>-.25&&(x<-1.03||x>4.8)&&Math.hypot(x-ex,z-ez)>2.13&&roadDistance(groveRoad,x,z)>1.12)
       b.place("Frond",x,y-.07,z,i,b.random(.48,1.42),"leaves");
   }
   for(let i=0;i<92;i++){
     const x=b.random(4.5,10),z=b.random(-11.8,-6.8);
+    if(roadDistance(groveRoad,x,z)<.97)continue;
     b.place(i%7||x>5&&x<8.93?"Daisy":"Foxglove",x,b.ground(x,z),z,i,b.random(.39,.893),"grass");
   }
   for(let i=0;i<5;i++){
     const x=-1.765-.16*i,z=-3.27+i*.34;
     b.place("Foxglove",x,b.ground(x,z),z,i,.93+i*.10,"grass");
   }
-  fieldTufts(b,12500,21,["#617e2b","#b6b035","#819334","#9fad2c"],(x,z,y)=>y<.01||Math.abs(x-b.path(z))<1.17,.837);
+  fieldTufts(b,12500,21,["#617e2b","#b6b035","#819334","#9fad2c"],
+    (x,z,y)=>y<.01||Math.abs(x-b.path(z))<1.17||roadDistance(groveRoad,x,z)<.97,.837);
   for(let i=0;i<6;i++){
     const z=-2.57+i*.863;
     b.place("Lily",vistaStream("brook",z)+.719,-.429,z,1.86*i,.81);
@@ -10114,7 +10138,7 @@ function placeFieldSites(gen,data){
   const sites=[...fieldVisits.filter(touches),...stops,...Qe.vistas.filter(v=>
     Math.abs(v.x-x0-at/2)<at/2+v.r&&Math.abs(v.z-z0-at/2)<at/2+v.r)];
   const edges=Math.abs(x0+4647)<at+65&&Math.abs(z0+4144)<at+86||
-    Math.abs(x0+365)<at+83&&Math.abs(z0-3738)<at+84;
+    Math.abs(x0-crownFrame.x)<at+133&&Math.abs(z0-crownFrame.z)<at+133;
   if(!sites.length&&!edges)return;
   function trim(array,stride,zIndex){
     let n=0;for(let i=0;i<array.length;i+=stride){

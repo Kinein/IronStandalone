@@ -24,7 +24,15 @@ The [landscape sheet](concepts/04-horizons.png) guides the scenery built by [hor
 - At Bellhaven, pass under the market arch and bear left towards the lit gatehouse. The street to the left below the gatehouse leads across the viaduct. The lower lane crosses beneath it. The houses are exterior models.
 - At Deepwood, cross the stream and turn upstream on the far bank. Each old tree combines an `Ancient` trunk with seven `CrownBough` branches. The trail threads between the roots.
 
-Keep bridge collision, terrain and building placement together when editing the routes in `index.html`. The viaduct uses the same sloped deck for the player and other travellers. The arch openings leave the lower lane clear.
+The Blender library retains the original mesh dimensions. In `index.html`, `WalkBuilder.at` accepts a final uniform scale for an assembly. It scales child transforms, collision shapes and light positions together, and returns sampled ground heights in local units.
+
+| Landmark | Placement scale | In the world |
+| --- | --- | --- |
+| Wing Hill | 2.1× the original pair | The wings span about 73 m. |
+| Bellhaven | 2× for the high ward | The keep rises 28 m above its pivot. The six bridge bays span 60 m. |
+| Deepwood | 1.5× for the old trees, firs and root arch | The root arch spans about 23 m. Each old tree keeps its individual size variation. |
+
+Keep bridge collision, terrain and building placement together when editing the routes. The upper streets use `crownFrame` units. Convert endpoints and widths to site metres before calling `deck`. Street lamps, barrels and crates use the inverse scale to stay at human scale beside the buildings. The arch openings leave the lower lane clear.
 
 ## Editing the models
 

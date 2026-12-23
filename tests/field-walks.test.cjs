@@ -120,14 +120,18 @@ test("the roads follow the terrain and Bellhaven has separate upper and lower cr
   const gen=new api.Gen();
   const g={gen,scene:new api.Group(),time:1,timeU:{value:1},mats:{},lab:{},switcher:{},solids:{add(){}}};
   const [mill,gate,brook]=api.walks;
+  const point=(frame,x,z)=>{
+    const scale=frame===api.crownFrame?frame.scale:1;
+    return api.visitPoint(frame,x*scale,z*scale);
+  };
   for(const [site,frame,path] of [[mill,mill,api.summitRoad],[gate,api.crownFrame,api.crownRoad],
     [brook,brook,api.groveRoad]]){
     api.streamWalks(g,site.x,site.z);
-    const height=([x,z])=>gen.height(...api.visitPoint(frame,x,z));
+    const height=([x,z])=>gen.height(...point(frame,x,z));
     let previous=height(path[0]),peak=previous;
     for(let i=1;i<path.length;i++){
       const [x,z]=path[i-1],dx=path[i][0]-x,dz=path[i][1]-z;
-      const n=Math.ceil(Math.hypot(dx,dz)*2);
+      const n=Math.ceil(Math.hypot(dx,dz)*2*(frame===api.crownFrame?frame.scale:1));
       for(let j=1;j<=n;j++){
         const point=[x+dx*j/n,z+dz*j/n],h=height(point);
         assert.ok(Math.abs(h-previous)<.50,site.id+" abrupt change at "+point);
@@ -136,11 +140,27 @@ test("the roads follow the terrain and Bellhaven has separate upper and lower cr
       }
     }
     if(site!==brook)assert.ok(peak-height(path[0])>(site===mill?14:7),site.id);
-    api.streamWalks(g,...api.visitPoint(frame,...path.at(-1)));
+    api.streamWalks(g,...point(frame,...path.at(-1)));
     assert.ok(g.walks.get(site).root.visible);
   }
 
-  const crossing=x=>api.visitPoint(api.crownFrame,x,0);
+  // Check real model transforms in metres, independently of the arrival cameras.
+  function dimensions(site,name){
+    const mesh=g.walks.get(site).root.getObjectByName(name);
+    const m=mesh.matrix.clone();
+    mesh.getMatrixAt(0,m);
+    mesh.geometry.computeBoundingBox();
+    const {min,max}=mesh.geometry.boundingBox;
+    return [0,1,2].map(k=>(max.getComponent(k)-min.getComponent(k))*
+      Math.hypot(...m.elements.slice(k*4,k*4+3)));
+  }
+  assert.ok(dimensions(mill,"Monument")[0]>72);
+  assert.ok(dimensions(gate,"CrownKeep")[1]>33);
+  assert.ok(dimensions(brook,"ArchingRoot")[0]>22);
+  assert.ok(dimensions(brook,"Ancient")[1]>37);
+  const crossing=x=>point(api.crownFrame,x,0);
+  const [ax,az]=crossing(-45),[bx,bz]=crossing(-15);
+  assert.ok(Math.abs(Math.hypot(bx-ax,bz-az)-60)<.01);
   let y=gen.height(...crossing(-45));
   for(let i=0;i<=120;i++){
     const p=crossing(-45+i/4);
@@ -150,6 +170,10 @@ test("the roads follow the terrain and Bellhaven has separate upper and lower cr
   }
   assert.ok(Math.abs(y-gen.height(...crossing(-15)))<.10);
   const mid=crossing(-32.5),low=gen.height(...mid);
-  assert.ok(gen.ground(...mid)>low+3.5);
+  for(const z of [-1.25,1.25]){
+    const edge=point(api.crownFrame,-32.5,z);
+    assert.ok(Math.abs(gen.ground(...edge)-gen.ground(...mid))<.01);
+  }
+  assert.ok(gen.ground(...mid)>low+6);
   assert.equal(gen.ground(...mid,low),low);
 });
