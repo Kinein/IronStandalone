@@ -1,66 +1,58 @@
-# Stonegrave Court
+# Stonegrave Arena
 
-Open [the trial](../combat-trial.html) in a desktop browser or press **M** in Aldmere and choose **Combat trial ↗**. The trial runs in its own tab without opening a family save. It keeps results until you close or reload that tab. If you enter from the map, leave your live Hand somewhere safe first.
+[Open the arena](../combat-trial.html) in a desktop browser or press **M** in Aldmere and choose **Combat arena ↗**. For offline play, keep the `arena` folder next to `combat-trial.html`. The arena has its own page, does not open the family save, and forgets its scores when you reload. Leave your live Hand somewhere safe if you launch from the game.
 
-Every round starts a level 15 Warrior eight metres from a level 19 Stonegrave Brute. The Warrior has a sword and shield. Each mode uses the same level, equipment and enemy stats. The game's balance settings apply. The arena uses a fixed set of skills and ignores custom talent trees.
+## A quick comparison
 
-## Try the same fight four ways
+Start with **II · Gate**. The first wolf arrives at 3.5 seconds, just before the Warden's first sweep. A blue link means the Warden takes 65% less damage. Hit **Tab** or click the wolf's name to switch. Watch for the sweep while you break the link.
 
-### Classic
+Try the same moment with each kit. **V** goes to the next mode and keeps the selected wave and difficulty. **Enter** starts the fight.
 
-Press **1** to start swinging. A passive parry or three landed hits opens **3** Retaliation. Counters do not advance the three-hit count. Spend rage on **2** Cleave or save 30 for **Q** Battle Cry, which speeds up your swings for six seconds. Watch for the heavy fourth blow and roll through it with **Shift**.
+| Mode | What you control | What to try when the wolf arrives |
+|---|---|---|
+| Classic | The rage budget. Attacks and facing are automatic once you start. | Save 25 rage for **Q** Shield wall before the sweep, or spend 20 on **2** Cleave to kill the wolf faster. |
+| Vanguard | The moment of defense. The camera helps you aim. | Face the Warden, guard with **Q** just before impact and counter with **3**. Next run, roll clear with **Shift** and use **3** to rush back. |
+| Duelist | Each swing's direction, timing and stamina cost. | Face the wolf and land **1**, **1**. Choose **2** if both enemies are inside your arc, or **1** to regain stamina for a roll. |
+| Tactician | The target and order of actions. | Keep the Warden selected. Hold **Space**, press **2** then **3**, and release. Interrupt cancels the sweep. Punish splashes nearby enemies, including the wolf. |
+| Original field kit | The field Warrior's core actions against the arena opponents. | Use **1** to swing, **2** for Cleave, and **3** after a passive parry. Roll to avoid the sweep. Select your next target after a kill. |
 
-For a baseline, select **Original field rules** under Classic. This keeps the field game's regular swings, stat rolls, passive parries, Cleave, Retaliation and original movement. It gets its own **Original** row in the results.
+## Three waves
 
-### Vanguard
+| Wave | Opposition | Decision |
+|---|---|---|
+| I · Pack | A Redmask and a wolf start together. Another Redmask arrives at 4 seconds and a wolf at 7. | Group the pack for a wide attack or finish each attacker before the next arrives. |
+| II · Gate | The Brass Warden summons wolves at 3.5 and 9 seconds. Each living wolf maintains the ward. | Switch targets or catch the wolves in area attacks. The Warden sweeps every second swing. |
+| III · Brute | A Redmask arrives at 6 seconds and a wolf at 13. The Brute alternates ordinary swings with a circular sweep and then a directional smash. | A circle reaches behind the boss. The orange wedge follows you until it turns red. Step out after it commits. A failed smash leaves the maul stuck for two seconds. |
 
-Press **1** to start swinging. The camera helps you track the enemy. Try two ways to answer the same heavy attack.
+Gold rings mark incoming enemies. Click a nameplate to lock on, including a direction marker at the edge of the screen. The count includes reinforcements still on the way. After a clear, press **Enter** for the next wave. You can start at any wave, retry it, or change mode at any time.
 
-- Tap **Q** in the last 0.48 seconds while facing the Brute. Perfect guard absorbs the hit and refreshes **3** Retaliation. Your earned counter connects in sword reach. Passive parries still use the ordinary hit rolls.
-- Roll out with **Shift** or sidestep a committed smash. When the Brute misses, press **3** within 2.25 seconds to rush back and bash him from up to nine metres away.
+## Timing and costs
 
-### Duelist
-
-Click or press **1** for each cut. The blade checks reach and direction at contact. Land two cuts less than 1.65 seconds apart, then choose a finisher before the timer expires.
-
-- **1** thrusts for free and restores 22 stamina on hit.
-- **2** delivers a stronger, wider sweep for 22 stamina. A regular sweep costs 31. You commit to the windup, so check the Brute's hands first.
-
-A successful **Q** deflection in the last 0.32 seconds refills stamina and opens **3** Riposte. Keep 22 stamina in reserve if you plan to roll.
-
-### Tactician
-
-Press **1** to attack. Hold **Space** to slow time to 15%. Queue up to two orders on the selected enemy, then release to commit. **Backspace** removes the last order. Changing target cancels pending orders. You can also use the abilities directly at full speed.
-
-- Plan **2 → 3**. Interrupt waits for a sweep or smash, cancels it, gives 30 rage and exposes the Brute for three seconds. Punish spends that rage for a heavy blow.
-- Plan **Q → 3** while Interrupt is on cooldown. Brace waits for an incoming swing, reduces frontal damage for 2.6 seconds and generates rage for Punish.
-
-Punish costs 30 rage or a parry. It hits hardest while the Brute is exposed or recovering from a missed heavy attack.
-
-## Reading the Brute
-
-In Vanguard, Duelist and Tactician, the Brute repeats **swing → sweep → swing → smash**. A circle warns of a sweep that reaches behind him. A wedge warns of a smash. Orange tracks you, red commits the direction. If the smash deals no damage, the Brute spends two seconds pulling the maul free.
-
-The maul reaches farther than your sword. The Warrior takes a small step to close a narrow gap while auto-attacking. Movement input and a heavy attack warning take priority. Step closer with **W** after a long retreat.
+- **Classic** earns a free Retaliation on **3** for every three landed hits. A counter does not count towards the next one. Shield wall lasts 3.2 seconds and reduces damage by 70%.
+- **Vanguard** gets a 0.48-second frontal guard. A successful guard refreshes **3** and guarantees the earned counter in reach. Dodging a boss sweep or smash gives 2.25 seconds to rush from up to nine metres away.
+- **Duelist** attacks with left-click or **1**. Two connected cuts within 1.65 seconds unlock a free thrust that restores 22 stamina on hit, or a stronger sweep for 22 stamina. A regular sweep costs 31. Rolling costs 22. Deflect within 0.32 seconds of contact to refill stamina and unlock **3** Riposte.
+- **Tactician** slows time to 15% while holding **Space**. Use **Backspace** to undo an order. Switching targets cancels pending orders. **2** waits for a regular enemy's windup or a boss's sweep or smash, grants 30 rage and exposes the target for three seconds. **3** spends 30 rage or a parry. Try **Q → 3** to brace the next hit and turn it into rage while Interrupt recharges.
 
 ## Controls
 
-| Key | Action |
+| Input | Action |
 |---|---|
-| Enter | Begin, resume or fight again |
-| WASD | Move and strafe |
-| Drag / wheel | Turn the camera and zoom |
-| Tab | Select or cycle targets. Vanguard and Duelist cycle back to assisted targeting after the last enemy. |
-| Click an enemy | Select it. In Duelist use right-click to select and left-click to attack. |
-| Shift | Roll in the movement direction. Without movement, roll back from a target in front of you. Original field rules keep the forward roll. |
-| M | Toggle combat sound |
-| Esc | Pause or resume |
-| R / V | Reset the round or go to the next mode. Both return to setup. |
+| **1** | Toggle auto-attacks. In Duelist, make a single cut. |
+| **WASD** · drag · wheel | Move, turn the camera, zoom |
+| **Tab** or click a nameplate | Select or cycle targets. In Duelist, right-click an enemy to lock. |
+| **Shift** | Roll in the movement direction. Without input, roll back from a target in front. Original keeps the field forward roll. |
+| **Esc** · **Enter** | Pause or resume, confirm a choice or advance a wave |
+| **R** · **V** | Restart the current wave, switch to the next mode |
+| **C** in setup · **M** | Compare results, toggle sound |
 
-## Comparing rounds
+## What stays equal
 
-Try the original rules and each mode with starter gear against the Brute alone. Repeat with **Champion Brute** for a longer fight with more dangerous hits. Toggle **Starter gear** to equip Warden’s mail, or **Brute alone** to add a level 10 sword bandit and test switching targets.
+Each wave starts with a level 15 Warrior at full health and stamina, with a sword, shield, starter gear and 20 rage. Duelist spends stamina. The spawn schedule, enemy stats, boss tells and starting positions stay the same between modes. Each fighter gets a repeatable sequence of combat rolls. Timing, movement and changing which attacks connect can change how those rolls are used. The arena uses the packaged balance and fixed abilities. Custom trees and saved balance overrides stay in the main game.
 
-The table shows the latest completed round per mode for the selected gear, opponents and Champion setting. Time uses the combat clock, so planning time counts at 15%. Enemy HP combines surviving enemies. Best hit is the largest single damage event. Guards count successful active defenses. Heavies avoided include interrupted sweeps and smashes, and those that dealt no damage.
+**Veteran** increases enemy HP by 18% and damage by 36%. **Compare runs** shows the latest attempt for each mode and wave at the selected difficulty. Wins show combat time and remaining Warrior HP. Losses show remaining enemy HP, including scheduled reinforcements. Hover a result for the biggest hit and elapsed play time. Tactician's planning advances the combat clock at 15%. Each mode counts its own signature action, so compare those counts within the mode.
 
-Rolls vary. Try each fight a few times. After a loss, ask yourself what you would do differently. After a win, notice which mode you want to play again.
+## Updating the arena
+
+The page loads local scripts directly. [combat.js](../arena/combat.js) owns the rules, [play.js](../arena/play.js) runs the interface and game loop, and [court.js](../arena/court.js) draws the arena and handles sound. The main game retains a map link and a redirect for older `?duel` bookmarks.
+
+[tools/arena.cjs](../tools/arena.cjs) extracts the field renderer, actors and relevant rules from `index.html` into the offline snapshot `arena/field.js`. After changing those shared sections, run `node tools/arena.cjs` to refresh it. Verify with `node tools/arena.cjs --check` and `node --test tests/stonegrave.test.cjs`.

@@ -2,8 +2,82 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Stonegrave Combat Trial</title>
-  <meta http-equiv="refresh" content="0;url=index.html?duel">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stonegrave Arena • Aldmere</title>
+  <link rel="stylesheet" href="arena/court.css">
 </head>
-<body><a href="index.html?duel">Enter Stonegrave Court</a></body>
+<body>
+  <canvas id="court" tabindex="0" aria-label="Stonegrave Arena"></canvas>
+  <div id="vignette"></div><div id="pulse"></div>
+  <div id="plates"></div><div id="floaters"></div>
+  <button id="sound" aria-pressed="true" title="Toggle sound with M">Sound on · M</button>
+
+  <main id="setup" hidden>
+    <div class="crest eyebrow"><i></i>Aldmere <b>◆</b> Combat trials</div>
+    <h1>Stonegrave Arena</h1>
+    <p class="lead">One Warrior. Three waves. Choose what you want to control.</p>
+    <nav id="modes" aria-label="Combat modes"></nav>
+    <div id="baseline">
+      <button id="field">Original field kit</button>
+      <span>Same opponents, regular Warrior abilities</span>
+    </div>
+    <section id="guide">
+      <div class="eyebrow" id="style"></div><h2 id="objective"></h2>
+      <div id="moves"></div>
+    </section>
+    <div id="decisions">
+      <div class="row"><span class="eyebrow">Start at wave</span>
+        <div id="difficulty"><button id="normal">Standard</button><button id="hard">Veteran</button></div>
+      </div>
+      <div id="routes"></div>
+      <p id="rules"></p>
+      <div class="row">
+        <button id="start" class="gold">Enter arena <kbd>Enter</kbd></button>
+        <button id="compare">Compare runs <kbd>C</kbd></button>
+      </div>
+    </div>
+  </main>
+
+  <div id="fight" hidden>
+    <header>
+      <div class="unit">
+        <div class="row"><strong id="player"></strong><small>Warrior · 15</small></div>
+        <div class="bar"><i id="hp"></i></div>
+        <div class="row"><span id="health"></span><span id="power"></span></div>
+        <div class="meter"><i id="resource"></i></div>
+      </div>
+      <button id="pause"><b id="stage"></b><span id="clock"></span></button>
+      <div class="unit foe">
+        <div class="row"><strong id="enemy"></strong><small id="range"></small></div>
+        <div class="bar"><i id="enemyBar"></i></div>
+        <div class="row"><span id="enemyHP"></span><span id="focus"></span></div>
+        <div class="meter"><i id="tempo"></i></div>
+      </div>
+    </header>
+    <div id="alert" hidden><span></span><i></i></div>
+    <div id="incoming" hidden></div>
+    <footer>
+      <div id="flow"></div>
+      <div id="hint"></div>
+      <div id="keys"></div>
+      <div class="keyline" id="help"></div>
+    </footer>
+  </div>
+
+  <dialog id="panel">
+    <div class="eyebrow" id="kicker"></div>
+    <h2 id="headline"></h2>
+    <div id="summary"></div>
+    <div id="board"></div>
+    <p id="advice"></p>
+    <div class="choices" id="choices"></div>
+    <div class="keyline" id="shortcuts"></div>
+  </dialog>
+  <p id="boot">Preparing Stonegrave Arena…</p>
+  <noscript>Enable JavaScript to enter the arena.</noscript>
+  <script src="arena/field.js"></script>
+  <script src="arena/combat.js"></script>
+  <script src="arena/court.js"></script>
+  <script src="arena/play.js"></script>
+</body>
 </html>

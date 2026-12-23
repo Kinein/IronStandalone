@@ -4,26 +4,21 @@ const path = require("node:path");
 const test = require("node:test");
 const vm = require("node:vm");
 
-const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
-const body = html.match(/<script type="module">([\s\S]*?)<\/script>/)[1];
-const runtime = new vm.Script(body.slice(0, body.indexOf("function boot(){")) + `
-  registerFieldData();
-  globalThis.api={StonegraveTrial, Mob:ar, Combat:xl, modes:duelModes, get family(){return family;}};
-`);
+const read=name=>fs.readFileSync(path.join(__dirname,"..",name),"utf8");
+const ctx=vm.createContext({console});
+for(const file of ["field","combat","court"]){
+  const filename="arena/"+file+".js";
+  new vm.Script(read(filename),{filename}).runInContext(ctx);
+}
+const api=vm.runInContext("Stonegrave",ctx);
 
-function fight(mode, armored=false, extra=false) {
-  // The actual shipped combat loop, with no DOM, storage, or family.
-  const context = vm.createContext({console, trialBalance:null, Math:Object.create(Math)});
-  runtime.runInContext(context);
-  const api=context.api;
-  const g=api.StonegraveTrial.create();
-  g.reset(mode,armored,extra);
-  const p=g.player, m=g.brute;
-  g.camera.position.set(0,4,-10);
-  g.camera.lookAt(0,1,1);
-  g.camera.updateMatrixWorld();
-  // Avoid incidental criticals, passive parries, misses and dodges.
-  context.Math.random=()=>.5;
+function fight(mode,index=2) {
+  const g=api.Arena.create();
+  g.reset(mode,index);
+  const p=g.player,m=g.mobs[0];
+  g.camera.position.set(0,4,-10);g.camera.lookAt(0,1,1);g.camera.updateMatrixWorld();
+  const math={random:()=>.5};
+  for(const actor of [p,...g.mobs])actor.roll=()=>math.random();
   const tick=(frames,input={})=>{for(let i=0;i<frames;i++)g.step(1/60,input);};
   function inReach(){
     p.placeAt(0,2,0);
@@ -33,56 +28,105 @@ function fight(mode, armored=false, extra=false) {
     inReach();m.attacks=3;tick(1);
     assert.equal(m.attacks,4);
   }
-  return {api,g,p,m,tick,inReach,heavy,math:context.Math};
+  return {api,g,p,m,tick,inReach,heavy,math};
 }
 
-test("all modes use the same arena, stats and weapons with no family or rewards",()=>{
-  const {g,api}=fight("classic");
-  const snapshots=[];
-  for(const mode of Object.keys(api.modes)){
-    g.reset(mode);
-    const p=g.player,m=g.brute;
-    snapshots.push([p.level,p.hp,p.dmgMin,p.dmgMax,p.gear.mh,p.gear.oh,p.pos.z,m.level,m.hp,m.dmg,m.pos.z]);
-    assert.deepEqual(snapshots.at(-1),snapshots[0]);
-    assert.equal(p.wake,0);
-    assert.equal(p.target===m,mode!=="classic");
-    m.die(p);g.step(1/60);
-    assert.ok(g.finished);assert.equal(p.xp,0);
+test("the arena runs from its own page and the overworld contains no trial implementation",()=>{
+  const game=read("index.html"),page=read("combat-trial.html");
+  assert.doesNotMatch(game,/BEGIN STONEGRAVE TRIAL|class StonegraveTrial|startStonegrave\(|duelModes/);
+  assert.match(game,/href="combat-trial.html"/);
+  assert.doesNotMatch(page,/http-equiv="refresh"|index.html\?duel/);
+  for(const f of ["field","combat","court","play"]){
+    assert.ok(page.includes('src="arena/'+f+'.js"'));
+    assert.doesNotMatch(read("arena/"+f+".js"),/localStorage\.|indexedDB\./);
   }
-  assert.equal(g.results.size,4);
-  g.reset("classic",true,true);
-  assert.ok(g.player.hp>snapshots[0][1]);assert.equal(g.mobs.length,2);
-  assert.equal(g.results.has(g.resultKey("classic")),false);
-  g.player.die(g.brute);g.step(1/60);
-  assert.equal(g.results.get(g.resultKey("classic")).win,false);
-  assert.equal(api.family,undefined);
 });
 
-test("Classic keeps field auto swings, statistical parry and the original fourth attack",()=>{
-  const {api,g,m,p,heavy,tick,math}=fight("classic");
-  assert.equal(m.constructor,api.Mob);assert.equal(g.combat.constructor,api.Combat);
-  g.action("brace");assert.equal(g.bracing(),false);
-  g.action("attack");assert.ok(p.autoAttack);
-  heavy();assert.equal(m.anim.action.name,"h2H_chop");assert.equal(m.smash,undefined);
-  tick(48);assert.ok(p.hp<p.maxHp);assert.ok(m.hp<m.maxHp);
-  tick(30); // Recover from the heavy stagger before testing the counter.
-  let i=0;math.random=()=>[.5,.01][i++]??.5;
-  g.combat.melee(m,p,{});
-  assert.ok(p.parryUntil>g.time);
-  g.action("retaliate");assert.equal(p.parryUntil,0);
+test("gear, spawns and random streams are identical in all rulesets",()=>{
+  const {g}=fight("classic");
+  for(const veteran of [false,true])for(const index of [0,1,2]){
+    let baseline;
+    for(const mode of Object.keys(api.modes)){
+      g.reset(mode,index,veteran);
+      const p=g.player;
+      const snapshot=[p.hp,p.stam,p.mana,p.gear.mh,p.gear.oh,p.rollDamage(),g.remainingHP(),
+        g.mobs.map(m=>[m.name,m.hp,m.dmg,m.pos.x,m.pos.z,m.roll()]),g.arrivals];
+      baseline??=snapshot;
+      assert.deepEqual(snapshot,baseline);
+      assert.equal(p.wake,0);assert.equal(p.xp,0);
+      assert.equal(p.hp,p.maxHp);assert.equal(p.mana,20);
+    }
+  }
+});
+
+test("an empty court waits for reinforcements, and results stay separate by mode, wave and difficulty",()=>{
+  const {g,p,tick}=fight("classic",0);
+  assert.equal(g.mobs.length,2);
+  const kill=()=>g.mobs.filter(m=>!m.dead).forEach(m=>m.die(p));
+  kill();tick(239);assert.ok(!g.finished);assert.equal(g.mobs.length,2);
+  tick(1);assert.equal(g.mobs.length,3);assert.equal(p.target,g.mobs[2]);
+  kill();tick(180);assert.equal(g.mobs.length,4);assert.ok(!g.finished);
+  kill();tick(1);assert.ok(g.finished);assert.equal(p.xp,0);
+  assert.equal(g.results.get(g.resultKey()).win,true);
+  g.reset("classic",0,true);assert.ok(!g.results.has(g.resultKey()));
+  g.player.die(g.mobs[0]);tick(1);
+  assert.equal(g.results.get(g.resultKey()).left,g.totalHP);
+  g.reset("field",0);assert.ok(!g.results.has(g.resultKey()));
+  g.reset("classic",1);assert.ok(!g.results.has(g.resultKey()));
+  assert.equal(g.results.size,2);
+});
+
+test("the Warden's damage shield follows its living wolves, including late arrivals",()=>{
+  const {g,p,m,tick}=fight("classic",1);
+  const hit=()=>g.combat.damage(p,m,100,{melee:true,school:"phys"});
+  hit();assert.equal(m.maxHp-m.hp,100);
+  tick(210);assert.equal(g.protectedBy().length,1);
+  hit();assert.equal(m.maxHp-m.hp,135);
+  g.action("focus");assert.equal(p.target.typeId,"wolf");
+  p.target.die(p);tick(1);assert.equal(p.target,m);hit();
+  assert.equal(m.maxHp-m.hp,235);
+  tick(329);assert.equal(g.protectedBy().length,1);
+  const hp=m.hp;hit();assert.equal(hp-m.hp,35);
+});
+
+test("the bosses share tells across modes and only the Brute uses the directional fourth blow",()=>{
+  const {g,tick}=fight("field");
+  for(const mode of Object.keys(api.modes))for(const index of [1,2]){
+    g.reset(mode,index);
+    g.player.placeAt(0,2,0);g.boss.attacks=3;g.boss.swingTimer=0;tick(1);
+    assert.ok(g.boss.smash);assert.equal(!!g.boss.smash.sweep,index===1);
+    assert.equal(g.heavyCount,1);
+  }
+});
+
+test("Classic trades rage for a wall and earns counters while Original retains passive parry",()=>{
+  const {g,p,m,tick,inReach}=fight("classic");
+  inReach();
+  const hit=()=>g.combat.damage(g.player,g.boss,10,{melee:true,school:"phys"});
+  hit();hit();assert.ok(!(p.parryUntil>g.time));
+  p.cd.retaliate=8;hit();
+  assert.ok(p.parryUntil>g.time);assert.equal(p.cd.retaliate,0);
+  p.mana=24;g.action("brace");assert.equal(g.wallUntil,0);
+  p.mana=25;g.action("brace");assert.equal(p.mana,0);assert.equal(g.wallUntil,3.2);
+  g.combat.melee(m,p,{});assert.equal(g.guards,1);assert.ok(p.maxHp-p.hp<15);
+  g.reset("field",2);hit();hit();hit();assert.ok(!(g.player.parryUntil>g.time));
+  g.player.mana=30;g.action("brace");assert.equal(g.player.mana,30);
+  g.player.placeAt(0,2,0);g.focus(g.boss);
+  let i=0;g.boss.roll=()=>[.5,.01][i++]??.5;
+  g.combat.melee(g.boss,g.player,{});assert.ok(g.player.parryUntil>g.time);
+  g.action("retaliate");assert.equal(g.player.parryUntil,0);tick(1);
 });
 
 test("camera assist prefers the centered threat, keeps a lock and drops a dead target",()=>{
-  const {g,p,m}=fight("vanguard",false,true);
-  const bandit=g.mobs[1];
+  const {g,p,m}=fight("vanguard",0);
+  const wolf=g.mobs[1];
   assert.equal(p.target,m);
-  g.yaw=-.48;g.aim();assert.equal(p.target,bandit);
-  g.action("focus");g.yaw=0;g.aim();assert.ok(g.locked);assert.equal(p.target,bandit);
-  g.action("focus");assert.equal(g.locked,false);assert.equal(p.target,m);
-  g.yaw=Math.PI;g.aim();assert.equal(p.target,null);
+  g.yaw=.43;g.aim();assert.equal(p.target,wolf);
+  g.focus(wolf);g.yaw=-.48;g.aim();assert.equal(p.target,wolf);
+  g.action("focus");assert.equal(p.target,m);
+  m.die(p);g.aim();assert.equal(p.target,wolf);assert.equal(g.locked,false);
+  g.lookingAway=true;g.yaw=Math.PI;g.aim();assert.equal(p.target,null);
   g.action("attack");assert.equal(p.autoAttack,false);
-  g.focus(m);g.yaw=-.48;m.die(p);g.aim();
-  assert.equal(p.target,bandit);assert.equal(g.locked,false);
 });
 
 test("smash follows early movement, commits, then plants the maul for a two-second opening",()=>{
@@ -147,24 +191,6 @@ test("Tactician can interrupt during windup and spend rage during the opening",(
   assert.ok(p.mana>rage);assert.ok(p.maxHp-p.hp<20);
 });
 
-test("Classic earns a counter and a burst of speed while original rules stay separate",()=>{
-  const {g,p,m,tick}=fight("classic");
-  const hit=()=>g.combat.damage(g.player,g.brute,10,{melee:true,school:"phys"});
-  hit();hit();assert.ok(!(p.parryUntil>g.time));
-  p.cd.retaliate=8;hit();
-  assert.ok(p.parryUntil>g.time);assert.equal(p.cd.retaliate,0);
-  p.mana=30;g.action("brace");assert.equal(p.mana,0);assert.equal(g.rallyUntil,6);
-  p.swingTimer=1;tick(20);assert.ok(p.swingTimer<.5);
-  m.die(p);tick(1);assert.equal(g.results.get(g.resultKey("classic")).highest,10);
-  g.reset("classic",false,false,false,true);
-  hit();hit();hit();assert.ok(!(g.player.parryUntil>g.time));
-  g.player.mana=30;g.action("brace");assert.equal(g.player.mana,30);
-  g.brute.die(g.player);tick(1);assert.ok(g.results.has(g.resultKey("field")));
-  g.reset("classic",false,false,true);
-  assert.ok(g.brute.maxHp>m.maxHp);assert.ok(g.brute.dmg>m.dmg);
-  assert.equal(g.results.has(g.resultKey("classic")),false);
-});
-
 test("automatic footwork closes only small gaps and yields to danger or movement",()=>{
   const {g,p,m}=fight("vanguard");
   g.action("attack");
@@ -205,7 +231,7 @@ test("Duelist can finish two cuts with a free thrust or a discounted heavy sweep
     const hp=m.hp;
     p.stam=22;g.action(finish);assert.equal(p.stam,finish==="strike"?0:22);
     tick(42);assert.equal(g.chain,0);assert.ok(m.hp<hp);
-    if(finish==="strike")assert.ok(m.hp<hp-80);
+    if(finish==="strike")assert.ok(m.hp<hp-70);
     else assert.ok(p.stam>=44);
   }
 });
@@ -223,7 +249,7 @@ test("Tactician plans an interrupt that funds Punish from zero rage",()=>{
 });
 
 test("a change of target cancels pending tactical orders",()=>{
-  const {g,p,m,tick}=fight("tactician",false,true);
+  const {g,p,m,tick}=fight("tactician",0);
   g.planning=true;g.action("strike");g.action("retaliate");g.planning=false;
   tick(1);assert.equal(g.orders.length,2);
   g.action("focus");tick(1);assert.notEqual(p.target,m);assert.equal(g.orders.length,0);
@@ -242,11 +268,65 @@ test("a planned Brace waits for the windup and pays for the next order",()=>{
 
 test("switching rules clears unfinished moves and the previous opening",()=>{
   const {g,tick,inReach}=fight("duelist");
-  inReach();g.brute.swingTimer=20;
+  inReach();g.boss.swingTimer=20;
   g.action("attack");tick(25);g.action("attack");
   assert.equal(g.chain,1);assert.equal(g.buffered,"attack");
-  g.reset("tactician");assert.equal(g.chain,0);assert.equal(g.buffered,null);
-  g.planning=true;g.action("strike");g.action("retaliate");g.reset("vanguard");
+  g.reset("tactician",2);assert.equal(g.chain,0);assert.equal(g.buffered,null);
+  g.planning=true;g.action("strike");g.action("retaliate");g.reset("vanguard",2);
   assert.equal(g.orders.length,0);assert.equal(g.planning,false);
-  tick(5);assert.equal(g.player.hp,g.player.maxHp);assert.equal(g.brute.hp,g.brute.maxHp);
+  tick(5);assert.equal(g.player.hp,g.player.maxHp);assert.equal(g.boss.hp,g.boss.maxHp);
+});
+
+test("Tactician can interrupt a regular enemy and splash the second with Punish",()=>{
+  const {g,m,p,tick}=fight("tactician",0);
+  const wolf=g.mobs[1];
+  m.pos.set(0,0,4);wolf.pos.set(1.6,0,4);wolf.swingTimer=20;
+  p.placeAt(0,2,0);m.swingTimer=0;p.mana=0;
+  g.planning=true;g.action("strike");g.action("retaliate");tick(6);
+  assert.ok(g.elapsed>g.time*6);assert.equal(g.orders.length,2);
+  g.planning=false;tick(60);
+  assert.ok(m.hp<m.maxHp);assert.ok(wolf.hp<wolf.maxHp);
+  assert.equal(g.orders.length,0);assert.equal(g.interrupts,1);
+});
+
+test("in Standard, all four kits can clear the same Brute wave with their own tools",()=>{
+  // Exercise actual reach, animation, stamina and cooldowns. React about
+  // five times a second and never set HP, damage or random numbers.
+  const g=api.Arena.create();
+  for(const mode of ["classic","vanguard","duelist","tactician"]){
+    g.reset(mode,2);
+    const p=g.player;
+    if(!g.manual)g.action("attack");
+    for(let frame=0;frame<60*60&&!g.finished;frame++){
+      const m=p.target;
+      let distance=Infinity;
+      if(m){
+        const x=m.pos.x-p.pos.x,z=m.pos.z-p.pos.z;
+        distance=Math.hypot(x,z);
+        const delta=Math.atan2(x,z)-g.yaw;
+        g.yaw+=Math.atan2(Math.sin(delta),Math.cos(delta))*.15;
+      }
+      if(frame%13===2&&m){
+        const near=distance<=p.attackRange(m)+.1;
+        const a=g.boss.smash,heavy=a&&!a.fired;
+        if(g.tactical){
+          if(!g.orders.length&&!p.cd.strike){
+            g.planning=true;g.action("strike");g.action("retaliate");g.planning=false;
+          }else if(!g.orders.length&&near&&(p.mana>=30||p.parryUntil>g.time)&&!p.cd.retaliate)g.action("retaliate");
+        }else{
+          if(heavy&&!p.cd.brace&&(mode==="classic"?p.mana>=25:a.impact-a.t<(g.manual?.31:.46)))g.action("brace");
+          if(near){
+            if(p.parryUntil>g.time&&!p.cd.retaliate)g.action("retaliate");
+            else if(g.manual){
+              if(!p.cd.cut)g.action(g.chain===2&&p.stam>=33?"strike":"attack");
+            }else if(p.mana>=20&&!p.cd.strike)g.action("strike");
+          }
+        }
+      }
+      g.step(1/60,{rmb:true,fwd:!!m&&distance>p.attackRange(m)-.12});
+    }
+    const result=g.results.get(g.resultKey());
+    assert.ok(result?.win,mode);assert.ok(result.skill>0,mode);
+    assert.equal(result.left,0);assert.equal(g.arrivals.length,0);
+  }
 });
