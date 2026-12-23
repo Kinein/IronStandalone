@@ -1,6 +1,6 @@
 (()=>{
 "use strict";
-const {Arena,modes,waves,windup,interruptible,orderNames,wallCost,braceWindow,braceCooldown}=Stonegrave;
+const {Arena,modes,waves,windup,interruptible,orderNames,wallCost,braceWindow,braceCooldown,bladeMoves}=Stonegrave;
 const {lo,wu,Lo,Ti,Si,Tt,gameSymbol,talentSymbols,warriorSkills,combatRules}=StonegraveField;
 const g=Arena.create(),$=id=>document.getElementById(id);
 const canvas=$("court"),panel=$("panel"),setup=$("setup"),fight=$("fight");
@@ -51,8 +51,12 @@ function camera(dt){
   // Keep an engaged opponent in frame during strafes. A deliberate look
   // takes priority, and free aim stays free when the player is idle.
   freeLook=Math.max(0,freeLook-dt);
+  if(g.semi&&running()){
+    const turn=Number(keys.has("ArrowLeft"))-Number(keys.has("ArrowRight"));
+    g.yaw=Si(g.yaw+turn*dt*2.7);
+  }
   const engaged=p.autoAttack||g.manual&&p.moving;
-  if((g.locked||engaged&&!freeLook)&&p.target&&!drag&&!p.dead){
+  if(!g.semi&&(g.locked||engaged&&!freeLook)&&p.target&&!drag&&!p.dead){
     const a=Math.atan2(p.target.pos.x-p.pos.x,p.target.pos.z-p.pos.z);
     const delta=Si(a-g.yaw);
     if(g.locked||!g.lookingAway)g.yaw=Si(g.yaw+delta*(1-Math.exp(-dt*(g.locked?10:6))));
@@ -95,7 +99,7 @@ function choose(mode=g.mode,index=g.index,veteran=g.veteran){
   const info=modes[mode];
   document.documentElement.style.setProperty("--accent",info.color);
   for(const id of variants)tabs[id].setAttribute("aria-pressed",id===mode);
-  text("style",info.style);text("objective",info.objective);
+  text("style",info.style+(g.semi?(g.autoSwing?" · Auto on":" · Auto off"):""));text("objective",info.objective);
   $("moves").replaceChildren(...info.moves.flatMap(([k,line])=>[el("kbd",k),el("span",line)]));
   $("normal").setAttribute("aria-pressed",!veteran);
   $("hard").setAttribute("aria-pressed",veteran);
@@ -103,8 +107,12 @@ function choose(mode=g.mode,index=g.index,veteran=g.veteran){
   text("rules",veteran?"Enemies gain 18% HP and 36% damage. You recover fully each wave.":"Same gear and enemy rolls across modes. You recover fully each wave.");
   text("player",info.name);
   text("stage",romans[index]+" · "+waves[index].short+"  ·  Pause");
-  ids.forEach((id,i)=>{slots[id].hidden=!info.actions[i];});
-  $("help").innerHTML=keyLine([["WASD","Move"],["Drag","Camera"],["Tab","Target"],...(g.tactical?[["Space","Plan"]]:[]),["Esc","Pause"],["R","Retry"],["V","Mode"]]);
+  ids.forEach((id,i)=>{
+    const b=slots[id];b.hidden=!info.actions[i];
+    const icon=(g.semi?["edge","strike","charge","whirl","guard"]:["edge","strike","retaliate","whirl","guard"])[i];
+    b.firstChild.replaceWith(gameSymbol(talentSymbols[icon]));
+  });
+  $("help").innerHTML=keyLine([["WASD","Move"],[g.semi?"Drag / ← →":"Drag",g.semi?"Aim":"Camera"],["Tab",g.semi?"Face foe":"Target"],...(g.semi?[["Click","Swing"]]:[]),...(g.tactical?[["Space","Plan"]]:[]),["Esc","Pause"],["R","Retry"],["V","Mode"]]);
   camera(0);canvas.focus();
 }
 function start(){
@@ -169,9 +177,9 @@ function show(next){
   if(!panel.open)panel.showModal();primary.focus();
 }
 for(const [id,mode] of Object.entries(modes)){
-  const b=tabs[id]=id==="field"?$("field"):el("button","");
+  const b=tabs[id]=el("button","");
+  b.id=id;
   b.onclick=()=>choose(id);
-  if(id==="field")continue;
   b.style.setProperty("--tint",mode.color);
   b.append(gameSymbol(talentSymbols[mode.icon]),el("strong",mode.name),el("small",mode.kind));
   $("modes").append(b);
@@ -183,8 +191,7 @@ waves.forEach((w,i)=>{
 });
 ids.forEach((id,i)=>{
   const b=slots[id]=button("",()=>{if(running())activate(id);canvas.focus();});
-  const icon=["edge","strike","retaliate","whirl","guard"][i];
-  b.append(gameSymbol(talentSymbols[icon]),el("kbd",["1","2","3","Shift","Q"][i]),el("span",""),el("small",""));
+  b.append(el("span",""),el("kbd",["1","2","3","Shift","Q"][i]),el("span",""),el("small",""));
   $("keys").append(b);
 });
 $("normal").onclick=()=>choose(g.mode,g.index,false);
@@ -236,9 +243,9 @@ function labels(links){
 function hud(){
   if(!running())return;
   const p=g.player,m=p.target,info=modes[g.mode],boss=g.boss,a=boss?.smash;
-  const d=m?Ti(p.pos,m.pos):Infinity,near=m&&d<=p.attackRange(m);
+  const d=m?Ti(p.pos,m.pos):Infinity,near=g.semi?g.semi.inReach(m):m&&d<=p.attackRange(m);
   const target=m??g.closest(),warn=windup(target);
-  const auto=p.autoAttack,opportunity=p.parryUntil>g.time&&!p.cd.retaliate;
+  const auto=g.semi?g.autoSwing:p.autoAttack,opportunity=!g.semi&&p.parryUntil>g.time&&!p.cd.retaliate;
   const urgent=a&&!a.fired?boss:target;
   const links=g.protectedBy();
   const next=g.arrivals[0],arriving=next&&next.time-g.time<2.5;
@@ -247,7 +254,7 @@ function hud(){
   text("enemy",target?.name??"Reinforcements");
   text("range",target?Ti(p.pos,target.pos).toFixed(1)+" m":"");
   text("enemyHP",target?Math.ceil(target.hp)+" / "+target.maxHp+" HP":"");
-  text("focus",!m?"No target":g.locked?"Locked":"Assisted");
+  text("focus",g.semi?(!target?"Waiting":!m?"Outside arc":near?"In reach":"Out of reach"):!m?"No target":g.locked?"Locked":"Assisted");
   const count=left();
   text("clock",clock(g.time)+"   ·   "+count+(count===1?" enemy left":" enemies left"));
   $("hp").style.width=p.hp/p.maxHp*100+"%";
@@ -272,14 +279,22 @@ function hud(){
     if(b.lastChild.textContent!==delay)b.lastChild.textContent=delay;
     if(label.textContent!==name)label.textContent=name;
   }
-  const sweepCost=combo?22:31;
-  slot("attack",combo?"Thrust":info.actions[0],g.manual?(combo?"+22 stamina":"14 stamina"):auto?"Active":"Start",g.manual?p.cd.cut:0,.52,combo||auto,g.manual&&!combo&&p.stam<14);
-  slot("strike",combo?"Finisher":info.actions[1],g.manual?sweepCost+" stamina":g.tactical?"On windup":"20 rage",g.manual?p.cd.cut:p.cd.strike,g.manual?1.12:g.tactical?5:warriorSkills.strike.cd,
-    g.manual?combo:g.tactical?canCancel:p.mana>=20,g.manual?p.stam<sweepCost:g.tactical?!canCancel:p.mana<20);
-  slot("retaliate",rush?"Rush":info.actions[2],rush?(g.returnUntil-g.time).toFixed(1)+" s":opportunity?counter:g.tactical?"30 rage":g.mode==="classic"?"3 hits / parry":"On parry",
-    rush?0:p.cd.retaliate,g.tactical?3.4:10,rush||opportunity||g.tactical&&exposed,!rush&&!opportunity&&(!g.tactical||p.mana<30));
+  if(g.semi){
+    slot("attack","Auto-swing",auto?"On":"Off",0,1,auto,false);
+    for(const [id,move,label] of [["strike","sweep","Sweep"],["retaliate","thrust","Thrust"]]){
+      const spec=bladeMoves[move],ready=g.semi.pick(spec,g.yaw);
+      slot(id,label,g.semi.pending===move?"Queued":spec.cost+" rage",p.cd[move],spec.cd,!!ready,p.mana<spec.cost);
+    }
+  }else{
+    const sweepCost=combo?22:31;
+    slot("attack",combo?"Thrust":info.actions[0],g.manual?(combo?"+22 stamina":"14 stamina"):auto?"Active":"Start",g.manual?p.cd.cut:0,.52,combo||auto,g.manual&&!combo&&p.stam<14);
+    slot("strike",combo?"Finisher":info.actions[1],g.manual?sweepCost+" stamina":g.tactical?"On windup":"20 rage",g.manual?p.cd.cut:p.cd.strike,g.manual?1.12:g.tactical?5:warriorSkills.strike.cd,
+      g.manual?combo:g.tactical?canCancel:p.mana>=20,g.manual?p.stam<sweepCost:g.tactical?!canCancel:p.mana<20);
+    slot("retaliate",rush?"Rush":info.actions[2],rush?(g.returnUntil-g.time).toFixed(1)+" s":opportunity?counter:g.tactical?"30 rage":g.mode==="classic"?"3 hits / parry":"On parry",
+      rush?0:p.cd.retaliate,g.tactical?3.4:10,rush||opportunity||g.tactical&&exposed,!rush&&!opportunity&&(!g.tactical||p.mana<30));
+  }
   slot("roll","Roll",g.manual?"22 stamina":"Ready",p.cd.roll,g.manual?1.05:combatRules.rollCd,false,g.manual&&p.stam<22);
-  if(g.mode==="classic")slot("brace","Shield wall",wall?"Raised":"25 rage",wall?0:p.cd.brace,6,wall||p.mana>=wallCost,!wall&&p.mana<wallCost);
+  if(g.mode==="classic"||g.semi)slot("brace","Shield wall",wall?"Raised":"25 rage",wall?0:p.cd.brace,6,wall||p.mana>=wallCost,!wall&&p.mana<wallCost);
   else slot("brace",info.actions[4],g.bracing()?"Raised":"Ready",g.bracing()?0:p.cd.brace,g.tactical?5:g.manual?1.35:braceCooldown,g.bracing());
   let cue="",fraction=1,tint="#95ffdf";
   const incoming=windup(urgent);
@@ -291,6 +306,9 @@ function hud(){
     let advice=heavy?(a.sweep?"Leave the circle":a.locked?"Sidestep":"Wait for red"):"Incoming";
     if(heavy&&a.locked&&!urgent.inArc(p))advice="Clear of the blow";
     else if(g.bracing()||wall)advice="Shield raised";
+    else if(g.semi){
+      if(!p.cd.brace&&p.mana>=wallCost&&heavy)advice="Q · Shield wall";
+    }
     else if(g.tactical&&urgent===m&&canCancel&&!p.cd.strike&&d<=p.attackRange(m)+.35)advice="2 · Interrupt";
     else if(!g.original&&blockable&&!p.cd.brace){
       if(g.mode==="classic"&&p.mana>=wallCost)advice="Q · Shield wall";
@@ -310,6 +328,27 @@ function hud(){
     alert.lastChild.style.width=Tt(fraction,0,1)*100+"%";
   }
   let flow=info.kind,tip="";
+  if(g.semi){
+    const swinging=g.semi.committed;
+    const state=swinging?({cut:"Swinging",sweep:"Sweeping",thrust:"Thrusting"})[swinging.id]:
+      !m?"Free aim":near?"In reach":"Out of reach";
+    const delay=Math.max(p.swingTimer,p.gcd);
+    flow=wall?"Shield wall · "+(g.wallUntil-g.time).toFixed(1)+" s":
+      (auto?"Auto on":"Auto off")+"   ·   "+state+(delay>0?"   ·   "+delay.toFixed(1)+" s":"");
+    if(g.semi.pending)tip=g.semi.pending==="thrust"?"Thrust queued":"Sweep queued";
+    else if(!m)tip=target?"Drag to aim or press Tab to face a foe":"Watch for reinforcements";
+    else if(links.length&&m===boss)tip="Tab · Face the wolf to break the ward";
+    else if(!auto)tip="Click to swing   ·   1 to turn auto-swing on";
+    else if(!p.cd.sweep&&p.mana>=20&&g.semi.sweepTargets(g.yaw).length>1)
+      tip="2 · Sweep the group";
+    else if(!near)tip=g.semi.pick(bladeMoves.thrust,g.yaw)&&p.mana>=30&&!p.cd.thrust?
+      "3 · Thrust can reach from here":"W · Bring the enemy into the blue arc";
+    else if(!p.cd.thrust&&p.mana>=30)tip="3 · Aim a thrust straight ahead";
+    else if(!p.cd.brace&&p.mana>=wallCost)tip="Q · Shield wall for 3.2 seconds";
+    else tip="Keep the enemy inside the arc";
+    text("flow",flow);text("hint",g.time<noticeUntil?notice:tip);
+    labels(links);return;
+  }
   if(g.tactical){
     flow=g.planning||g.orders.length?(g.planning?"Planning":"Orders")+"   ·   "+[0,1].map(i=>orderNames[g.orders[i]?.id]||"—").join("  ›  ")+"     ⌫ Undo":"Hold Space to plan two orders";
     if(!g.planning&&!g.orders.length&&m&&!windup(m)){
@@ -345,20 +384,23 @@ function hud(){
 
 function input(){
   return {fwd:keys.has("KeyW"),back:keys.has("KeyS"),strafeL:keys.has("KeyA"),strafeR:keys.has("KeyD"),
-    rmb:!!drag||g.manual||g.locked||g.player.autoAttack&&!freeLook};
+    rmb:!!drag||!!g.semi||g.manual||g.locked||g.player.autoAttack&&!freeLook};
 }
 function activate(id){
   if(id==="roll"){
     const move=input(),p=g.player;
     const forward=Number(move.fwd)-Number(move.back),side=Number(move.strafeL)-Number(move.strafeR);
-    if(p.rollT<0)p.moveDir.set(Math.sin(p.yaw)*forward+Math.cos(p.yaw)*side,0,Math.cos(p.yaw)*forward-Math.sin(p.yaw)*side);
+    const yaw=g.semi?g.yaw:p.yaw;
+    if(p.rollT<0)p.moveDir.set(Math.sin(yaw)*forward+Math.cos(yaw)*side,0,Math.cos(yaw)*forward-Math.sin(yaw)*side);
   }
+  if(g.semi&&id==="strike")id="sweep";
+  if(g.semi&&id==="retaliate")id="thrust";
   g.action(id);
 }
 window.addEventListener("keydown",event=>{
   if(event.altKey||event.metaKey||event.ctrlKey)return;
   const code=event.code;
-  if(running()&&["Tab","Space","Backspace"].includes(code))event.preventDefault();
+  if(running()&&["Tab","Space","Backspace","ArrowLeft","ArrowRight"].includes(code))event.preventDefault();
   if(event.repeat||phase==="settling")return;
   if(code==="KeyM")return $("sound").click();
   if(code==="KeyV")return nextMode();
@@ -404,7 +446,8 @@ canvas.onpointercancel=()=>{drag=null;};
 canvas.onpointerup=e=>{
   if(drag&&!drag.moved){
     const mob=g.pickMob(e.clientX,e.clientY);
-    if(g.manual&&e.button===0)g.action("attack");
+    if(g.semi&&e.button===0)g.action("cut");
+    else if(g.manual&&e.button===0)g.action("attack");
     else if(mob&&!mob.dead)g.focus(mob);
     else g.locked=false;
   }
@@ -438,6 +481,6 @@ function render(now){
   camera(0);fx.update(dt);combatText(dt);hud();renderer.render(g.scene,g.camera);
   requestAnimationFrame(render);
 }
-choose("classic",0,false);
+choose("semi",0,false);
 $("boot").hidden=true;requestAnimationFrame(render);
 })();

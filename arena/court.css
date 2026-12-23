@@ -31,14 +31,12 @@ body.playing #sound{top:126px}
 h1{font-size:clamp(39px,4.2vw,72px);letter-spacing:-.03em;margin:12px 0 6px;text-shadow:0 2px 9px #0006}
 .lead{font-size:clamp(14px,1.08vw,18px)}
 #modes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:clamp(14px,2.7vh,32px) 0 8px}
-#modes button{position:relative;text-align:left;padding:13px 10px 13px 66px;background-color:#0f1926e0}
+#modes button{position:relative;text-align:left;padding:10px 10px 10px 66px;background-color:#0f1926e0}
 #modes button[aria-pressed=true] strong{color:var(--accent)}
 #modes svg{position:absolute;left:16px;top:50%;transform:translateY(-50%);width:34px;color:var(--tint)}
 #modes strong{display:block;margin-bottom:3px}
 #modes small{color:#e1e6e9;font-size:14px}
-#baseline{display:flex;align-items:center;gap:12px;font-size:12px;color:var(--muted)}
-#field{padding:5px 12px}
-#guide{margin:clamp(15px,2.3vh,32px) 0 clamp(16px,3.8vh,44px);min-height:151px}
+#guide{margin:clamp(12px,1.9vh,30px) 0 clamp(16px,2.3vh,40px);min-height:151px}
 #style{color:var(--accent)}
 #objective{font-size:clamp(18px,1.48vw,25px);margin:7px 0 12px;line-height:1.24}
 #moves{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:6px 12px;font-size:14px}
@@ -138,7 +136,7 @@ dialog h2{font-size:clamp(26px,3vw,45px);margin:7px auto 13px}
 @media(max-width:780px){
   #setup{background:linear-gradient(90deg,#090f19f2,#091319ba)}
   #setup>*{width:100%}#sound{top:12px}.crest{font-size:10px;letter-spacing:1px}
-  #baseline{font-size:11px}#guide{min-height:0}#routes small{display:none}
+  #guide{min-height:0}#routes small{display:none}
   #decisions .row button{font-size:12px}#decisions kbd{display:none}
   #board button{font-size:11px}#board th{font-size:10px;letter-spacing:.1px}
   .keyline span{margin:0 4px}
@@ -159,7 +157,7 @@ dialog h2{font-size:clamp(26px,3vw,45px);margin:7px auto 13px}
   h1{font-size:34px;margin:6px 0}
   .lead{font-size:13px}
   #modes{gap:5px;margin:9px 0 6px}
-  #modes button{padding-block:7px}
+  #modes button{padding-block:5px}
   #guide{margin:10px 0;min-height:0}
   #objective{margin:4px 0 6px}
   #moves{gap:2px 10px}

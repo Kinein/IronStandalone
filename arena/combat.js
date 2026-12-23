@@ -10,18 +10,22 @@ const sweepWindup=1.05,sweepReach=4.4,chainWindow=1.65;
 const wallCost=25,wallTime=3.2,orderNames={strike:"Interrupt",retaliate:"Punish",brace:"Brace"};
 
 const modes={
-  classic:{name:"Classic",icon:"soldier",color:"#ffd091",kind:"Manage rage",
-    style:"Targeted · automatic swings",objective:"Spend rage on the pack or save it for the next blow.",
-    moves:[["1","Start swinging. Every third hit unlocks a free counter on 3."],["2","Spend 20 rage to Cleave nearby enemies."],["Q","Spend 25 rage to block 70% of damage for 3.2 seconds."]],
-    actions:["Attack","Cleave","Retaliate","Roll","Shield wall"],stat:"Hits reduced"},
-  vanguard:{name:"Vanguard",icon:"guard",color:"#8cf2d5",kind:"Time the counter",
-    style:"Assisted aim · automatic swings",objective:"Stay close and guard, or roll away and charge back in.",
-    moves:[["1","Start swinging. Use 2 to Cleave a group."],["Q","Guard just before contact, then hit 3 for a guaranteed counter."],["⇧","Roll out of a boss attack. Press 3 to rush back in."]],
-    actions:["Attack","Cleave","Counter","Roll","Guard"],stat:"Counters"},
+  semi:{name:"Semi-Duelist",icon:"charge",color:"#87dbff",kind:"Aim the automatic blade",
+    style:"Free aim · automatic swings · rage",objective:"Face the fight. Spend rage on a wide cut, a thrust or protection.",
+    moves:[["1","Toggle automatic swings. Drag to aim. Click to test your reach."],["2 / 3","Sweep a group for 20 rage or thrust straight ahead for 30."],["Q","Spend 25 rage to take 70% less damage for 3.2 seconds."]],
+    actions:["Auto-swing","Sweep","Thrust","Roll","Shield wall"],stat:"Rage spent"},
   duelist:{name:"Duelist",icon:"strike",color:"#ffab86",kind:"Aim each swing",
     style:"Manual swings · stamina",objective:"Commit to a heavy finish or keep enough stamina to escape.",
     moves:[["1","Click or tap twice in sword reach. Face your target."],["1 / 2","Finish with 1 to regain stamina or 2 to sweep the group."],["Q","Deflect at contact to refill stamina. Riposte with 3."]],
     actions:["Cut","Sweep","Riposte","Roll","Deflect"],stat:"Finishers"},
+  vanguard:{name:"Vanguard",icon:"guard",color:"#8cf2d5",kind:"Time the counter",
+    style:"Assisted aim · automatic swings",objective:"Stay close and guard, or roll away and charge back in.",
+    moves:[["1","Start swinging. Use 2 to Cleave a group."],["Q","Guard just before contact, then hit 3 for a guaranteed counter."],["⇧","Roll out of a boss attack. Press 3 to rush back in."]],
+    actions:["Attack","Cleave","Counter","Roll","Guard"],stat:"Counters"},
+  classic:{name:"Classic",icon:"soldier",color:"#ffd091",kind:"Manage rage",
+    style:"Targeted · automatic swings",objective:"Spend rage on the pack or save it for the next blow.",
+    moves:[["1","Start swinging. Every third hit unlocks a free counter on 3."],["2","Spend 20 rage to Cleave nearby enemies."],["Q","Spend 25 rage to block 70% of damage for 3.2 seconds."]],
+    actions:["Attack","Cleave","Retaliate","Roll","Shield wall"],stat:"Hits reduced"},
   tactician:{name:"Tactician",icon:"wizard",color:"#c8bbff",kind:"Plan two orders",
     style:"Targeted · slow time",objective:"Pick the most dangerous enemy and cancel its attack.",
     moves:[["1","Start swinging. Use Tab to select a threat."],["Space","Hold to slow time. Queue 2 then 3 and release to interrupt and punish."],["Q","Plan Q then 3 to absorb the next attack and turn it into rage."]],
@@ -54,6 +58,119 @@ const atPost=(row,index,veteran)=>{
 const plans=(index,veteran)=>waves[index].spawns.map((row,i)=>atPost(row,i,veteran));
 const windup=m=>m?.anim.action?.onImpact&&!m.anim.action.fired&&m.anim.action.impact!=null?m.anim.action:null;
 const interruptible=m=>m?.boss?m.smash&&!m.smash.fired:!!windup(m);
+
+// Half-angles in radians. A target's body radius extends the displayed
+// blade reach. The same geometry drives the guide, acquisition and contact.
+const bladeMoves={
+  cut:   {arc:.92,extra:.24,mult:1,cost:0},
+  sweep: {arc:1.43,extra:.62,mult:2.15,cost:20,cd:3.8,clip:"h1H_slash"},
+  thrust:{arc:.43,extra:1.22,mult:3.5,cost:30,cd:4.5,clip:"h1H_stab"}
+};
+
+class SemiDuelist{
+  constructor(game){
+    this.game=game;
+    this.player=game.player;
+    this.spent=0;
+    this.pending=null;
+    this.swing=null;
+    this.baseReach=this.player.attackRange({radius:0});
+    this.cadence=this.player.prof.speed*.62;
+  }
+  reach(move){return this.baseReach+move.extra;}
+  inReach(m,move=bladeMoves.cut){
+    return !!m&&!m.dead&&Ti(this.player.pos,m.pos)<=this.reach(move)+m.radius;
+  }
+  sweepTargets(yaw){
+    const facing={pos:this.player.pos,yaw},move=bladeMoves.sweep;
+    return this.game.mobs.filter(m=>this.inReach(m,move)&&fl(facing,m,move.arc));
+  }
+  // Prefer a reachable opponent, then the one closest to the sight line.
+  // Looking past a group releases it instead of rotating the camera back.
+  pick(move,yaw,allowDistant=false){
+    const p=this.player;
+    let best=null,score=Infinity;
+    for(const m of this.game.mobs){
+      if(m.dead)continue;
+      const bearing=Math.atan2(m.pos.x-p.pos.x,m.pos.z-p.pos.z);
+      const angle=Math.abs(Si(bearing-yaw));
+      if(angle>move.arc)continue;
+      const close=this.inReach(m,move);
+      if(!close&&!allowDistant)continue;
+      const cost=angle+Ti(p.pos,m.pos)*.015+(close?0:3);
+      if(cost<score){score=cost;best=m;}
+    }
+    return best;
+  }
+  aim(){
+    const g=this.game,m=this.pick(bladeMoves.cut,g.yaw,true);
+    if(m!==this.player.target)g.setTarget(m);
+  }
+  get committed(){
+    return this.swing&&this.swing.animation===this.player.anim.action&&!this.swing.animation.fired?this.swing:null;
+  }
+  action(id){
+    const g=this.game,p=this.player;
+    if(id==="attack"){
+      g.autoSwing=!g.autoSwing;
+      return;
+    }
+    if(id==="brace"){
+      if(g.shieldWall())this.spent+=wallCost;
+      return;
+    }
+    const move=bladeMoves[id];
+    if(!move||p.rollT>=0||p.busyT>0)return;
+    if(!move.cost){
+      if(!this.committed&&!this.pending&&p.swingTimer<=0)this.start(id);
+      return;
+    }
+    if(p.cd[id]>0)return g.error("Still recovering.");
+    if(p.mana<move.cost)return g.error("Requires "+move.cost+" rage.");
+    // A deliberate skill can follow an automatic cut without swallowing
+    // its contact. Rolling cancels this one queued press without a cost.
+    if(this.committed||p.gcd>0){
+      if(this.committed?.id==="cut"||p.gcd<=.25)this.pending=id;
+      return;
+    }
+    this.start(id);
+  }
+  start(id){
+    const g=this.game,p=this.player,move=bladeMoves[id],yaw=g.yaw;
+    const target=this.pick(move,yaw);
+    if(move.cost){
+      if(!p.spendPower(move.cost))return;
+      this.spent+=move.cost;
+      p.cd[id]=move.cd;p.gcd=.76;
+      p.swingTimer=Math.max(p.swingTimer,p.gcd);
+    }else{
+      // Manual and automatic cuts share one weapon clock, even on a miss.
+      p.swingTimer=this.cadence;
+    }
+    const clip=move.clip??p.prof.attacks[p.swingIdx++%p.prof.attacks.length];
+    const facing=target&&id==="cut"?Math.atan2(target.pos.x-p.pos.x,target.pos.z-p.pos.z):yaw;
+    const animation=p.anim.play(clip,{},()=>{
+      const victims=id==="sweep"?this.sweepTargets(yaw):
+        [this.pick(move,yaw)].filter(Boolean);
+      if(!victims.length){g.fct(p,"Wide","miss");return;}
+      for(const m of victims){
+        const damage=Math.round(p.rollDamage()*p.prof.mult*move.mult);
+        g.combat.damage(p,m,damage,{melee:true,school:"phys",heavy:!!move.cost,crit:p.roll()<p.crit});
+      }
+      if(move.cost)g.signal("finish",p);
+    });
+    this.swing={id,move,yaw,facing,animation};
+  }
+  step(){
+    const g=this.game,p=this.player;
+    if(p.busyT>0||p.rollT>=0||this.committed||p.gcd>0)return;
+    if(this.pending){
+      const id=this.pending;this.pending=null;
+      this.action(id);
+    }else if(g.autoSwing&&p.swingTimer<=0&&this.inReach(p.target))this.start("cut");
+  }
+}
+
 class Boss extends Mob{
   constructor(g,spec){
     super(g,spec.type,19,null,spec.x,spec.z);
@@ -176,7 +293,7 @@ class ArenaCombat extends Combat{
     const roll=source.roll(),player=target===g.player;
     if(roll<combatRules.missPct/100)return g.fct(target,"Miss","miss");
     if(player&&target.rollT>=0||roll<(combatRules.missPct+combatRules.dodgePct)/100)return g.fct(target,"Dodge","miss");
-    if(player&&fl(target,source,1.3)&&source.roll()<StonegraveField.gameBalance.classes.soldier.parryPct/100){
+    if(player&&!g.semi&&fl(target,source,1.3)&&source.roll()<StonegraveField.gameBalance.classes.soldier.parryPct/100){
       target.parryUntil=g.time+warriorSkills.retaliate.window;
       g.fct(target,"Parry","miss");return;
     }
@@ -208,7 +325,7 @@ class Arena extends FieldEncounter{
       heroSave:{write:noop},switcher:{},ui:{inventory:{render:noop}},
       fx:{parts:{burst:noop},dust:{emit:noop},trails:{add:noop},ward:noop},
       chat:noop,error:noop,fct:noop,shake:noop,impact:noop,guardImpact:noop,
-      onPlayerDeath:noop,results:new Map(),
+      onPlayerDeath:noop,results:new Map(),autoSwing:true,
       signal:noop,activity:{vital:noop,add:(...args)=>g.onEvent(...args)}
     });
     return g;
@@ -237,6 +354,11 @@ class Arena extends FieldEncounter{
     p.roll=fn(761+index*141);
     p.rollDamage=()=>(p.dmgMin+p.roll()*(p.dmgMax-p.dmgMin))*StonegraveField.gameBalance.classes.soldier.damageFactor;
     p.mana=20;
+    this.semi=mode==="semi"?new SemiDuelist(this):null;
+    if(this.semi){
+      this.pitch=.43;this.distance=7;
+      p.swingTimer=0;
+    }
     this.spawnDue();
     this.readyActor(p);
     this.aim();
@@ -279,6 +401,7 @@ class Arena extends FieldEncounter{
     return this.mobs.filter(m=>!m.dead).sort((a,b)=>Ti(p.pos,a.pos)-Ti(p.pos,b.pos))[0];
   }
   aim(){
+    if(this.semi)return this.semi.aim();
     const p=this.player;
     if(p.target?.dead){
       this.locked=false;
@@ -312,6 +435,12 @@ class Arena extends FieldEncounter{
   }
   focus(mob){
     if(!mob||mob.dead)return;
+    if(this.semi){
+      const pos=this.player.pos;
+      this.yaw=Math.atan2(mob.pos.x-pos.x,mob.pos.z-pos.z);
+      this.aim();
+      return;
+    }
     if(this.player.target!==mob)this.orders=[];
     this.locked=true;this.setTarget(mob);
     if(this.attacking&&!this.manual)this.player.autoAttack=true;
@@ -346,6 +475,7 @@ class Arena extends FieldEncounter{
     if(this.original||p.busyT>0||p.rollT>=0||p.cd.brace>0||!p.spendPower(wallCost))return;
     this.wallUntil=this.time+wallTime;p.cd.brace=6;
     this.fct(p,"Shield wall","guard");this.signal("wall",p);
+    return true;
   }
   readyIn(id){
     const p=this.player,a=p.anim.action;
@@ -496,6 +626,7 @@ class Arena extends FieldEncounter{
     if(p.dead||this.finished)return;
     this.aim();
     if(id==="focus")return this.cycle();
+    if(this.semi&&id!=="roll")return this.semi.action(id);
     if(this.rush)return;
     if(this.tactical&&this.planning&&orderNames[id]){
       this.queued=null;
@@ -531,6 +662,7 @@ class Arena extends FieldEncounter{
       }
       p.useRoll();
       if(p.rollT>=0){
+        if(this.semi)this.semi.pending=null;
         this.braceUntil=0;this.buffered=null;this.signal("roll",p);
         if(this.manual){p.stam-=22;p.stamIdle=0;p.cd.roll=1.05;}
       }
@@ -581,7 +713,7 @@ class Arena extends FieldEncounter{
     this.time+=dt;this.elapsed+=this.planning?dt/.15:dt;
     this.spawnDue();
     this.aim();
-    if(input.rmb)p.yaw=this.yaw;
+    if(input.rmb&&!this.semi)p.yaw=this.yaw;
     if(this.manual&&this.time>=this.chainUntil)this.chain=0;
     if(this.boss?.dead)this.returnUntil=0;
     this.executeOrders();
@@ -596,8 +728,17 @@ class Arena extends FieldEncounter{
       if(!p.busyT)this.cut(id);
     }
     if(this.bracing()&&p.anim.action?.name==="shieldBlock")p.anim.action.t=Math.min(.18,p.anim.action.t);
-    this.footwork(dt,input);
-    p.update(dt,input);
+    if(this.semi){
+      this.semi.step();
+      // Ease into a standing cut and back out without steering the camera or WASD.
+      const moving=input.fwd||input.back||input.strafeL||input.strafeR;
+      const facing=this.semi.committed?.facing??this.yaw;
+      p.yaw=moving?this.yaw:Si(p.yaw+Si(facing-p.yaw)*(1-Math.exp(-dt*20)));
+      p.update(dt,{...input,rmb:true});
+    }else{
+      this.footwork(dt,input);
+      p.update(dt,input);
+    }
     const attacks=this.boss?.attacks;
     this.advanceEncounters(dt);
     if(this.boss&&this.boss.attacks!==attacks&&this.boss.smash){
@@ -616,7 +757,7 @@ class Arena extends FieldEncounter{
     this.aim();
     if(p.dead||!this.arrivals.length&&this.mobs.every(m=>m.dead)){
       this.finished=true;
-      const skill={classic:this.guards,vanguard:this.counters,duelist:this.finishers,tactician:this.interrupts,field:this.counters};
+      const skill={semi:this.semi?.spent,classic:this.guards,vanguard:this.counters,duelist:this.finishers,tactician:this.interrupts,field:this.counters};
       this.results.set(this.resultKey(),{win:!p.dead,seconds:this.time,elapsed:this.elapsed,
         hp:Math.ceil(p.hp),left:this.remainingHP(),total:this.totalHP,
         skill:skill[this.mode],guards:this.guards,counters:this.counters,
@@ -627,6 +768,6 @@ class Arena extends FieldEncounter{
   }
   resultKey(mode=this.mode,index=this.index){return [mode,index,this.veteran].join("/");}
 }
-return {Arena,modes,waves,roster,plans,windup,interruptible,orderNames,wallCost,braceWindow,braceCooldown,
+return {Arena,modes,waves,roster,plans,windup,interruptible,orderNames,wallCost,braceWindow,braceCooldown,bladeMoves,
   smashReach,smashArc,sweepReach};
 })();

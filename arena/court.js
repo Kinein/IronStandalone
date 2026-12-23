@@ -2,7 +2,7 @@ const StonegraveCourt=(()=>{
 "use strict";
 const {me,ho,Oa,Eo,WalkBuilder,walkTau,walkArch,banner,walkLantern,walkFir,walkKeep,
   wl,bl,or,Po,Rt,bi,we,dn,_t,Oe,be,A,fn}=StonegraveField;
-const {smashReach,smashArc,sweepReach}=Stonegrave;
+const {smashReach,smashArc,sweepReach,bladeMoves}=Stonegrave;
 // A flat, bounded court keeps every starting distance identical. The ruins
 // are beyond the camera's maximum travel, so a roll never hides the player.
 function buildStonegraveCourt(g){
@@ -115,6 +115,21 @@ function stonegraveEffects(g){
   const slash=strip(.89,1,1.08,material(0xffdf8d,.8),0);
   const defense=strip(.91,1,Math.PI,material(0x82fbe8,.8),0);
   scene.add(fan,wheel,wave,slash,defense,shock,ward);
+  // Keep the sword guide hollow so it never obscures the enemy's telegraph.
+  const guides=Object.entries(bladeMoves).map(([id,move])=>{
+    const root=new _t(),line=material(0x83dcff,.9);
+    root.add(strip(.975,1,move.arc,line,0));
+    for(const angle of [-move.arc,0,move.arc]){
+      const length=angle ? .17 : .09;
+      const mark=new we(new dn(.018,.004,length),line);
+      mark.rotation.y=angle;
+      mark.position.set(Math.sin(angle)*(1-length/2),0,Math.cos(angle)*(1-length/2));
+      mark.renderOrder=5;
+      root.add(mark);
+    }
+    scene.add(root);
+    return {root,line,id,move};
+  });
   const pulse=(mesh,life,at,radius)=>{
     mesh.position.copy(at);mesh.visible=true;
     mesh.userData={age:0,life,radius};
@@ -204,6 +219,18 @@ function stonegraveEffects(g){
       g.walkFeet?.value.copy(p.pos);
       fx.trails.update();fx.parts.update(dt);fx.dust.update(dt);
       fx.ring.update(p.target,g.locked?"#ffcd68":"#8affec",g.time);
+      const swing=g.semi?.committed;
+      for(const {root,line,id,move} of guides){
+        root.visible=!!g.semi&&!g.finished&&p.rollT<0&&id===(swing?.id??"cut");
+        if(!root.visible)continue;
+        const yaw=swing?.yaw??g.yaw;
+        root.position.copy(p.pos);root.position.y+=.087;
+        root.rotation.y=yaw;
+        root.scale.setScalar(g.semi.reach(move));
+        const ready=g.semi.pick(move,yaw);
+        line.color.set(swing&&move.cost?0xffd686:ready?0x69edff:0xcedfe9);
+        line.opacity=ready||swing ? .94 : .54;
+      }
       const links=g.protectedBy();
       halo.visible=!!links.length;
       if(halo.visible){halo.position.copy(m.pos);halo.scale.setScalar(1.48+.08*Math.sin(6*g.time));}
