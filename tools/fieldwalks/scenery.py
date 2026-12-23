@@ -23,6 +23,8 @@ ROWS = {
     "09 · Ledges and field margins": "Scarp WindOak Meadow Hedgerow Grist Thistle",
     "10 · Castle and festival": "Donjon BellSpire Mantlet SlateDormer PosyBox Festival Cartouche Apothecary Parterre",
     "11 · Falls and undergrowth": "Hemlock LicoriceFern Linden Cascade Ripple",
+    "12 · Wheelhouse and guild": "Flue WheelBay Trellis Oriel LanternArm Brocade",
+    "13 · Riverbank": "RootFan Haircap MercyBell Scree",
 }
 
 

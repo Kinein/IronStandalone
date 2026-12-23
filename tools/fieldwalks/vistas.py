@@ -187,8 +187,36 @@ def palace():
                     for k in range(4):
                         with at(yaw=k*pi/2):
                             lancet(0,13.272,.929,.71)
-                    with at(y=16.072):chapel_roof(1.19,3.88)
-        with at(y=18.41,scale=1.49):
+                    with at(y=16.072):chapel_roof(1.387,5.87)
+        # Lantern above the battlements. The staircase roofs at its
+        # corners stay narrow, so the clerestory reads across the valley.
+        with at(y=18.329):
+            loft('827083',[(0,0,0,4.157,4.157),(0,1.93,0,3.789,3.789),
+                           (0,3.52,0,3.819,3.819)],8,phase=pi/8)
+            for i in range(8):
+                with at(yaw=i*pi/4):
+                    for k in (-1,1):
+                        lancet(k*.653,2.127,3.517,1.32,i%3!=1 or k>0)
+                    plank('b8a396',1.486,1.814,3.552,.346,3.411,.326,.043)
+                    plank('5d5060',1.486,3.248,3.652,.447,.174,.47,.031)
+                    plank('b9a499',0,3.619,3.519,3.384,.386,.682,.041)
+                    # A dormer with a copper cap rises out of each alternate pitch.
+                    if i%2==0:
+                        relief('8b7681',[(-.85,3.68),(.85,3.68),(.85,4.99),(0,6.193),
+                                         (-.85,4.99)],3.334,.951)
+                        lancet(0,4.793,3.811,1.04)
+                        for k in (-1,1):
+                            beam('d0964e',(0,6.211,3.917),(.976*k,4.865,3.917),.147)
+            with at(y=3.88):
+                chapel_roof(4.082,7.236)
+                for j in range(8):
+                    with at(yaw=j*pi/4+pi/8):
+                        rod('bc8443',(0,0,4.204),(0,7.25,.148),.073,.028,n=5)
+                for j in (0,1,2):
+                    h=5.822+j*.612
+                    w=(7.61-h)*.621
+                    loft('d69846',[(0,h,0,w,w),(0,h+.128,0,w*.946,w*.946)],8,phase=pi/8)
+        with at(y=29.782,scale=1.69):
             rod('603b25',(0,0,0),(0,3.236,0),.067)
             for i in range(12):
                 def flag(t,v):
@@ -407,3 +435,5 @@ def build():
     merchants()
     river()
     facades()
+    import embellish
+    embellish.build()

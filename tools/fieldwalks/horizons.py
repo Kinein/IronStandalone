@@ -139,6 +139,33 @@ def wing_hill():
                 with at(s*1.471,.327,k*2.087,scale=.48):
                     for j in range(3):
                         b.oval(pick(b.fern),s*.518*j,0,0,.614,.454,.489,6,.193)
+            # A second, older gate is carved into the rock. Tiny golden
+            # bosses give the traveller a measure of the scale up close.
+            with b.variation("Wing pillar "+str(s)):
+                for side in (-1,1):
+                    with at(yaw=0 if side>0 else pi):
+                        sign=side*s
+                        with at(sign*1.358,2.562,1.632,pitch=-.365,roll=-.177*sign):
+                            hewn('decda7',[(0,-1.272),(.362,-.041),(0,1.21),
+                                          (-.357,.037)],.089,.024)
+                            hewn('6c625e',[(0,-.887),(.258,-.013),(0,1.011),
+                                          (-.271,0)],.134,.025)
+                            for j in range(-2,3):
+                                art.diamond(GILT,0,j*.288,.162,.187 if not j else .066)
+                            for k in (-1,1):
+                                beam('bda881',(.353*k,-.028,.051),(0,1.219,.051),.039)
+                        for j in range(5):
+                            with at(sign*(1.747+j*.53),.303-.089*j,2.488-.122*j,
+                                    yaw=rand(-.34,.271)):
+                                for k in range(3):
+                                    w=.139+rand(.03,.228)
+                                    b.oval(pick(['888639','777b39','98a145','6e7c42']),
+                                           .136*k,.013+.041*k,.129,w,.109,w*.812,6,.17)
+                                loft(pick(MARBLE),[(0,-1.719,.249,.174,.24),
+                                    (.081,.068,.186,.157,.197),(.088,.138,.164,.113,.132)],5,.134)
+                                for k in range(2):
+                                    with at(.264*k-.086,-.207,.413+.115*k):
+                                        b.oval('bdb194',0,0,0,.273,.32,.187,6,.161)
     with asset("HillRuins",74,16,STONE):
         for x in [-1.731,1.731]:
             for j in range(5):
@@ -316,6 +343,29 @@ def city():
                      [(2.146,a),(2.418,a),(2.418,t),(2.146,t)]],s*1.861,.16)
             for k in [-1,1]:
                 plank('af9480',k*2.233,-2.323,s*1.728,.512,.318,.601,.038)
+            # Responds to each arch spring. The shafts are on the outside
+            # of the parapet and leave the walking surface unobstructed.
+            with at(-2.328,0,0,yaw=0 if s>0 else pi):
+                for i in range(11):
+                    with at(y=-.522-i*.901):
+                        plank(pick(GRANITE),0,0,1.892,.648,.899,.543,.019)
+                        plank('857280',0,0,2.161,.313,.86,.134,.021)
+                for h in (.18,-.591,-2.323,-6.47):
+                    plank('b0988a',0,h,1.991,.829,.218,.861,.031)
+                    plank('8b7884',0,h-.172,1.991,.761,.156,.736,.028)
+                plank('897884',0,.691,1.782,.581,1.036,.791,.031)
+                plank('b7a08a',0,1.126,1.782,.668,.173,.899,.029)
+                with at(0,.141,2.329,scale=.48):
+                    relief('6e2340',[(-.454,0),(.454,0),(.454,-2.489),(0,-3.39),
+                                     (-.454,-2.489)],0,.084)
+                    art.crest(0,-1.42,.057,.69)
+                    rod('a97841',(-.559,.041,.096),(.559,.041,.096),.078)
+                    for k in (-1,1):
+                        beam('ffb748',(.435*k,-2.451,.071),(0,-3.359,.071),.067)
+            for i in range(7):
+                x=-1.783+.592*i
+                plank('ae978e',x,-.062,1.921*s,.369,.315,.263,.013)
+                plank('92808b',x,-.348,1.907*s,.259,.297,.192)
         plank('766274',0,-.27,0,4.996,.454,3.694)
         arc('a29085',0,-2.449,0,2.276,.353,3.721,0,pi)
         for i in range(7):
@@ -388,6 +438,34 @@ def deepwood():
                 for k in range(8):
                     leafblade('739835',(.046,-k*.157,.063),(((-1)**k)*.26,-k*.157-.212,.14),
                               .123,(0,0,1))
+        # Fine foliage on the outer twigs. Undersides need their own
+        # silhouettes when the player looks straight up from the stream.
+        with b.variation("Old growth tips"):
+            for k in range(5):
+                s=(-1)**k if k<4 else 0
+                x=s*(2.111-.142*k)
+                z=4.17+.781*k if k<4 else 6.677
+                y=1.65+k*.17 if k<4 else 2.071
+                with at(x,y,z):
+                    for j in range(4):
+                        with at(yaw=j*1.681+.251*k,pitch=rand(-.29,.37)):
+                            mid=V((.097,-.182,.782))
+                            end=V((-.137,rand(-.671,.16),1.531))
+                            chain('453830',[(0,0,0),mid,end],[.061,.042,.008],5)
+                            for i in range(6):
+                                p=mid.lerp(end,(i+.117)/6)
+                                c=pick(('315536','437442','527834','748f37','628936'))
+                                d=(-1)**i
+                                u=p+V((d*rand(.204,.458),rand(-.241,.224),.322))
+                                leafblade(c,p,u,.145,side=(.628,d*.667,-d*.569),
+                                          bend=(0,.061,.031))
+                    if k%2==0:
+                        chain('445325',[(0,0,0),(.042,-.56,.31),(.133,-1.04,.21),
+                              (.072,-1.533,.31)],[.032,.024,.021,.005],5)
+                        for j in range(9):
+                            d=(-1)**j
+                            p=V((.119,-.59-j*.106,.244))
+                            leafblade('609136',p,p+V((d*.217,-.297,.106)),.103,side=(1,.301,.417))
     with asset('GroveFir',87,-9,ao=.163):
         loft('654737',[(0,-1,0,1.037,.931),(.1,.627,.17,.562,.616),(-.294,6,0,.393,.384),
                         (.616,13,.291,.128,.16)],8,.12)

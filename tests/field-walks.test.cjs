@@ -22,6 +22,10 @@ context.document.getElementById=id=>id==="field-walks"?{textContent:inline}:unde
 
 test("the offline page ships the current Blender GLB and imports finite, painted triangles",async()=>{
   assert.deepEqual(gunzipSync(Buffer.from(inline,"base64")),read("assets/field-walks.glb"));
+  const paving=html.match(/const fieldPaving="data:image\/jpeg;base64,([^"]+)"/)[1];
+  const foliage=html.match(/const fieldFoliage="data:image\/png;base64,([^"]+)"/)[1];
+  assert.deepEqual(Buffer.from(paving,"base64"),read("tools/fieldwalks/concepts/causeway.jpg"));
+  assert.deepEqual(Buffer.from(foliage,"base64"),read("tools/fieldwalks/concepts/leafwork.png"));
   const clouds=html.match(/const fieldCloud="data:image\/jpeg;base64,([^"]+)"/)[1];
   assert.deepEqual(Buffer.from(clouds,"base64"),read("tools/fieldwalks/concepts/clouds-study.jpg"));
   await api.loadFieldKit();
@@ -80,17 +84,25 @@ test("walks use the exported meshes in the overworld and hand the skeleton back 
   const models={
     mill:["Wheel","Span","Miller","RaceWall","MillRail","WaysideOak","Spray","WoodSorrel",
       "Monument","HillRuins","HillFragments","Ridge","Scarp","WindOak","Meadow","Hedgerow",
-      "Grist","Thistle","Apothecary"],
+      "Grist","Thistle","Apothecary","WheelBay","Flue","Trellis","Scree"],
     gate:["Goldsmith","Jeweller","Coin","Indigo","Lancet","GatePier","CrownKeep","Ridge","KingRoad",
       "WardHouse","WardTower","WardWall","Cypress","Donjon","BellSpire","Mantlet","SlateDormer",
-      "PosyBox","Festival","Cartouche","Parterre"],
+      "PosyBox","Festival","Cartouche","Parterre","Brocade","Oriel","LanternArm","Trellis"],
     brook:["Elk","Step","ArchingRoot","Lichen","BankStone","Foxbells","Sprig","Spray",
-      "Ancient","CrownBough","GroveFir","Cascade","Ripple","LicoriceFern","Hemlock","Linden"]
+      "Ancient","CrownBough","GroveFir","Cascade","Ripple","LicoriceFern","Hemlock","Linden",
+      "RootFan","Haircap","MercyBell","Scree"]
   };
   for(const v of api.walks.slice(0,3)){
     api.streamWalks(g,v.x,v.z);
     const walk=g.walks.get(v);
     assert.equal(walk.root.parent,g.scene);
+    if(v.id==="gate"){
+      assert.equal(g.rainLights.value.length,20);
+      for(const light of g.rainLights.value){
+        assert.ok(light.toArray().every(Number.isFinite));
+        assert.ok(light.y>0,"reflection source above paving");
+      }
+    }
     for(const name of models[v.id]){
       assert.equal(walk.root.getObjectByName(name).geometry,api.fieldKit.get(name));
     }
@@ -160,7 +172,7 @@ test("the roads follow the terrain and Bellhaven has separate upper and lower cr
   }
   assert.ok(dimensions(mill,"Monument")[0]>135);
   assert.ok(dimensions(gate,"CrownKeep")[1]>39);
-  assert.ok(dimensions(gate,"Donjon")[1]>75);
+  assert.ok(dimensions(gate,"Donjon")[1]>108);
   assert.ok(dimensions(brook,"ArchingRoot")[0]>29);
   assert.ok(dimensions(brook,"Ancient")[1]>54);
   const crossing=x=>point(api.crownFrame,x,0);

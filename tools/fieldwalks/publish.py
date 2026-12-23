@@ -101,10 +101,15 @@ def publish():
         text=text.replace('<script type="module">',tag+'</script>\n<script type="module">',1)
     start=text.index(tag)+len(tag)
     text=text[:start]+payload+text[text.index('</script>',start):]
-    clouds=(ROOT/'tools/fieldwalks/concepts/clouds-study.jpg').read_bytes()
-    marker='const fieldCloud="data:image/jpeg;base64,'
-    offset=text.index(marker)+len(marker)
-    page.write_text(text[:offset]+base64.b64encode(clouds).decode()+text[text.index('"',offset):])
+    for name,file,mime in [
+            ("fieldCloud","clouds-study.jpg","jpeg"),
+            ("fieldPaving","causeway.jpg","jpeg"),
+            ("fieldFoliage","leafwork.png","png")]:
+        marker=f'const {name}="data:image/{mime};base64,'
+        image=(ROOT/'tools/fieldwalks/concepts'/file).read_bytes()
+        offset=text.index(marker)+len(marker)
+        text=text[:offset]+base64.b64encode(image).decode()+text[text.index('"',offset):]
+    page.write_text(text)
     print("Published",len(glb),"bytes,",len(payload),"inline")
 
 

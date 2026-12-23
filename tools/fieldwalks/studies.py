@@ -305,6 +305,15 @@ def mill():
             window(0,4.821,.928,.713,False)
             roof(2.063,2.244,5.228,.963,3,5)
             plank('a96736',0,6.104,1.111,.182,.455,.196,.03)
+        # Timbered cheeks and split corbels on both ends of the wheelhouse.
+        for side in (-1,1):
+            with at(side*3.897,0,0,yaw=side*pi/2):
+                for i in (-1,1):
+                    for j in range(4):
+                        atx=i*(.424+.38*j)
+                        plank(pick(OAK),atx,4.519-j*.191,.159,.119,1.496-j*.382,.189,.014)
+                    beam('975838',(1.674*i,3.621,.227),(1.96*i,4.157,.62),.146)
+                plank('c48442',0,3.794,.208,4.542,.099,.206,.014)
         for x in [-.162,4.015]:
             plank('985736',x,1.967,2.632,.249,3.925,.298,.024)
             with surface(STONE):
@@ -437,26 +446,8 @@ def lantern():
 
 
 def canopy():
-    for j in range(8):
-        color='ba2f32' if j%2==0 else 'ffe3ad'
-        def p(t,i):
-            x=(j+t-4)*.515
-            arch=.077*x*x
-            h=[3.132,3.271,3.802,3.693,3.412,3.248,3.144,3.084,3.069,2.92,2.898][i]
-            z=[-1.228,-.72,-.106,.198,.516,.883,1.165,1.361,1.394,1.44,1.448][i]
-            pleat=sin(t*pi)
-            a=h+arch-.046*pleat+.028*sin(3*x+i*.17)
-            if i>=9:a-=.158*(1-abs(2*t-1))
-            return (x,a,z+(.047*pleat if i>=8 else 0))
-        for i in range(10):
-            for k in range(6):
-                t,u=k/6,(k+1)/6
-                c=rgb(GOLD if i==9 else color,[.84,.93,1.045,1.044,1,.92][k])
-                polygon(c,p(t,i),p(u,i),p(u,i+1),p(t,i+1))
-        a,c=V(p(0,2)),V(p(1,2))
-        rod(GOLD,a,c,.034,n=7)
-        plank('c88430',a.x,a.y,a.z,.089,.136,.128,.018)
-        pin(a.x,a.y,a.z+.074)
+    from embellish import drape
+    drape()
     for s in [-1,1]:
         # Side rails with bronze finials and carved ends.
         with at(s*1.928,0,0):
@@ -531,6 +522,8 @@ def booth():
                     for low,high in [(0,.931),(.931,1)]:
                         c=GOLD if low or j in [0,15] else rgb(base,.94+.15*sin(t*9.41))
                         polygon(c,point(t,low),point(k,low),point(k,high),point(t,high))
+        from embellish import goldwork
+        goldwork()
         crest(0,.821,1.238,.442)
         with at(.966,1.125,.78,scale=.938):balance()
         with surface(LIME), at(.087,1.142,.814):gems()
@@ -743,6 +736,14 @@ def understorey():
 
 def deepwood():
     with study("Buttress",.338,BARK) as surface:
+        # Follow the buttress all the way into the upper storey.
+        trunk([(.42,10.76,0,.842),(.331,11.93,0,.946),(-.45,14.4,.75,.801),
+               (-.13,18.3,.55,.666),(.49,23.1,-.24,.519),(-.62,28.5,-1.76,.173)],17)
+        for j in range(6):
+            with at(yaw=j*2.39):
+                h=11.94+j*1.67
+                trunk([(0,h,0,.471),(.621,h+.79,1.4,.394),(-.41,h+1.6,3.4,.269),
+                       (.713,h+2.861,5.222,.088),(.243,h+3.69,6.61,.028)],9,3)
         trunk([(0,-1.34,0,2.073),(.101,.928,-.057,1.627),(-.08,3.713,.1,1.261),
                (.17,5.08,.149,1.147),(.86,8,-.091,1.09),(.331,11.93,0,.946)],34)
         for j in range(11):
