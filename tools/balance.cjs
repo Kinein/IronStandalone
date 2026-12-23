@@ -1,5 +1,4 @@
-// Keep both pages standalone on file://. Snapshot the actual first spawn draws,
-// including terrain rejections and the shared RNG stream within each group.
+// Keep both pages standalone on file://. Snapshot the game's initial roster.
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const root=path.join(__dirname,"..");
 const read=file=>fs.readFileSync(path.join(root,file),"utf8");
@@ -28,10 +27,9 @@ function catalog(page){
   `,context);
   const {Qe,gen,Spawns,inventoryItems,ju,balancedAbilities,recipes,quests}=context.api;
   const spawns=new Spawns({gen});
-  for(const grp of Qe.spawnGroups)spawns.layout({grp});
   const zones=Object.fromEntries(gen.zones.map(z=>[z.id,{name:z.name,levels:z.levels,units:[]}]));
   for(const p of spawns.points){
-    const type=spawns.pick(p),level=p.grp.adaptive?null:spawns.rollLevel(p);
+    const {type,level}=p;
     if(!defaults.enemies[type]||level!==null&&(level<1||level>60))throw Error("Unknown spawn "+type+" "+level);
     zones[p.grp.zone].units.push([type,level]);
   }

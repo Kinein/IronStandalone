@@ -192,6 +192,12 @@ Wear makes equipment consume finite resources. Under this schedule a player who 
 
 ## World persistence, champions, and quests
 
+The island is populated before you take control of a Hand. Wild boars, crag rams or shore crabs roam just beyond each starting camp. Farther afield, look for solitary creatures near trails, berries by orchards, water near wells and iron near outcrops.
+
+The game sets each creature's home, species, level band and equipment from the map seed. Older saves keep their recorded species and levels. Creature models appear within 500 metres and idle models leave the scene beyond 550 metres. Coming back during the same session restores their position and health. Only distance controls loading, so standing still will never refill a cleared pack. Millbrook and Hrimstead still adapt to the active Hand.
+
+Gathering sites appear within 300 metres. Harvests are shared by all Hands and use the device clock. Iron returns after three minutes and other field resources after 90 seconds. Time in the Hall or with the game closed counts toward both. Closing the game for one minute after mining leaves two minutes on that seam. The garden still takes five minutes. No server or background process is needed.
+
 Track kills by **individual spawn and killing Hand**. A monster stays dead for the whole family while its killer lives, across switches and sessions. This applies to ordinary creatures, champions, and bosses. An area can remain completely cleared indefinitely. A surviving ordinary monster can become a champion. Farming green monsters can be a viable short-term choice, but the design calls for danger eventually to reach a cautious farmer.
 
 Boss rewards follow the same ownership rules. For example, a Warrior kills a boss and transfers its drop to a Ranger. If the Warrior dies, the boss returns and can award loot again. If the Ranger dies first, the item is lost and the boss stays dead. If the Ranger mailed it to stores first, the stored item survives either death.

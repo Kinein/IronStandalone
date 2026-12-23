@@ -29,7 +29,7 @@ Every kill includes a search, including the first. Divide the target seconds by 
 
 ## What a clear measures
 
-The panel uses the first seeded enemy type and level at each spawn point. The generator runs the game’s placement code, including terrain checks and random draws. Actual encounters can vary with activation order, saved souls and champion promotions. The Ash Warden is optional because the relic gates that encounter.
+The panel uses the same starting roster as the game, including wildlife near camps and solitary creatures near trails. Visiting regions in a different order leaves the roster unchanged. Saved souls and champion promotions can change the encounters in a particular family. The Ash Warden is optional because the relic gates that encounter.
 
 Kills are ordered from lowest level to highest, then minion, mob, elite. Enemies that scale with the Hand use the current Hand level at each step. Each kill uses its enemy level, applies the current gap percentage, rounds once, and carries surplus XP across as many thresholds as necessary. The log shows XP credited up to the cap. This assumes every encounter is won and excludes quests, discoveries, gathering, deaths and respawns.
 

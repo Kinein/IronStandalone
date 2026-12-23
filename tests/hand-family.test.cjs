@@ -468,6 +468,86 @@ test("dungeon extraction moves both Hands only after five uninterrupted seconds"
   assert.deepEqual(saved.vault,{});
 });
 
+function populate({api,game}){
+  const {addMob,removeMob,onMobDeath}=api.Game.prototype;
+  Object.assign(game,{addMob,removeMob,onMobDeath,spawns:new api.Spawns(game)});
+  game.familyWorld.skin=()=>{};
+  return game.spawns;
+}
+
+test("the entire roster exists before arrival and streaming never rerolls a survivor",()=>{
+  const world=fixture(),{api,game,recruit,possess}=world;
+  possess(recruit("Oak","soldier"));
+  const roster=populate(world);
+  assert.equal(game.mobs.length,0);
+  assert.ok(roster.points.every(p=>api.enemies[p.type]&&(p.grp.adaptive||Number.isInteger(p.level))));
+  for(const start of Object.values(api.terrain.starts)){
+    roster.update(0,start);
+    const local=game.mobs.filter(m=>Math.hypot(m.pos.x-start.x,m.pos.z-start.z)<60);
+    assert.equal(local.length,2,start.camp);
+    for(const m of local){
+      const dx=m.pos.x-start.x,dz=m.pos.z-start.z,d=Math.hypot(dx,dz);
+      assert.equal(m.level,1);
+      assert.ok(d>m.aggroRange(game.player)+9);
+      assert.ok(dx*Math.sin(start.yaw)+dz*Math.cos(start.yaw)>.8*d);
+    }
+    assert.ok(game.mobs.some(m=>Math.hypot(m.pos.x-start.x,m.pos.z-start.z)>250));
+    assert.ok(game.mobs.every(m=>Math.hypot(m.pos.x-start.x,m.pos.z-start.z)<=500));
+  }
+  const point=roster.points.find(p=>p.type==="bandit"),pos={x:point.x+450,z:point.z};
+  roster.update(0,pos);
+  const mob=point.mob;
+  mob.hp=mob.maxHp*.5;mob.pos.x+=2;mob.yaw=1.5;mob.wanderT=3;
+  roster.update(0,{x:pos.x+200,z:pos.z});
+  assert.equal(point.mob,null);
+  assert.ok(!game.mobs.includes(mob));
+  roster.update(0,pos);
+  const back=point.mob;
+  assert.equal(back.id,mob.id);assert.equal(back.typeId,mob.typeId);
+  assert.equal(back.gear.mh,mob.gear.mh);assert.equal(back.gear.oh,mob.gear.oh);
+  assert.equal(back.hp,back.maxHp*.5);assert.equal(back.pos.x,point.x+2);
+  assert.equal(back.yaw,1.5);assert.equal(back.wanderT,3);
+  const warden=roster.points.find(p=>p.type==="ash_warden");
+  roster.update(0,warden);assert.equal(warden.mob,null);
+  api.family.relic="summoned";roster.update(0,warden);assert.ok(warden.mob);
+  // A promotion can happen outside the view and must follow the same survivor back.
+  assert.equal(point.mob,null);
+  roster.promoteNearest(point.rest.pos);
+  assert.ok(api.family.champions[point.key]);
+  roster.update(0,pos);
+  assert.ok(point.mob.champion);assert.equal(point.mob.hp,point.mob.maxHp*.5);
+});
+
+test("a kill persists across time, Hand switches and reloads until the killer dies",()=>{
+  const first=fixture(),{api,game,recruit,possess,storage}=first;
+  const hand=possess(recruit("Ash","soldier")),other=recruit("Oak","wizard");
+  const roster=populate(first),start=api.terrain.start;
+  roster.update(0,start);
+  const victim=game.mobs.find(m=>m.pos.distanceTo(hand.pos)<60),key=victim.spawn.key;
+  victim.die(hand);
+  game.removeMob(victim);
+  possess(other);roster.update(3600*24,start);
+  assert.equal(victim.spawn.mob,null);
+  const save=JSON.parse(storage.get("aldmere.family.v1"));
+  assert.equal(save.souls[key].owner,"Ash");
+  // Older saves recorded the rolls in encounter order. The override must
+  // affect only that individual, even in a mixed pack.
+  const legacy=roster.points.find(p=>p.pool.length>1&&!p.grp.adaptive);
+  const type=legacy.pool.find(t=>t!==legacy.type);
+  save.souls[legacy.key]={owner:null,type,level:legacy.level};
+  const second=fixture(save);
+  second.possess(second.api.family.hands[1]);
+  const next=populate(second),point=next.points.find(p=>p.key===key);
+  const identities=r=>Array.from(r.points,p=>[p.key,p.x,p.z,p.type,p.level,p.gearRoll]);
+  const expected=identities(roster);
+  expected.find(row=>row[0]===legacy.key)[3]=type;
+  assert.deepEqual(identities(next),expected);
+  next.update(0,start);assert.equal(point.mob,null);
+  second.api.releaseSouls("Oak");next.update(0,start);assert.equal(point.mob,null);
+  second.api.releaseSouls("Ash");next.update(0,start);
+  assert.equal(point.mob.typeId,victim.typeId);assert.equal(point.mob.hp,point.mob.maxHp);
+});
+
 test("den entrance is traversable and its boss follows ordinary soul ownership",()=>{
   const {api,game,recruit,possess}=fixture(),record=recruit("Keeper","soldier");possess(record);
   const den=game.gen.poi.find(site=>site.name==="Boarback Den");
@@ -1870,6 +1950,72 @@ test("family terrain does not give a new Hand another Hand's landmarks or mailbo
   assert.ok(api.surveyFor(game).mailboxes().has(post));
 });
 
+test("resource deadlines survive closing the game and expire even when standing still",()=>{
+  const start=1700000000000;
+  let now=start;
+  function open(save){
+    const world=fixture(save),{api,context,recruit,possess,game}=world;
+    context.Date=class extends Date{static now(){return now;}};
+    const hand=possess(api.family.hands[0]??recruit("Ash","ranger"));
+    game.memorials={stones:new Map(),refresh(){}};
+    game.familyWorld=api.setupFamilyWorld(game,{});
+    game.familyWorld.refresh();
+    return {...world,hand,find:key=>game.interactables.find(n=>n.key===key),
+      visible:key=>game.familyWorld.snapshot().objects.some(o=>o.key===key)};
+  }
+  const first=open(),{api,game,hand,storage}=first;
+  const gather=kind=>{
+    const node=game.interactables.find(n=>n.kind===kind);
+    hand.pos.copy(node.position);node.interact(hand);
+    api.advanceFieldCast(game,hand,hand.casting,2);
+    assert.ok(!first.visible(node.key));
+    return node.key;
+  };
+  const herb=gather(2),iron=gather(4);
+  const save=JSON.parse(storage.get("aldmere.family.v1"));
+  assert.equal(save.nodes[herb],start+90000);
+  assert.equal(save.nodes[iron],start+180000);
+  // Exercise a longer saved deadline without changing the game's balance.
+  save.nodes[iron]=start+3600000;
+  now+=5*60000;
+  const second=open(save);
+  assert.ok(second.visible(herb)&&second.find(herb).available());
+  assert.ok(!second.visible(iron)&&!second.find(iron).available());
+  assert.equal(second.api.family.nodes[iron]-now,55*60000);
+  now=start+3600000-1;
+  second.game.familyWorld.tick(0);
+  assert.ok(!second.visible(iron));
+  now++;
+  second.game.familyWorld.tick(0);
+  assert.ok(second.visible(iron)&&second.find(iron).available());
+  now=start+3*3600000;
+  const third=open(save);
+  assert.ok(third.visible(iron)&&third.visible(herb));
+});
+
+test("trail encounters and resources cover the backcountry with stable, dry sites",()=>{
+  const {api,game,recruit,possess}=fixture();
+  game.memorials={stones:new Map(),refresh(){}};
+  const hand=possess(recruit("Oak","soldier"));
+  const field=api.setupFamilyWorld(game,{}),roster=new api.Spawns(game);
+  const resources=field.nodes.filter(n=>n.gather);
+  assert.equal(new Set(resources.map(n=>n.key)).size,resources.length);
+  const trails=api.discoverySites.filter(s=>s.minor);
+  const encounters=roster.points.filter(p=>p.grp.key);
+  const supplies=resources.filter(n=>n.key.startsWith("trail/"));
+  assert.ok(encounters.length>trails.length/4&&supplies.length>trails.length/4);
+  for(const p of encounters)assert.ok(!api.isSpecialEnemyType(p.type));
+  for(const {position:{x,z}} of supplies){
+    assert.ok(game.gen.height(x,z)>game.gen.waterAt(x,z,true));
+    assert.ok(game.gen.roadFactor(x,z)<.3);
+  }
+  const node=supplies[0],shown=()=>field.snapshot().objects.some(o=>o.key===node.key);
+  hand.pos.copy(node.position);hand.pos.x+=250;field.tick(0);
+  assert.ok(shown());
+  hand.pos.x+=100;field.tick(0);assert.ok(!shown());
+  hand.pos.x-=100;field.tick(0);assert.ok(shown());
+});
+
 test("camp herbs and timber award XP only after a successful gather",()=>{
   const {api,game,recruit,possess}=fixture();
   const hand=possess(recruit("Ash","ranger"));
@@ -2327,7 +2473,7 @@ test("all locations have roads, local landmarks, dry waystones and viable encoun
   for(const site of world.landmarks){
     assert.equal(gen.zones[api.atlasZone(gen,site.x,site.z)]?.id,site.zone,site.name);
   }
-  for(const grp of world.spawnGroups)spawns.layout({grp});
+  assert.ok(spawns.points.length>world.spawnGroups.reduce((total,g)=>total+g.n,0));
   assert.equal(new Set(spawns.points.map(p=>p.key)).size,spawns.points.length);
   for(const point of spawns.points){
     const {x,z,grp,lv}=point;
@@ -2388,13 +2534,11 @@ test("the standalone worker generates the same terrain, prop types and map as th
 test("a single Hand can reach 60 from any cape without respawns or crossing a skull-level gap",()=>{
   const {api,game,recruit,possess}=fixture();
   const spawns=new api.Spawns(game),encounters=new Map();
-  for(const grp of api.terrain.spawnGroups)spawns.layout({grp});
   for(const point of spawns.points){
     if(point.grp.adaptive||point.pool[0]==="ash_warden")continue;
     const zone=point.grp.zone;
     if(!encounters.has(zone))encounters.set(zone,[]);
-    spawns.pick(point); // Match the random draws in spawn().
-    encounters.get(zone).push(spawns.rollLevel(point));
+    encounters.get(zone).push(point.level);
   }
   game.onLevelUp=()=>{};
   const routes=[
