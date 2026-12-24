@@ -4,12 +4,13 @@ import gzip
 import json
 from pathlib import Path
 import runpy
+import sys
 
 import bpy
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-SOURCE = HERE.parent / "Human-13/Human-13.blend"
+HORSE = HERE.parent / "Human-13"
 # Import only the shared helpers. The Noble script runs its batch in __main__.
 helpers = runpy.run_path(str(HERE.parents[1] / "Noble/Viewer/export.py"))
 read, occlusion = helpers["read"], helpers["occlusion"]
@@ -17,6 +18,7 @@ read, occlusion = helpers["read"], helpers["occlusion"]
 
 def geometry(group, deps):
     points, normals, triangles, corner_normals, paint = [], [], [], [], []
+    coords = []
     offset = 0
     for original in sorted(group.objects, key=lambda ob: ob.name):
         if original.type != "MESH" or original.hide_render:
@@ -36,12 +38,20 @@ def geometry(group, deps):
         color = read(attr.data, "color", 4)[loops, :3]
         # Noble.Stage uses sRGB pigment, glossy eyes (6) and cloth (13).
         kind = 6 if obj.name.startswith("Eyes") else (0 if group.name.startswith("01") else 13)
+        surface = mesh.uv_layers.get('Surface')
+        if surface:
+            # The shared renderer's first texture overlays the corner pigment.
+            kind = 1
+            coords.append(read(surface.data, 'uv', 2)[loops])
+        else:
+            coords.append(np.zeros((len(loops), 2)))
         paint.append(np.column_stack((np.clip(color, 0, 1)**(1/2.2)*255, np.full(len(loops), kind))))
-    return tuple(np.concatenate(items) for items in (points, normals, triangles, corner_normals, paint))
+    return tuple(np.concatenate(items) for items in (points, normals, triangles, corner_normals, paint, coords))
 
 
-def export():
-    bpy.ops.wm.open_mainfile(filepath=str(SOURCE), load_ui=False, use_scripts=False)
+def export(original=False):
+    source = HORSE / ('Human-13.blend' if original else 'Iteration-02/Human-13-02.blend')
+    bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
     scene = bpy.context.scene
     deps = bpy.context.evaluated_depsgraph_get()
     groups = [next(c for c in scene.collection.children if c.name.startswith(key))
@@ -50,10 +60,10 @@ def export():
     # The body always comes first, so removing all equipment uses a shorter draw.
     bare = len(blocks[0][2])
     offset = 0
-    for p, _, faces, _, _ in blocks:
+    for p, _, faces, *_ in blocks:
         faces += offset
         offset += len(p)
-    points, normals, faces, corners, colors = [np.concatenate(field) for field in zip(*blocks)]
+    points, normals, faces, corners, colors, uv = [np.concatenate(field) for field in zip(*blocks)]
     assert len(faces) == 20000 and faces.size <= 65536
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-8)
     corners /= np.maximum(np.linalg.norm(corners, axis=1, keepdims=True), 1e-8)
@@ -71,14 +81,36 @@ def export():
     # Keep corner normals and pigment discontinuities on adjacent coat facets.
     fields = [xyz.astype('<i2'), np.rint(swizzle(corners) * 127).astype('i1'),
               np.rint(colors).astype('u1'), covered[index], exposed[index[:bare*3]]]
+    snapshot = dict(triangles=len(faces), bare=bare, scale=scale)
+    if not original:
+        texture = bpy.data.images['Cinnamon • Grain and flax'].packed_file.data
+        assert texture.startswith(b'\x89PNG') and uv.min() >= 0 and uv.max() <= 1
+        snapshot['atlas'] = b64encode(texture).decode('ascii')
+        fields.append(np.rint(uv * 65535).astype('<u2'))
+        # Sample the actual pose control. Only the horse moves, along X only.
+        body = bpy.data.objects['Cinnamon • anatomy']
+        assert body['Relaxed stance'] == 0
+        body['Relaxed stance'] = 1.
+        body.update_tag()
+        bpy.context.view_layer.update()
+        posed, _, topology, shading, _, _ = geometry(groups[0], bpy.context.evaluated_depsgraph_get())
+        assert np.array_equal(topology, faces[:bare])
+        assert np.array_equal(posed[:, 1:], points[:size, 1:])
+        shift = posed[:, 0] - points[:size, 0]
+        assert shift.min() < -.15 and shift.max() > .08
+        x = np.rint((posed[index[:bare*3], 0] - center[0]) * scale * 29000)
+        dx = x - xyz[:bare*3, 0]
+        shading /= np.maximum(np.linalg.norm(shading, axis=1, keepdims=True), 1e-8)
+        dn = np.rint(swizzle(shading) * 127).astype('i1') - fields[1][:bare*3]
+        fields.extend([dx.astype('<i2'), dn])
     packed = gzip.compress(b''.join(a.T.tobytes() for a in fields), compresslevel=9, mtime=0)
-    snapshot = dict(triangles=len(faces), bare=bare, scale=scale,
-                    data=b64encode(packed).decode('ascii'))
-    path = HERE / 'assets/human13.js'
+    snapshot['data'] = b64encode(packed).decode('ascii')
+    path = HERE / ('assets/human13.js' if original else 'assets/human13-02.js')
     path.parent.mkdir(exist_ok=True)
-    path.write_text('const ridingHorse = ' + json.dumps(snapshot, separators=(',', ':')) + ';\n')
+    var = 'ridingHorse' if original else 'ridingHorse02'
+    path.write_text(f'const {var} = ' + json.dumps(snapshot, separators=(',', ':')) + ';\n')
     print(f'{path.name} — {len(faces):,} equipped, {bare:,} bare triangles')
 
 
 if __name__ == '__main__':
-    export()
+    export(original='--' in sys.argv and sys.argv[sys.argv.index('--')+1:] == ['01'])

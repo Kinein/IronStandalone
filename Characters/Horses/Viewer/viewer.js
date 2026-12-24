@@ -44,31 +44,54 @@ function axes(canvas,c){
 // One expanded corner buffer preserves the faceted paint and custom normals.
 // Both tack states share positions and use their own baked contact shadows.
 async function unpack(snapshot) {
-  const {triangles,bare,data} = snapshot;
+  const {triangles,bare,data,atlas} = snapshot;
   const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   const buffer = await new Response(stream).arrayBuffer();
-  const count = 3*triangles;
-  if (buffer.byteLength !== count*14+bare*3 || count > 65536) throw Error('Incomplete horse geometry');
+  const count = 3*triangles, body=3*bare, images=[];
+  const extra=atlas ? 4*count+5*body : 0;
+  if (buffer.byteLength !== count*14+body+extra || count > 65536) throw Error('Incomplete horse geometry');
   let offset = 0;
-  function lanes(Type, width) {
-    const raw = new Type(buffer,offset,count*width);
+  function lanes(Type, width, n=count) {
+    const raw = new Type(buffer,offset,n*width);
     offset += raw.byteLength;
     const values = new Type(raw.length);
-    for(let i=0;i<count;i++) for(let j=0;j<width;j++) values[i*width+j]=raw[j*count+i];
+    for(let i=0;i<n;i++) for(let j=0;j<width;j++) values[i*width+j]=raw[j*n+i];
     return values;
   }
   const positions=lanes(Int16Array,3), normals=lanes(Int8Array,3), colors=lanes(Uint8Array,4);
+  const shadow=offset;
+  offset+=count+body;
+  let uv, dx, dn;
+  if(atlas) {
+    const img=new Image();
+    img.src='data:image/png;base64,'+atlas;
+    await img.decode();
+    images.push(img);
+    uv=lanes(Uint16Array,2);
+    dx=lanes(Int16Array,1,body);
+    dn=lanes(Int8Array,3,body);
+  }
   function asset(n, shadowOffset) {
     const vertex = new Uint8Array(n*19);
     new Int16Array(vertex.buffer,0,n*3).set(positions.subarray(0,n*3));
+    if(uv) new Uint16Array(vertex.buffer,n*6,n*2).set(uv.subarray(0,n*2));
     new Int8Array(vertex.buffer,n*10,n*3).set(normals.subarray(0,n*3));
     for (let i=0;i<n;i++) vertex.set(colors.subarray(i*4,i*4+4),13*n+5*i);
     vertex.set(new Uint8Array(buffer,shadowOffset,n),18*n);
     const indices=Uint16Array.from({length:n},(_,i)=>i);
-    return {poses:[{vertex,indices}],images:[],count:n,triangles:n/3};
+    const poses=[{vertex,indices}];
+    if(dx) {
+      const relaxed=vertex.slice();
+      const xyz=new Int16Array(relaxed.buffer,0,body*3);
+      const shading=new Int8Array(relaxed.buffer,n*10,body*3);
+      for(let i=0;i<body;i++) xyz[i*3]+=dx[i];
+      for(let i=0;i<dn.length;i++) shading[i]+=dn[i];
+      poses.push({vertex:relaxed,indices});
+    }
+    return {poses,images,count:n,triangles:n/3};
   }
-  return {equipped:asset(count,offset),bare:asset(bare*3,offset+count)};
+  return {equipped:asset(count,shadow),bare:asset(body,shadow+count)};
 }
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
@@ -108,27 +131,34 @@ const camera=()=>({yaw:14*rad,pitch:3*rad,focus:'body',zoom:1,x:0,y:0});
 const alignment=()=>({x:0,y:0,zoom:1});
 let mode='side', active=0, linked=true, clay=false, third=false, models;
 let manual=alignment(), detached=alignment(), frame=0;
-const panes=['equipped','bare'].map((id,i)=>{
+const panes=['equipped','old'].map((id,i)=>{
   const el=$('#panel').content.firstElementChild.cloneNode(true);
   main.insertBefore(el,art);
   const name=i?'B':'A';
   el.dataset.slot=i;
   el.setAttribute('aria-label','Model '+name);
   $('.letter',el).textContent=name;
-  const canvas=$('.view',el), select=$('select',el);
-  select.setAttribute('aria-label','Model '+name+' equipment');
-  return {el,i,canvas,select,id,cam:camera(),message:$('.message',el)};
+  const canvas=$('.view',el), select=$('select',el), stance=$('.stance select',el);
+  select.setAttribute('aria-label','Model '+name+' version and equipment');
+  stance.setAttribute('aria-label','Model '+name+' stance');
+  return {el,i,canvas,select,stance,id,cam:camera(),message:$('.message',el)};
 });
 for(const node of $$('i[data-icon]')) node.outerHTML=icon(node.dataset.icon);
 if(!document.fullscreenEnabled) $('#full').hidden=true;
 
+function setStance(p,value) {
+  p.stance.value=value;
+  $('.stance span',p.el).textContent=p.stance.selectedOptions[0].text;
+  draw();
+}
 function equip(p,id) {
   p.id=p.select.value=id;
   const title=p.select.selectedOptions[0].text;
   const prefix=document.createElement('span');
   prefix.className='horse-name';
-  prefix.textContent='Cinnamon · ';
-  $('.label',p.el).replaceChildren(prefix,id==='equipped'?'Equipped':'Bare');
+  prefix.textContent='Cinnamon ';
+  $('.label',p.el).replaceChildren(prefix,title.slice(prefix.textContent.length));
+  $('.stance',p.el).hidden=id.startsWith('old');
   p.canvas.setAttribute('aria-label',title+', interactive 3D model');
   if(!models || !p.stage) return;
   const mesh=models[id];
@@ -151,13 +181,15 @@ function autoView(p) {
   const {pitch,yaw,focus}=p.cam;
   if(pitch>55*rad) return 'top';
   if(Math.abs(Math.sin(yaw))>.78) return Math.sin(yaw)>0?'front':'back';
-  if(focus==='head') return p.id==='bare'?'face':'bridle';
-  if(focus==='saddle' && p.id==='equipped') return 'saddle';
+  const bare=p.id.endsWith('bare');
+  if(focus==='head') return bare?'face':'bridle';
+  if(focus==='saddle' && !bare) return 'saddle';
   if(focus==='hoof' || focus==='tail') return focus;
-  return p.id;
+  return bare?'bare':'equipped';
 }
 function updateControls() {
   const p=panes[active], c=p.cam;
+  main.classList.toggle('clay',clay);
   for(const q of panes) q.el.classList.toggle('active',mode==='pair' && !linked && p===q);
   for(const b of $$('#angles button'))
     pressed(b,Math.cos(c.yaw-b.dataset.angle*rad)>.99999 && Math.abs(c.pitch-(b.dataset.pitch||0)*rad)<.005);
@@ -238,7 +270,8 @@ function drawHorse(p) {
   const [x,y]=project(areas[c.focus],c);
   const dx=c.x-x, dy=c.y-y+(h/2-centerY(h))/k;
   const factor=.004*ridingHorse.scale;
-  p.stage?.draw({...c,x:dx*factor,y:dy*factor},0,k/factor,clay);
+  const pose=p.stance.value==='relaxed' && p.stage?.mesh?.poses.length>1 ? 1 : 0;
+  p.stage?.draw({...c,x:dx*factor,y:dy*factor},pose,k/factor,clay);
   p.canvas.style.opacity=mode==='overlay'?slider.value/100:1;
   const ground=$('.ground',p.el);
   const [gx,gy]=project([540,0,518],c);
@@ -423,6 +456,7 @@ for(const p of panes) {
   });
   p.canvas.addEventListener('webglcontextrestored',()=>createStage(p));
   p.el.onpointerdown=()=>activate(p);
+  p.stance.onchange=()=>{activate(p);setStance(p,p.stance.value)};
   p.select.onchange=()=>{
     activate(p);
     const current=p.id, other=panes[1-p.i];
@@ -464,6 +498,8 @@ $('#reset').onclick=reset;
 $('#swap').onclick=()=>{
   const [a,b]=panes;
   [a.cam,b.cam]=[b.cam,a.cam];
+  const stance=a.stance.value;
+  setStance(a,b.stance.value);setStance(b,stance);
   const first=a.id;
   equip(a,b.id);equip(b,first);
   activate(panes[1-active]);
@@ -492,14 +528,18 @@ function preset(){
   linked=true;clay=false;third=false;
   reset();
   equip(panes[0],view==='bare'?'bare':'equipped');
-  equip(panes[1],view==='bare'?'equipped':'bare');
+  equip(panes[1],view==='bare'?'oldbare':'old');
+  for(const p of panes) {
+    setStance(p,view==='symmetric'?'symmetric':'relaxed');
+    if(view==='symmetric') Object.assign(p.cam,{yaw:25*rad,pitch:5*rad});
+  }
   if(Object.hasOwn(areas,view))focus(panes[active],view);
   layout(['model','overlay','pair'].includes(view)?view:'side');
 }
 window.addEventListener('hashchange',preset);
 preset();
-unpack(ridingHorse).then(data=>{
-  models=data;
+Promise.all([unpack(ridingHorse02),unpack(ridingHorse)]).then(([data,original])=>{
+  models={...data,old:original.equipped,oldbare:original.bare};
   for(const p of panes) equip(p,p.id);
 }).catch(e=>{
   for(const p of panes) p.message.textContent='Cannot load horse. '+e.message;
