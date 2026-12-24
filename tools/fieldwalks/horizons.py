@@ -22,12 +22,23 @@ SLATE_ROOF=('4e536c','58597a','5d6386')
 
 @contextmanager
 def asset(name,x,z,kind=None,ao=.22):
-    with b.variation(name),b.model(name,x,z,ao=ao):
+    swatches = []
+
+    @contextmanager
+    def surface(material):
+        start = len(b.faces)
         yield
+        swatches.append((start, len(b.faces), material))
+
+    with b.variation(name),b.model(name,x,z,ao=ao):
+        yield surface
     if kind is not None:
         obj=bpy.data.objects[name]
         obj.data.materials[0]=art.brush
-        art.unwrap(obj,[kind]*len(obj.data.polygons))
+        kinds = [kind]*len(obj.data.polygons)
+        for start,end,material in swatches:
+            kinds[start:end] = [material]*(end-start)
+        art.unwrap(obj,kinds)
 
 
 def escarpment():
@@ -232,10 +243,12 @@ def tower(size,height):
 
 
 def ward_house():
-    with asset("WardHouse",76,26,ao=.218):
-        plank('aa816c',0,1.063,0,4.616,6.288,4.195)
-        plank('716173',0,-.871,0,4.767,2.617,4.354)
-        relief('a07661',[(-2.307,4.05),(2.307,4.05),(0,6.421)],0,4.189)
+    with asset("WardHouse",76,26,art.WOOD,.218) as surface:
+        with surface(art.LIME):
+            plank('c59877',0,1.063,0,4.616,6.288,4.195)
+            relief('b68570',[(-2.307,4.05),(2.307,4.05),(0,6.421)],0,4.189)
+        with surface(STONE):
+            plank('716173',0,-.871,0,4.767,2.617,4.354)
         for k in [-1,1]:
             with at(k*1.247,5.263,0,roll=-k*.773):
                 plank('322a40',0,-.069,0,3.786,.228,4.996)
@@ -267,7 +280,56 @@ def ward_house():
                         plank(TRIM,u,y,z+.161,.057,1,.083)
                         plank(TRIM,u,y+.086,z+.167,.689,.067,.081)
                         plank('99644a',u,y-.542,z+.121,.976,.113,.368)
-                if k%2:continue
+                # Pegged uprights, a shallow projecting floor and ogee
+                # brackets give the return faces the same depth as the front.
+                for side in (-1,1):
+                    edge=side*(w*.5-.133)
+                    beam('623838',(edge,2.489,z+.132),(edge-side*.606,3.985,z+.151),.113)
+                    beam('623838',(edge,1.98,z+.093),(edge,2.431,z+.317),.127)
+                    beam('6c453c',(edge,3.694,z+.164),(edge,4.105,z+.412),.122)
+                    for h in (.699,2.346,4.062):
+                        plank('996741',edge,h,z+.108,.238,.134,.12)
+                    if k%2:
+                        beam('644236',(0,.63,z+.032),(.782*side,2.291,z+.042),.124)
+                        beam('624036',(0,3.974,z+.045),(.692*side,2.436,z+.047),.136)
+                    u=side*1.354
+                    for y in (1.476,3.217):
+                        # A bevel catches the lamp. The narrow shadow under
+                        # the lintel is visible from the street below.
+                        plank('a77b51',u,y+.581,z+.124,.931,.113,.282)
+                        for i in (-1,1):
+                            beam('613d32',(u+i*.317,y+.159,z+.19),(u,y+.506,z+.19),.035)
+                            plank('372e36',u+i*.394,y,z+.111,.059,1.076,.164)
+                            plank('b5885a',u+i*.416,y,z+.181,.032,1.041,.039)
+                            beam('583531',(u+i*.306,y-.753,z+.066),(u+i*.306,y-.524,z+.238),.068)
+                        plank('83503a',u,y+.207,z+.204,.679,.033,.056)
+                        if (side>0 and k%2==0) or (k==3 and y>2):
+                            # Folded shutters, with the iron dog against the wall.
+                            for j in range(3):
+                                plank('804836',u-.486-.098*j,y,z+.177,.092,1.064,.075)
+                            for h in (-.351,.337):
+                                plank('372f3c',u-.587,y+h,z+.22,.315,.056,.031)
+                plank('9e7155',0,2.351,z+.141,w+.112,.071,.241)
+                plank('623b39',0,2.446,z+.172,w+.116,.136,.37)
+                plank('392a34',0,2.501,z+.161,w+.12,.048,.253)
+                plank('855038',0,4.138,z+.09,w+.156,.053,.256)
+                if k%2:
+                    plank('603f36',0,2.126,z+.074,.174,4.195,.172)
+                    for j in range(7):
+                        plank('765247',j*.611-1.833,4.047,z+.231,.119,.149,.529)
+                    continue
+                plank('734436',0,5.875,z+.048,.19,.903,.134)
+                for side in (-1,1):
+                    plank(TRIM,.794*side,4.625,z+.076,.122,1.001,.117)
+                    beam('764332',(1.476*side,4.18,z+.117),(.853*side,4.922,z+.116),.09)
+                    plank('89533a',side*.563,1.041,z+.214,.112,2.083,.113)
+                    beam('67362a',(side*.645,1.737,z+.221),(side*.645,2.141,z+.724),.067)
+                plank('80502e',0,1.937,z+.21,1.164,.176,.108)
+                b.diamond('ae8149',.257,.873,z+.272,.093)
+                for h in (.372,1.481):
+                    for i in (-1,0,1):
+                        rod('a06e43',(.369*i,h,z+.244),(.369*i,h,z+.302),.026,n=5)
+
                 for sign in [-1,1]:
                     beam('583530',(sign*1.87,4.157,z+.027),(0,6.235,z+.027),.123)
                 lancet(0,4.91,z,.691,k==0)
@@ -412,12 +474,8 @@ def deepwood():
                         for i in range(3):
                             with at(.336*sin(i*3.449),2.72+i*.332,2.007-i*.117,roll=rand(-.19,.177)):
                                 art.shelf(.424-.074*i)
-        for j in range(4):
-            with at(.911,18.954,.28,yaw=j*1.571):
-                chain('5c4532',[(0,0,0),(.332,1.324,.921),(.124,3.28,2.206),(.38,4.393,2.981)],
-                      [.632,.446,.317,.062],6)
-                with surface(art.LIME):
-                    leaves(pick(('366048','699237','426744')),(.354,4.191,2.782),1.984)
+        import waymarks
+        waymarks.crown()
     with asset('CrownBough',77,-9,ao=.107):
         chain('684336',[(0,0,0),(.334,.343,1.148),(-.087,1.551,3.531),(.27,2.043,5.743),
               (-.143,1.937,6.915)],[.497,.422,.277,.134,.033],8)

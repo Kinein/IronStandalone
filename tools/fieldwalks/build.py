@@ -1691,6 +1691,18 @@ def start():
     refine()
     import horizons
     horizons.build()
+    import waymarks
+    waymarks.build()
+    import silhouettes
+    silhouettes.build()
+    import bakehouse
+    bakehouse.build()
+    import waterside
+    waterside.build()
+    import harvest
+    harvest.build()
+    import west
+    west.build()
     for area in bpy.context.screen.areas:
         if area.type=='VIEW_3D':
             view=area.spaces.active

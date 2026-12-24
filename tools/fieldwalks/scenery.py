@@ -25,6 +25,19 @@ ROWS = {
     "11 · Falls and undergrowth": "Hemlock LicoriceFern Linden Cascade Ripple",
     "12 · Wheelhouse and guild": "Flue WheelBay Trellis Oriel LanternArm Brocade",
     "13 · Riverbank": "RootFan Haircap MercyBell Scree",
+    "14 · The cedar ford": "Skerry FordSlab PillowRock MotherCedar ForkedElm",
+    "15 · Cedar post": "PackBridge CedarStair CedarPost Pigeonholes MailScrip QuillArm",
+    "16 · The orchard wall": "Russet CiderCart Windfalls Drystone PippinStep PostHouse PostGable Peal",
+    "17 · Signal court": "SignalTower HourLance MinuteLance Loggia VelvetAwning CourierFlag KingStair BellWinch",
+    "18 · The north road": "HighRoad Dovecote Hayrick Spelt",
+    "19 · Across the valley": "FarCottage FarWardHouse FarWardWall FarLantern FarCypress FarHedgerow FarSpelt",
+    "20 · Distant riverbank": "FarBankStone FarHaircap FarMercyBell FarRoyalFern FarLicoriceFern",
+    "21 · Distant oaks": "FarWindOak FarWaysideOak FarHillOak",
+    "22 · Bakers’ Row": "Bakehouse BreadWindow BreadBracket LoafSign",
+    "23 · The night post": "NightSkiff Landing Dray Paydirt",
+    "24 · Water Gate": "WaterGate Quayside Embankment Crook Mooring Garden PierBase LockStair",
+    "25 · The gatherer’s path": "Wayleaf Bramble BandedAlder",
+    "26 · The west lookout": "WindRose WestDial StarGlobe SilkGate Quatrefoil LampPier GardenSeat",
 }
 
 
