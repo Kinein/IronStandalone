@@ -28,6 +28,8 @@ These tables link to the original full-resolution sheets. When a design carries 
 
 ## Female T-pose
 
+**Non-human female · Final concept (v5)** — Use the [T-pose](Poses/v5/Non-human-Female.png) and [face study](Poses/v5/Non-human-Female-Face.png) together. Keep the small kink midway down the nose bridge and the level tip. The later sheets remain available for comparison.
+
 | Race | v1 | v2 | v3 | v4 | v5 | v6 | v7 | v8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Human | [v1](Poses/v1/Human-Female.png) | [v2](Poses/v2/Human-Female.png) | [v3](Poses/v3/Human-Female.png) | [v4](Poses/v3/Human-Female.png) | [v5](Poses/v3/Human-Female.png) | [v6](Poses/v3/Human-Female.png) | [v7](Poses/v3/Human-Female.png) | [v8](Poses/v3/Human-Female.png) |

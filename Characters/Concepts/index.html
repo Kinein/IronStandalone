@@ -360,6 +360,10 @@ const collections = {
     ]
   }
 };
+const finalSheets = new Set([
+  "Poses/v5/Non-human-Female.png",
+  "Poses/v5/Non-human-Female-Face.png"
+]);
 const nav = document.querySelector("nav");
 const group = document.querySelector("#group");
 const compare = document.querySelector("#compare");
@@ -390,10 +394,15 @@ function selectCollection(name) {
 function selectGroup() {
   if (collection !== "Studies") race = group.value;
   const entries = sheets();
-  // Compare the latest sheet with the last distinct design by default.
-  let previous = entries.length - 2;
-  while (previous > 0 && entries[previous][1] === entries.at(-1)[1]) previous--;
-  choices = [previous, entries.length - 1];
+  // Show the final design when selected, keeping later revisions available for comparison.
+  const final = entries.findIndex(([, path]) => finalSheets.has(path));
+  const selected = final < 0 ? entries.length - 1 : final;
+  let other = selected + 1;
+  if (other >= entries.length) {
+    other = selected - 1;
+    while (other > 0 && entries[other][1] === entries[selected][1]) other--;
+  }
+  choices = [other, selected];
   render();
 }
 
@@ -421,7 +430,9 @@ function render() {
       document.querySelector("footer").textContent =
         (same ? "Both selections use the same artwork. " : "") + "Open a sheet in a new tab to see it at full resolution.";
     }
-    entries.forEach(([label], i) => bar.append(button(label, () => show(i))));
+    entries.forEach(([label, path], i) => {
+      bar.append(button(finalSheets.has(path) ? label + " · Final" : label, () => show(i)));
+    });
     pane.append(bar, link);
     main.append(pane);
     show(choices[side]);
