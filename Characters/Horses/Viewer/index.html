@@ -10,6 +10,8 @@
   <script defer src="../../Noble/Viewer/renderer.js"></script>
   <script defer src="assets/human13.js"></script>
   <script defer src="assets/human13-02.js"></script>
+  <script defer src="assets/human13-03.js"></script>
+  <script defer src="shader.js"></script>
   <script defer src="viewer.js"></script>
 </head>
 <body>
@@ -39,13 +41,15 @@
           <div class="versions">
             <label class="picker"><span class="letter"></span><span class="label"></span><i data-icon="down"></i>
               <select>
-                <option value="equipped">Cinnamon 02 · Equipped</option>
-                <option value="bare">Cinnamon 02 · Bare</option>
-                <option value="old">Cinnamon 01 · Equipped</option>
-                <option value="oldbare">Cinnamon 01 · Bare</option>
+                <option value="equipped">Cinnamon 03 · Equipped</option>
+                <option value="bare">Cinnamon 03 · Bare</option>
+                <option value="old">Cinnamon 02 · Equipped</option>
+                <option value="oldbare">Cinnamon 02 · Bare</option>
+                <option value="first">Cinnamon 01 · Equipped</option>
+                <option value="firstbare">Cinnamon 01 · Bare</option>
               </select>
             </label>
-            <label class="picker stance" title="Change the stance of revision 02">
+            <label class="picker stance" title="Change the stance of this horse">
               <span>Relaxed</span><i data-icon="down"></i>
               <select>
                 <option value="relaxed">Relaxed</option>
@@ -110,14 +114,18 @@
         <label class="picker"><i data-icon="focus"></i><span id="focus-label">Full body</span><i data-icon="down"></i>
           <select id="focus" aria-label="Frame a region">
             <option value="body">Full body</option><option value="head">Head</option>
+            <option value="muzzle">Muzzle</option><option value="brow">Eyes &amp; ears</option>
             <option value="neck">Mane &amp; neck</option><option value="saddle">Saddle</option>
             <option value="fore">Forelegs</option><option value="hind">Hind legs</option>
             <option value="hoof">Hoof</option><option value="tail">Tail</option>
+            <optgroup label="Compare with drawing">
+              <option value="top">Bare top view</option><option value="profile">Saddled profile</option>
+            </optgroup>
           </select>
         </label>
       </div>
       <div class="seg" id="angles" role="group" aria-label="Camera angle">
-        <button data-angle="14" data-pitch="3" title="Match the equipped concept">Match</button>
+        <button data-angle="14" data-pitch="3" data-match title="Match the selected detail in the drawing">Match</button>
         <button data-angle="0">Side</button>
         <button data-angle="45" data-pitch="8" title="Three-quarter view">¾</button>
         <button data-angle="90">Front</button>

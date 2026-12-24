@@ -16,7 +16,15 @@ helpers = runpy.run_path(str(HERE.parents[1] / "Noble/Viewer/export.py"))
 read, occlusion = helpers["read"], helpers["occlusion"]
 
 
-def geometry(group, deps):
+# Material numbers above the shared renderer's range identify the paint layers
+# in revision 03. The earlier snapshots retain their original material numbers.
+MATERIALS = {
+    'Sorrel & mealy muzzle': 20, 'Mahogany locks': 21, 'Burnished hide': 22,
+    'Woven flax': 23, 'Old brass': 24, 'Glass': 25, 'Glint': 26, 'Oiled leather': 27,
+}
+
+
+def geometry(group, deps, painted=False):
     points, normals, triangles, corner_normals, paint = [], [], [], [], []
     coords = []
     offset = 0
@@ -45,18 +53,25 @@ def geometry(group, deps):
             coords.append(read(surface.data, 'uv', 2)[loops])
         else:
             coords.append(np.zeros((len(loops), 2)))
+        if painted:
+            kind = MATERIALS[mesh.materials[0].name.split('/')[-1].strip()]
+            assert bool(surface) == (kind in range(20, 24))
         paint.append(np.column_stack((np.clip(color, 0, 1)**(1/2.2)*255, np.full(len(loops), kind))))
     return tuple(np.concatenate(items) for items in (points, normals, triangles, corner_normals, paint, coords))
 
 
-def export(original=False):
-    source = HORSE / ('Human-13.blend' if original else 'Iteration-02/Human-13-02.blend')
+def export(revision='03'):
+    if revision not in ('01', '02', '03'):
+        raise ValueError('Specify one horse revision: 01, 02 or 03')
+    original = revision == '01'
+    painted = revision == '03'
+    source = HORSE / ('Human-13.blend' if original else f'Iteration-{revision}/Human-13-{revision}.blend')
     bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
     scene = bpy.context.scene
     deps = bpy.context.evaluated_depsgraph_get()
     groups = [next(c for c in scene.collection.children if c.name.startswith(key))
               for key in ("01 ", "02 ", "03 ")]
-    blocks = [geometry(group, deps) for group in groups]
+    blocks = [geometry(group, deps, painted) for group in groups]
     # The body always comes first, so removing all equipment uses a shorter draw.
     bare = len(blocks[0][2])
     offset = 0
@@ -83,11 +98,12 @@ def export(original=False):
               np.rint(colors).astype('u1'), covered[index], exposed[index[:bare*3]]]
     snapshot = dict(triangles=len(faces), bare=bare, scale=scale)
     if not original:
-        texture = bpy.data.images['Cinnamon • Grain and flax'].packed_file.data
+        label = 'Saddlery and coat' if painted else 'Grain and flax'
+        texture = bpy.data.images['Cinnamon • ' + label].packed_file.data
         assert texture.startswith(b'\x89PNG') and uv.min() >= 0 and uv.max() <= 1
         snapshot['atlas'] = b64encode(texture).decode('ascii')
         fields.append(np.rint(uv * 65535).astype('<u2'))
-        # Sample the actual pose control. Only the horse moves, along X only.
+        # The pose moves the feet along X and lifts the far rein along Z in 03.
         body = bpy.data.objects['Cinnamon • anatomy']
         assert body['Relaxed stance'] == 0
         body['Relaxed stance'] = 1.
@@ -103,14 +119,35 @@ def export(original=False):
         shading /= np.maximum(np.linalg.norm(shading, axis=1, keepdims=True), 1e-8)
         dn = np.rint(swizzle(shading) * 127).astype('i1') - fields[1][:bare*3]
         fields.extend([dx.astype('<i2'), dn])
+        if painted:
+            posed, _, topology, shading, _, _ = geometry(groups[2], bpy.context.evaluated_depsgraph_get())
+            count = topology.size
+            start = len(points) - len(posed)
+            assert np.array_equal(topology + start, faces[-len(topology):])
+            assert np.array_equal(posed[:, :2], points[start:, :2])
+            height = np.rint((posed[topology.ravel(), 2] - center[2]) * scale * 29000)
+            vertical = height - xyz[-count:, 1]
+            assert vertical.min() == 0 and vertical.max() > 1500
+            shading /= np.maximum(np.linalg.norm(shading, axis=1, keepdims=True), 1e-8)
+            normals_delta = np.rint(swizzle(shading) * 127).astype('i1') - fields[1][-count:]
+            snapshot['bridle'] = count
+            fields.extend([vertical.astype('<i2'), normals_delta])
+    if painted:
+        bake = runpy.run_path(str(HERE / 'bake.py'))
+        light_uv, visibility = bake['contact_map'](points, faces, corners, bare)
+        snapshot['visibility'] = b64encode(visibility).decode('ascii')
+        fields.append(np.rint(light_uv * 65535).astype('<u2'))
     packed = gzip.compress(b''.join(a.T.tobytes() for a in fields), compresslevel=9, mtime=0)
     snapshot['data'] = b64encode(packed).decode('ascii')
-    path = HERE / ('assets/human13.js' if original else 'assets/human13-02.js')
+    path = HERE / 'assets' / ('human13.js' if original else f'human13-{revision}.js')
     path.parent.mkdir(exist_ok=True)
-    var = 'ridingHorse' if original else 'ridingHorse02'
+    var = 'ridingHorse' if original else 'ridingHorse' + revision
     path.write_text(f'const {var} = ' + json.dumps(snapshot, separators=(',', ':')) + ';\n')
     print(f'{path.name} — {len(faces):,} equipped, {bare:,} bare triangles')
 
 
 if __name__ == '__main__':
-    export(original='--' in sys.argv and sys.argv[sys.argv.index('--')+1:] == ['01'])
+    args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    if len(args) > 1:
+        raise ValueError('Export one revision at a time')
+    export(*args)

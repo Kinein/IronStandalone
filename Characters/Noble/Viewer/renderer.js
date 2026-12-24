@@ -207,12 +207,12 @@ const Noble = (() => {
     }`;
 
   class Stage {
-    constructor(canvas) {
+    constructor(canvas, fragment = fs) {
       this.canvas = canvas;
       const gl = this.gl = canvas.getContext('webgl2', {alpha:true,antialias:true});
       if (!gl) throw Error('Enable WebGL 2 to inspect these models.');
       const program = this.program = gl.createProgram();
-      for (const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]) {
+      for (const [type,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fragment]]) {
         const s=gl.createShader(type);
         gl.shaderSource(s,src);
         gl.compileShader(s);
