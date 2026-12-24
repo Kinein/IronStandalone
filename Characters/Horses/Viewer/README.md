@@ -3,7 +3,7 @@
 [Open the comparison](index.html) in a browser with WebGL 2 and gzip decompression support. The page runs from a local checkout. It shares the [Noble viewer](../../Noble/Viewer/)'s renderer and studio theme and reads the [Human 13 drawings](../../Concepts/Horses/Human-13/) directly.
 
 - **Side by side** opens [Cinnamon 03](../Human-13/Iteration-03/Human-13-03.blend) in the relaxed pose beside the drawing. Use the model menu to [remove the tack](index.html#bare).
-- **[Top](index.html#top)** opens a matched overhead view of the bare horse in its mirrored stance. Use the region menu to switch between the overhead drawing and the equipped profile. The angle buttons alone keep the current equipment and stance.
+- Open **[Saddled top](index.html#saddled-top)** or **[Bare top](index.html#top)** for an overhead comparison in the mirrored stance. The region menu offers both views and the saddled profile. The angle buttons alone keep the current equipment and stance.
 - **[Symmetric](index.html#symmetric)** shows the mirrored rest stance saved in Blender. Switch between **Relaxed** and **Symmetric** beside the model name in either pane. The camera stays in place. The [original horse](../Human-13/Human-13.blend) has a single fixed pose.
 - **[Overlay](index.html#overlay)** places the model over the drawing. Move the opacity slider to check outlines. Use Alt/Option with drag or scroll to adjust the drawing alone.
 - **[A / B](index.html#pair)** compares 03 with [02](../Human-13/Iteration-02/Human-13-02.blend). All three versions have 20,000 triangles with tack. The bare horse has 11,860 triangles in 03, 11,480 in 02 and 11,036 in 01. Each pane has its own version and stance controls. Toggle **Concept art** to add the drawing. **Linked** moves both cameras together. When separate, the last model you touched controls the angle and region buttons.
@@ -13,7 +13,7 @@ Drag to orbit, scroll to zoom, and Shift-drag or right-drag to pan. Double-click
 
 ## Comparing details
 
-Use the region menu for the [head](index.html#head), [muzzle](index.html#muzzle), [eyes and ears](index.html#brow), [mane and neck](index.html#neck), [saddle](index.html#saddle), [hoof](index.html#hoof) or [tail](index.html#tail). The direct head, muzzle and ear links start in the symmetric stance, which keeps the two reins separated in the portrait. Changing regions in the viewer keeps your chosen stance. Auto chooses the nearest available drawing. Front, back and overhead references show the bare horse. The painted views vary in scale and stance, so the alignment is approximate. **Match** returns to the drawing angle for the selected region. **Side** gives a true side view.
+Use the region menu for the [head](index.html#head), [muzzle](index.html#muzzle), [eyes and ears](index.html#brow), [mane and neck](index.html#neck), [saddle](index.html#saddle), [hoof](index.html#hoof) or [tail](index.html#tail). The direct head, muzzle and ear links start in the symmetric stance, which keeps the two reins separated in the portrait. Changing regions in the viewer keeps your chosen stance. Auto chooses the nearest available drawing. Front and back references show the bare horse. The overhead drawing follows the selected equipment. The painted views vary in scale and stance, so the alignment is approximate. **Match** returns to the drawing angle for the selected region. **Side** gives a true side view.
 
 Drag or zoom the drawing to align landmarks. Choose a drawing in its menu to pin it, or inspect a full sheet. The fit icon beside that menu restores Auto.
 
@@ -34,4 +34,4 @@ Run from the repository root with Blender 5.3 and Python 3. The exporter reads r
 python3 Characters/Horses/Viewer/pack.py local-specs/horse-model-viewer-03.html
 ```
 
-The second command produces a portable, offline HTML file containing all three revisions, the three reference images and the renderer. Repack after changing the viewer or its inputs. Keep the standalone copy in `local-specs/`.
+The second command produces a portable, offline HTML file containing all three revisions, the four reference images and the renderer. Repack after changing the viewer or its inputs. Keep the standalone copy in `local-specs/`.

@@ -142,6 +142,7 @@ const refs={
   bare:['profile',[0,0,768,768],383,365,1.376,'body'],
   front:['body',[382,0,143,291],452.5,145,.53,'body'],
   back:['body',[566,0,157,291],644.5,145,.53,'body'],
+  'saddled-top':['saddledTop',[0,0,768,512],385,251,1.22,'body'],
   top:['body',[22,313,442,168],237,392.6,.591,'body'],
   bridle:['tack',[438,0,330,268],538.4,108,1.022,'head'],
   face:['body',[492,285,276,227],587,372,.827,'head'],
@@ -213,9 +214,9 @@ function createStage(p){
 
 function autoView(p) {
   const {pitch,yaw,focus}=p.cam;
-  if(pitch>55*rad) return 'top';
-  if(Math.abs(Math.sin(yaw))>.78) return Math.sin(yaw)>0?'front':'back';
   const bare=p.id.endsWith('bare');
+  if(pitch>55*rad) return bare?'top':'saddled-top';
+  if(Math.abs(Math.sin(yaw))>.78) return Math.sin(yaw)>0?'front':'back';
   if(['head','muzzle','brow'].includes(focus)) return bare?'face':'bridle';
   if(focus==='saddle' && !bare) return 'saddle';
   if(focus==='hoof' || focus==='tail') return focus;
@@ -529,12 +530,13 @@ $('#align').onclick=()=>{
 };
 drawing.onchange=resetArt;
 slider.oninput=draw;
-function matchSheet(top) {
+function matchSheet(view) {
+  const top=view!=='profile';
   const activePane=panes[active];
   for(const p of panes) {
     if(p!==activePane && !linked) continue;
     const prefix=p.id.startsWith('first')?'first':p.id.startsWith('old')?'old':'';
-    equip(p,top?prefix+'bare':prefix||'equipped');
+    equip(p,view==='top'?prefix+'bare':prefix||'equipped');
     setStance(p,top?'symmetric':'relaxed');
     Object.assign(p.cam,camera(),top?{yaw:0,pitch:Math.PI/2}:{});
   }
@@ -542,7 +544,7 @@ function matchSheet(top) {
   resetArt();
 }
 region.onchange=()=>{
-  if(['top','profile'].includes(region.value)) matchSheet(region.value==='top');
+  if(['top','saddled-top','profile'].includes(region.value)) matchSheet(region.value);
   else focus(panes[active],region.value);
 };
 $('#reset').onclick=reset;
@@ -584,7 +586,7 @@ function preset(){
     setStance(p,['symmetric','head','brow','muzzle'].includes(view)?'symmetric':'relaxed');
     if(view==='symmetric') Object.assign(p.cam,{yaw:25*rad,pitch:5*rad});
   }
-  if(view==='top') matchSheet(true);
+  if(view==='top'||view==='saddled-top') matchSheet(view);
   if(Object.hasOwn(areas,view))focus(panes[active],view);
   layout(['model','overlay','pair'].includes(view)?view:'side');
 }

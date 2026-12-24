@@ -12,4 +12,6 @@ In the turnaround, align the front and rear views at the soles and match the hei
 
 ## Equipment
 
+Use [the saddled top view](saddled-top.png) for the seat, blanket and bridle layout. Centre the saddle on the spine and align the withers and rump with the bare view. The stirrups are spread for visibility. Follow the side view for their hanging position and the rein attachments.
+
 Use [tack.png](tack.png) for the worn leather saddle, plain blanket, bridle, stirrup, hoof and tail. Fit the removable gear to the bare body. Check rein clearance when the head turns and tail clearance when the hocks flex.
