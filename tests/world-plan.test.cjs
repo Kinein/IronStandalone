@@ -8,9 +8,9 @@ const json = page.split('<script id="geography" type="application/json">')[1].sp
 const base = JSON.parse(json);
 // Use the same surveys and label anchors as the canvas, without mounting the UI.
 const source = page.slice(page.indexOf("function worldSurvey("), page.indexOf("  const badges=[];"));
-const { current, first, plan, arrivals, label } = Function("base", "$",
+const { current, first, plan, latest, arrivals, span, label } = Function("base", "$",
   source.replace("(()=>{", "return (()=>{") +
-  "return {current:sheet(0), first:sheet(1), plan:sheet(2), arrivals, label(z,on){draft=on;return position(z);}};})();"
+  "return {current:sheet(0), first:sheet(1), plan:sheet(2), latest:sheet(3), arrivals, span, label(z,on){draft=on;return position(z);}};})();"
 )(base, () => null);
 
 function borders(id, map = plan) {
@@ -27,8 +27,8 @@ function borders(id, map = plan) {
   return edges;
 }
 
-test("all three sheets keep the 38 regions, with every label inside its region", () => {
-  for (const [version,map] of [current,first,plan].entries()) {
+test("all four sheets keep the 38 regions, with every label inside its region", () => {
+  for (const [version,map] of [current,first,plan,latest].entries()) {
     assert.equal(map.zones.length, 38);
     for (const z of map.zones) {
       assert.equal(map.at(...label(z, version))?.id, z.id);
@@ -100,7 +100,7 @@ test("Draft 2 separates the two enclaves, two farming regions and two mountain g
   assert.ok(borders("cinder").nightwood && !borders("cinder").giantsteps);
 });
 
-test("Millbrook is a southern port and Nightwood has no coastline", () => {
+test("Draft 2 puts Millbrook on the southern coast and keeps Nightwood inland", () => {
   const port = borders("millbrook");
   assert.ok(plan.byId.millbrook.center[1] > 3400 && port.sea && port.keys && port.brightwater);
   assert.ok(!borders("nightwood").sea);
@@ -111,4 +111,73 @@ test("Millbrook is a southern port and Nightwood has no coastline", () => {
   for (const z of plan.zones) {
     for (const other of z.neighbours) assert.ok(other.neighbours.includes(z));
   }
+});
+
+test("Draft 3 retains the routes and distinguishes living settlements from Vesper", () => {
+  assert.deepEqual(latest.cells, plan.cells);
+  const { zones, byId, at } = latest;
+  const ids = tier => zones.filter(z => z.town?.tier === tier).map(z => z.id).sort();
+  assert.deepEqual(ids("capital"), ["bellhaven"]);
+  assert.deepEqual(ids("medium"), ["hrimstead", "longstrand", "millbrook"]);
+  assert.deepEqual(ids("ruins"), ["vesper"]);
+  assert.ok(span.capital > span.ruins && span.ruins > span.medium && span.medium > span.small);
+  assert.equal(ids("small").length, 27);
+  assert.equal(byId.greenhollow.town.name, "Brackenford");
+  for (const z of zones) {
+    assert.ok(z.note, z.name);
+    if (z.town) assert.equal(at(z.town.x, z.town.y)?.id, z.id, z.town.name);
+  }
+  const port = byId.longstrand.town;
+  assert.equal(port.name, "Longstrand City");
+  assert.equal(at(port.x - 200, port.y + 200)?.id, undefined);
+  assert.ok(byId.goldenreach.neighbours.includes(byId.cairnmoor));
+  assert.equal(byId.goldenreach.symbol, byId.cairnmoor.symbol);
+  assert.notEqual(byId.goldenreach.color, byId.cairnmoor.color);
+});
+
+test("Draft 3 marks beach and cliff transitions without turning inland gaps into coastline", () => {
+  const { coast, byId, step, at } = latest;
+  for (const id of ["longstrand", "mirefen", "greenhollow", "copper"]) {
+    assert.deepEqual(byId[id].shore, new Set(["gentle", "steep"]));
+  }
+  for (const id of ["rift", "goldenreach", "cairnmoor", "cinder", "nightwood"]) {
+    assert.equal(byId[id].shore.size, 0);
+  }
+  assert.deepEqual(byId.frostpeak.shore, new Set(["steep"]));
+  assert.deepEqual(byId.saltwind.shore, new Set(["gentle"]));
+  const seen = new Set();
+  for (const kind of ["gentle", "steep"]) {
+    for (const [x, y, a, b] of coast[kind]) {
+      const dx = (a - x) / 2, dy = (b - y) / 2;
+      assert.equal(Math.abs(dx) + Math.abs(dy), step / 2);
+      assert.ok(at(x + dx - dy, y + dy + dx)?.shore.has(kind));
+      assert.equal(at(x + dx + dy, y + dy - dx)?.id, undefined);
+      const edge = [x, y, a, b].join();
+      assert.ok(!seen.has(edge));
+      seen.add(edge);
+    }
+  }
+  assert.ok(coast.ticks.length && coast.gentle.length && coast.steep.length);
+});
+
+test("new story defaults update stock paragraphs individually and preserve private edits", () => {
+  const script = page.split("<script>")[1].split("</script>")[0];
+  const { firstDraft, previousStories, refreshStories } = Function("document",
+    script.slice(script.indexOf('"use strict"'), script.indexOf('const key="aldmere.constructor')) +
+    "return {firstDraft,previousStories,refreshStories};"
+  )({getElementById: () => ({textContent: json}), querySelectorAll: () => []});
+  const { zones } = firstDraft();
+  const zone = id => zones.find(z => z.id === id);
+  assert.match(zone("longstrand").story, /Longstrand City/);
+  assert.match(zone("goldenreach").story, /Cairnmoor/);
+  assert.match(zone("cairnmoor").story, /Goldenreach/);
+  assert.match(zone("vesper").story, /zombies/);
+  const saved = [
+    { id: "longstrand", ...previousStories.get("longstrand"), story: "My harbour" },
+    { id: "vesper", ...previousStories.get("vesper"), side: "" }
+  ];
+  refreshStories(saved);
+  refreshStories(saved);
+  assert.deepEqual(saved[0], { id: "longstrand", story: "My harbour", side: zone("longstrand").side });
+  assert.deepEqual(saved[1], { id: "vesper", story: zone("vesper").story, side: "" });
 });
