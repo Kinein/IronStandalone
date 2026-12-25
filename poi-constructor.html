@@ -723,7 +723,7 @@ const storyRevisions={
     "At the broken gate a prisoner is handing out coats from the guardroom. Someone has torn a page from the register and pinned it to a post on the road to Wolfpine."],
   greenhollow:[
     "The expedition came to investigate stories of hags. At the wrecked wagon north of Brackenford, you hear the orchard bell answer itself from the woods. A bandit captain carries a letter no one in camp can read. The translator’s child is home alone. Free the town and rescue the family to learn why bandits and villagers share the same dream at every full moon. The mayor’s hunters lie dead in a wolf den. Save the next man the hag calls and take the thread on his cuff to Silkwood.",
-    "Hunt briar boars for meat and hides, then return the three bandit captains’ heads to your captain. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Help take the clapper out of the orchard bell. That night the forest rings first."],
+    "Hunt briar boars for meat and hides. Bring the stolen pennant and the scouts’ orders back to the wagon from the nearby scout camp. At dusk, raid the main bandit camp for the three captains’ heads. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Help take the clapper out of the orchard bell. That night the forest rings first."],
   longstrand:[
     "The river from Rainveil meets the beach at Longstrand City. Pirates wait beyond the headland for laden boats. Someone on the quay knows exactly when each one will sail.",
     "The pilots at Dunewatch mark the shifting sandbar with poles. At low tide the fishers find a second line of poles leading straight into the pirates’ cove."],
@@ -801,12 +801,15 @@ const sixthPlanText={
   silk:{story:"The dyers stretch one long strip of burial cloth through the birches between Brackenford and Deepwood. At dusk lights move along the folds and lead travellers down toward Mirefen.",side:"A girl cuts tiny windows in the cloth to save the moths trapped underneath. She knows which lights to follow because the moths always turn away from the bog."},
   whisperwood:{story:"Beyond Silkwood the trees close over the road. The wood has grown around Greenward so slowly that the last houses still have smoke holes in the bark. The cedar bridge leads east to Mayfield.",side:"The lodge keeper sets a table for seven every dusk. A bear has dragged a brass door knocker to the bridge. The woodcutters from Brackenford recognise the mark on its back."}
 };
+const seventhPlanText={
+  greenhollow:{side:"Hunt briar boars for meat and hides, then return the three bandit captains’ heads to your captain. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Help take the clapper out of the orchard bell. That night the forest rings first."}
+};
 const previousStories=new Map();
 function refreshStories(zones){
   for(const z of zones){
     const old=previousStories.get(z.id);
     if(!old)continue;
-    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id],sixthPlanText[z.id]].filter(Boolean);
+    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id],sixthPlanText[z.id],seventhPlanText[z.id]].filter(Boolean);
     if(stock.some(t=>z.story===t.story))z.story=storyRevisions[z.id][0];
     if(stock.some(t=>z.side===t.side))z.side=storyRevisions[z.id][1];
   }
@@ -3033,7 +3036,7 @@ function woodEdge(a,offset=0){
   };
   const seventh={
     ...sixth,
-    greenhollow:["Woodcutters’ glades",null,"The expedition’s wagon stands near the northern cliffs. A cart track leads east to Brackenford. The raiders have pitched their tents at the south end of the orchard, off the West road."],
+    greenhollow:["Woodcutters’ glades",null,"The expedition’s wagon stands near the northern cliffs. A cart track leads east to Brackenford. A few bandit scouts have pitched a single tent just south of the wagon. Their captains hold the larger bandit camp at the far end of the orchard, off the West road."],
     silk:["Enchanted woodland",[8,15],"The West road crosses the river and forks beside the dyers’ birches. Follow the southern branch to Silkwood or turn north for the cedars of Deepwood."],
     whisperwood:["Enchanted old growth",[14,21],"The path from Silkwood runs beneath the cedars to Greenward. The house farthest from the road has a living oak for a back wall. A door between its roots opens into the hill."]
   };
@@ -3042,7 +3045,8 @@ function woodEdge(a,offset=0){
     const town=({town:{x,y}})=>[x,y];
     return {
       wagon:{name:"Wagon camp",at:[-5500,-3620]},
-      boars:{name:"Boar run",at:[-5530,-3160]},
+      scouts:{name:"Scout camp",at:[-5500,-3220]},
+      boars:{name:"Boar run",at:[-5480,-2760]},
       raiders:{name:"Bandit camp",at:[-5090,-2780]},
       town:{name:greenhollow.town.name,at:town(greenhollow)},
       den:{name:"Wolf den",at:[-5250,-1990]},
@@ -3060,12 +3064,12 @@ function woodEdge(a,offset=0){
       clue:"The bell rings once in town. A second bell answers from the trees. The captain glances up. “Did you hear that one too?”"},
     {site:"boars",title:"Supper under canvas",giver:"Provisioner",
       text:"Hunt briar boars in the orchard for meat and hides. Bring both back to the wagon. The provisioner sets a pot over the fire and stretches the hides over the torn shelter.",
-      clue:"Take the captain’s job on the same trip. The boar run lies on the way to the bandit camp."},
-    {site:"raiders",title:"Our colours",giver:"Expedition captain",
-      text:"Defeat the raiders guarding the outer tents. Recover the expedition’s stolen pennant and return to the wagon. The captain recognises the three brands burned into the cloth. Each belongs to a different bandit captain.",
-      clue:"The inner tents are empty. A lookout’s slate puts all three leaders back here at dusk."},
+      clue:"Take both jobs before leaving the wagon. The bandit scouts have pitched their tent on the way to the boar run."},
+    {site:"scouts",title:"Our colours",giver:"Expedition captain",
+      text:"Just south of the wagon, a few bandit scouts are sorting the stolen gear outside a lone tent. Defeat them and take down your expedition’s pennant. Bring it and the scouts’ orders back to the captain at the wagon.",
+      clue:"“Here, look at the map on the back. All three captains will be at the main bandit camp at dusk. They’re dividing our loot.”"},
     {site:"raiders",title:"Three heads",giver:"Expedition captain",
-      text:"The captain wants proof. Return to the same camp at dusk as the three leaders divide the loot. The outer guard is gone. Slip through the ditch, fight the leaders at the fire and bring their heads back to the wagon.",
+      text:"At dusk, slip through the ditch into the main bandit camp at the far end of the orchard. One captain covers the yard with a bow while the other two close in by the fire. Kill all three and bring their heads back to the expedition captain at the wagon.",
       clue:"One captain always drops a folded letter. It starts a new quest as soon as you pick it up. You cannot read the script. In the margin someone has drawn a little bell over and over."},
     {site:"town",title:"A light under the door",giver:"The translator’s child",
       text:"Take the letter to the translator in Brackenford. His child is alone under the table. The bandits hold the town and have taken the whole family to the press house. The child draws three ways into the square in flour.",
@@ -4153,6 +4157,15 @@ function woodEdge(a,offset=0){
       paint("M12 -5L6 -23L24 -16Z","#b96848",3);
       paint("M28 17Q45 21 41 2Q36 12 28 10Z",ivory,2);
       oval(c,25,1,3,3,gold);
+    }else if(id==="scouts"){
+      // A single tent flying the stolen pennant, with the loot piled outside.
+      line("M-12 -10V-49",ink,5);
+      paint("M-11 -48L20 -42L-11 -31Z","#5acbc2",3);
+      paint("M-46 23L-12 -21L21 23Z","#ce6840");
+      paint("M-28 23L-12 -10L4 23Z","#4d3023",3);
+      line("M-39 17L-12 -19L14 17",gold,3);
+      paint("M14 4H40V28H14Z","#b57c42",3);
+      line("M18 8L36 24M36 8L18 24",gold,3);
     }else if(id==="raiders"){
       line("M5 10V-52",ink,5);
       paint("M6 -50L42 -44L32 -35L43 -29L6 -32Z","#c14433",3);
@@ -4208,7 +4221,7 @@ function woodEdge(a,offset=0){
         const ring=new Path2D();ring.arc(x,y,r+3*pixel,0,2*Math.PI);
         fill(c,ring,"#ffe5836e");stroke(c,ring,"#4f351e",5*pixel);stroke(c,ring,"#ffdf76",3*pixel);
       }
-      if(!town)forestMark(c,site,x,y,r*1.7);
+      if(!town)forestMark(c,site,x,y,r*(site==="scouts"?1.43:1.7));
       if(printing)continue;
       const marker={x,y,r,id:map.at(x,y).id,questSite:site};
       badges.unshift(marker);
@@ -4216,13 +4229,15 @@ function woodEdge(a,offset=0){
       const font=clamp((compact?11:13)*pixel,44,110);
       c.font="600 "+font+"px -apple-system, sans-serif";
       const w=c.measureText(name).width+font*1.15,box=new Path2D();
-      const top=y+r+5*pixel;
-      marker.label={left:x-w/2,right:x+w/2,top,bottom:top+font*1.56};
-      box.roundRect(x-w/2,top,w,font*1.56,font*.38);
+      const top=y+r+(compact?1:5)*pixel;
+      // Let the two adjacent orchard labels share a row at intermediate zoom.
+      const left=site==="raiders"&&!compact?Math.max(x-w/2,map.sites.boars.at[0]+38*pixel):x-w/2;
+      marker.label={left,right:left+w,top,bottom:top+font*1.56};
+      box.roundRect(left,top,w,font*1.56,font*.38);
       fill(c,box,site===active?"#ffe491":"#19352eee");
       stroke(c,box,site===active?"#583918":"#fff0c575",pixel);
       c.fillStyle=site===active?"#392814":"#fff7dd";
-      c.fillText(name,x,top+font*.8);
+      c.fillText(name,left+w/2,top+font*.8);
     }
   }
   const badges=[];

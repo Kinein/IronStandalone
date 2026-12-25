@@ -333,14 +333,27 @@ test("the expedition starts on a short northern spur outside Brackenford, with D
   checkRoadNetwork(seventh);
 });
 
+test("the scouts near the wagon lead to Three Heads at the main camp", () => {
+  const { sites, at } = seventh;
+  const { wagon, scouts, raiders } = sites;
+  const distance = (a,b) => Math.hypot(a.at[0]-b.at[0], a.at[1]-b.at[1]);
+  assert.equal(at(...scouts.at).id, "greenhollow");
+  assert.equal(at(...raiders.at).id, "greenhollow");
+  assert.ok(distance(wagon, scouts) > 0 && distance(wagon, scouts) < 500);
+  assert.ok(distance(wagon, scouts) < distance(wagon, raiders));
+  assert.ok(distance(scouts, raiders) > 400);
+  const raids = bellQuests.filter(q => ["scouts","raiders"].includes(q.site));
+  assert.deepEqual(raids.map(q => [q.site, q.title]), [["scouts","Our colours"],["raiders","Three heads"]]);
+  assert.match(raids[0].text, /pennant.*orders.*wagon/);
+  assert.match(raids[1].text, /main bandit camp.*heads/);
+  assert.match(raids[1].clue, /letter/);
+});
+
 test("the letter, liberation and nonlethal rescue lead through Silkwood to Deepwood", () => {
   const { sites, at } = seventh;
   assert.deepEqual(new Set(bellQuests.map(q => q.site)), new Set(Object.keys(sites)));
   const regions = bellQuests.map(q => at(...sites[q.site].at).id);
   assert.deepEqual(regions.filter((id,i) => id !== regions[i-1]), ["greenhollow","silk","whisperwood"]);
-  const raids = bellQuests.filter(q => q.site === "raiders");
-  assert.equal(raids.length, 2);
-  assert.match(raids[1].clue, /letter/);
   assert.deepEqual(bellQuests.filter(q => q.preview).map(q => q.preview), ["town","repairs","rescue"]);
   assert.equal(new Set(townErrands.map(([name]) => name)).size, 7);
   assert.match(bellQuests.at(-1).giver, /Root Room/);
@@ -362,9 +375,9 @@ test("all three street activities build one meter, then the chief guards the fam
 
 test("new story defaults update stock paragraphs individually and preserve private edits", () => {
   const script = page.split("<script>")[1].split("</script>")[0];
-  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText } = Function("document",
+  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText, seventhPlanText } = Function("document",
     script.slice(script.indexOf('"use strict"'), script.indexOf('const key="aldmere.constructor')) +
-    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText};"
+    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText,seventhPlanText};"
   )({getElementById: () => ({textContent: json}), querySelectorAll: () => []});
   const { zones } = firstDraft();
   const zone = id => zones.find(z => z.id === id);
@@ -379,6 +392,10 @@ test("new story defaults update stock paragraphs individually and preserve priva
   assert.doesNotMatch(zone("stonegrave").story + zone("stonegrave").side, /barrow|grave|tomb/i);
   assert.match(zone("greenhollow").story, /expedition.*hags/);
   assert.match(zone("greenhollow").story, /wagon.*translator.*Silkwood/);
+  const campNotes = { id: "greenhollow", story: "My opening", ...seventhPlanText.greenhollow };
+  refreshStories([campNotes]);
+  assert.equal(campNotes.story, "My opening");
+  assert.match(campNotes.side, /scout camp.*main bandit camp/);
   assert.match(zone("silk").story, /burial silk.*Deepwood/);
   assert.match(zone("whisperwood").story, /Root Room.*bell/);
   for (const [id, stock] of Object.entries(sixthPlanText)) {
