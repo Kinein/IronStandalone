@@ -388,9 +388,9 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
 #roadGuide label span:nth-of-type(2) i{background:repeating-linear-gradient(90deg,#ffdfa3 0 5px,#624333 5px 8px)}
 #roadGuide label span:nth-of-type(3) i{height:8px;background:repeating-linear-gradient(90deg,#dda566 0 3px,#794f38 3px 4px)}
 #planLinks .connections{font-weight:600;color:#556b60;font-size:12px;margin:9px 0 1px}
-@media(max-width:425px){
+@media(max-width:495px){
  #planViews button span{display:none}
- #plan #planViews button{min-width:31px}
+ #plan #planViews button{min-width:28px!important}
  #roadGuide{margin-top:4px}
 }
 </style>
@@ -494,7 +494,8 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
   <header>
     <div class="brand">Aldmere</div><i class="divider"></i><b>World plan</b>
     <div id="planViews">
-      <button id="draftFive" aria-pressed="true">Draft 5</button>
+      <button id="draftSix" aria-pressed="true">Draft 6</button>
+      <button id="draftFive" aria-pressed="false" aria-label="Draft 5"><span>Draft </span>5</button>
       <button id="draftFour" aria-pressed="false" aria-label="Draft 4"><span>Draft </span>4</button>
       <button id="draftThree" aria-pressed="false" aria-label="Draft 3"><span>Draft </span>3</button>
       <button id="proposed" aria-pressed="false" aria-label="Draft 2"><span>Draft </span>2</button>
@@ -642,11 +643,11 @@ const storyRevisions={
     "Mistport listens for the Whale Lantern above the waterfall. When fog closes in, the lantern sends a pulse through the falling water. A listening house beneath the tide still answers.",
     "The abbey makes wax plugs for the pilots. A child in Mistport draws the echo as an extra island on every chart. The bells beside the falls are packed with wool."],
   stonegrave:[
-    "The Frost people wake to fresh snow on the plateau. Every spring the king’s empty litter goes into High Barrow and comes out carrying a sleeping man. Two sets of footprints lead across the snow toward Russet Fell.",
-    "A mason chisels the dates off the royal tombs. On the descent to Raven Post the drovers have found a second, smaller litter under a shelf of ice."],
+    "Every prisoner has escaped from Winterlock. You are one of them. The wind sweeps snow across the tracks on the plateau. Daylight is fading. The prison road leads down to Pinehollow. Other footprints turn west toward Russet Fell.",
+    "At the broken gate a prisoner is handing out coats from the guardroom. Someone has torn a page from the register and pinned it to a post on the road to Wolfpine."],
   greenhollow:[
-    "The woodcutters of Brackenford ring the orchard bell before they fell a tree. One morning a second bell answers from an empty clearing on the way to Mirefen.",
-    "The widow leaves bread for the Leshy at the edge of the bog. On the way home she passes the same hut twice. The second time its door faces the road."],
+    "Your expedition has come to Brackenford to investigate the hags of Greenhollow. Some of you came for the reward. The woodcutters ring the orchard bell, and a second bell answers from an empty clearing.",
+    "One member of the expedition recognises the sound. A widow leaves bread for the Leshy at the edge of the bog. On the way home she passes the same hut twice. The second time its door faces the road."],
   longstrand:[
     "The river from Rainveil meets the beach at Longstrand City. Pirates wait beyond the headland for laden boats. Someone on the quay knows exactly when each one will sail.",
     "The pilots at Dunewatch mark the shifting sandbar with poles. At low tide the fishers find a second line of poles leading straight into the pirates’ cove."],
@@ -669,20 +670,20 @@ const storyRevisions={
     "The White Stair descends from the fields of Mayfield to the springs below Pearldown. Floodwater from Blackwater has swallowed the lowest steps. The bearers stop at the last dry landing.",
     "Goatherds shelter beneath the chalk ledges. They mark each flood with a stripe of charcoal. Beneath the oldest line a pair of dry boots waits on a shelf."],
   russet:[
-    "Three families drive the same herd across the red autumn tundra of Russet Fell. Snow has closed the upper road to Stonegrave early, leaving two generations of drovers at the same gate.",
+    "Three families drive the same herd across the autumn tundra. Snow has closed the upper road to Winterlock early. The drovers at Raven Post count more people coming down the fell than went up.",
     "At Raven Post a child trades feathers for brass buttons. A shepherd builds an extra shelter each night for a brother lost last winter. Fresh hoofprints circle the stones beyond the last fence."],
   frostpeak:[
-    "At Hearthpine the post baskets from White Seam come up full of fresh snow. The pass to Copper Sound is closed, and the couriers on the road from Sulphur are still waiting for a reply.",
+    "Hearthpine sits in a bowl of snowbound mountains. The pass to Copper Sound has closed and the couriers from Sulphur are still waiting. At White Seam the post baskets have come up full of fresh snow.",
     "One courier has been caching letters under the thaw stones. Children have made a sled run down to the receiving shed, while a dog keeps returning to a patch of ice far off the marked line."],
   saltwind:[
-    "The Swift broke up inside the lagoon. The castaways built shelters from the planks. To reach the thin beach at Pearl Keys they must gather the remaining timber and build a boat.",
+    "You survive the wreck of the Swift inside the lagoon. The crew used the first planks to build shelters. Gather the remaining timber and rig a boat to reach the pirate landing on Pearl Keys.",
     "The sailmaker has already cut the last canvas into tents. A castaway on the western islet has found enough rope for a mast tangled in the roots of a palm."],
   keys:[
-    "Boats from Saltwind land on a narrow beach beneath the palms. The divers meet under the ribs of the White Gull, where the coastal path splits for Millbrook and Longstrand City.",
+    "Boats from Saltwind land under the ribs of the White Gull. The divers watch for pirate sails while the castaways climb the dunes to the coast road. The tracks in the sand go both ways.",
     "The lantern keeper lights a second lamp under a basket for a diver who never came up. A pearl merchant has set his scales on a raft to meet the boats before they run ashore."],
   canopy:[
     "The people of Vinewatch keep both bridges on the northern track clear of vines. This morning the hunters find the same paw prints on both decks, heading toward the road to Longstrand City.",
-    "The gardeners climb a different rope each day because the ends keep taking root. A boat from the port brings news that the beasts have reached the palm trail to Pearl Keys."],
+    "The gardeners climb a different rope each day because the ends keep taking root. A boat from Longstrand brings word that the same paw prints have appeared on the quay."],
   meadows:[
     "Roads cross the open fields around Bellhaven. At the west gate the mill grinds poppies for sleep. At the east gate the beekeepers boil honey for the waking. The carts pass without stopping.",
     "A baker paints a red wheel on the lane where the flower carts turn. A child follows the bees across the treeless hills to a field where nothing has bloomed for years."],
@@ -710,14 +711,23 @@ const previousPlanText={
   russet:{"story": "Three families drive the same herd across the red autumn tundra of Russet Fell. Snow has closed the upper path to Frostpeak early, leaving two generations of drovers at the same gate."},
   canopy:{"story": "Above Longstrand, the people of Vinewatch keep a path open through the vines to the river. The hunters follow it to the fords, where beasts come down to drink beneath the hanging gardens.", "side": "The gardeners climb a different rope each day because the ends keep taking root. A boat from the port has brought word of a second trail through the reeds."}
 };
+const fifthPlanText={
+  stonegrave:{"story": "The Frost people wake to fresh snow on the plateau. Every spring the king’s empty litter goes into High Barrow and comes out carrying a sleeping man. Two sets of footprints lead across the snow toward Russet Fell.", "side": "A mason chisels the dates off the royal tombs. On the descent to Raven Post the drovers have found a second, smaller litter under a shelf of ice."},
+  greenhollow:{"story": "The woodcutters of Brackenford ring the orchard bell before they fell a tree. One morning a second bell answers from an empty clearing on the way to Mirefen.", "side": "The widow leaves bread for the Leshy at the edge of the bog. On the way home she passes the same hut twice. The second time its door faces the road."},
+  russet:{"story": "Three families drive the same herd across the red autumn tundra of Russet Fell. Snow has closed the upper road to Stonegrave early, leaving two generations of drovers at the same gate."},
+  saltwind:{"story": "The Swift broke up inside the lagoon. The castaways built shelters from the planks. To reach the thin beach at Pearl Keys they must gather the remaining timber and build a boat."},
+  keys:{"story": "Boats from Saltwind land on a narrow beach beneath the palms. The divers meet under the ribs of the White Gull, where the coastal path splits for Millbrook and Longstrand City."},
+  canopy:{"side": "The gardeners climb a different rope each day because the ends keep taking root. A boat from the port brings news that the beasts have reached the palm trail to Pearl Keys."},
+  frostpeak:{"story": "At Hearthpine the post baskets from White Seam come up full of fresh snow. The pass to Copper Sound is closed, and the couriers on the road from Sulphur are still waiting for a reply."}
+};
 const previousStories=new Map();
 function refreshStories(zones){
   for(const z of zones){
     const old=previousStories.get(z.id);
     if(!old)continue;
-    const plan=previousPlanText[z.id];
-    if(z.story===old.story||z.story===plan?.story)z.story=storyRevisions[z.id][0];
-    if(z.side===old.side||z.side===plan?.side)z.side=storyRevisions[z.id][1];
+    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id]].filter(Boolean);
+    if(stock.some(t=>z.story===t.story))z.story=storyRevisions[z.id][0];
+    if(stock.some(t=>z.side===t.side))z.side=storyRevisions[z.id][1];
   }
 }
 function firstDraft(){
@@ -2681,7 +2691,7 @@ function worldSurvey(base,draft){
       fill(byId.vesper.loops,byId.vesper.key,4200,960);
     }
   }
-  if(draft===5){
+  if(draft>=5){
     // Swap identities before surveying areas and shared edges.
     // Round the basin while retaining the surrounding districts. Give
     // corners of the old polygon back to the region just beyond them.
@@ -2703,6 +2713,26 @@ function worldSurvey(base,draft){
     for(let i=0;i<cells.length;i++){
       if(cells[i]===peaks)cells[i]=plateau;
       else if(cells[i]===plateau)cells[i]=peaks;
+    }
+  }
+  if(draft===6){
+    // Use the river centreline for both the survey and the illustrated water.
+    for(const [name,west,east] of [["Greymist","amberleaf","greymist"],["Blackwater","mirefen","blackwater"]]){
+      const left=byId[west].key,right=byId[east].key;
+      for(let row=0;row<n;row++){
+        const y=(row+.5)*step-half;
+        if(name==="Blackwater"&&y<-770)continue;
+        const x=riverBoundary(name,y);
+        for(let i=row*n;i<(row+1)*n;i++){
+          if(name==="Greymist"&&y<=-3970&&cells[i]===byId.rift.key){
+            const u=(i%n+.5)*step-half;
+            if(y<-4160||Math.abs(u-x)<(Math.abs(y+3970)*2.8)){
+              cells[i]=u<x?left:right;
+            }
+          }
+          if(cells[i]===left||cells[i]===right)cells[i]=(i%n+.5)*step-half<x?left:right;
+        }
+      }
     }
   }
   const borders=zones.map(()=>new Map());
@@ -2727,8 +2757,17 @@ function worldSurvey(base,draft){
   return {zones,byId,at,n,step,half,cells};
 }
 
-// Plan coordinates in metres. The same broken oval sets the forest edge and
-// the rock above it, so both sides of the rim line up at any zoom.
+// The western boundaries are single-valued in latitude, even at the bends.
+function riverBoundary(name,y){
+  if(name==="Greymist"){
+    const t=Math.max(0,Math.min(1,(-3970-y)/1770));
+    return -450+220*t*t*(3-2*t)-186*Math.sin(Math.PI*t)-97*Math.sin(2*Math.PI*t);
+  }
+  const t=Math.max(0,Math.min(1,(y+770)/1220));
+  return -3498-559*t*t+33*Math.sin(4*Math.PI*t);
+}
+
+// The same broken oval sets the forest edge and the surrounding mountains.
 function woodRadius(a){
   return 755+25*Math.sin(a*5)-21*Math.cos(a*3)+17*Math.sin(a*8)+9*Math.cos(a*13);
 }
@@ -2802,7 +2841,7 @@ function woodEdge(a,offset=0){
     redrock:["Sandstone canyon",null,"Red sandstone shelves descend from Copper Sound to the salt pans of Brinehook."],
     keys:["Jungle landing",[6,13],"A narrow beach opens into palm groves. Head east for Millbrook and the river delta, or west along the sand for the pirate coves of Longstrand."]
   };
-  const names=["Current","Draft 1","Draft 2","Draft 3","Draft 4","Draft 5"];
+  const names=["Current","Draft 1","Draft 2","Draft 3","Draft 4","Draft 5","Draft 6"];
   // Settlement symbols describe the built-up footprint, independently of
   // the region area. Vesper's ruined streets are an exception to the living tiers.
   const towns={
@@ -2825,7 +2864,7 @@ function woodEdge(a,offset=0){
     brightwater:["Lakeshire",1160,2750],meadows:["Mayfield",-2880,-2710],
     silk:["Silkwood",-3680,-1660],keys:["Pearl Divers",-390,3100],loam:["Sporewick",1770,1590]
   };
-  const tiers={capital:"Capital",medium:"Medium city",small:"Small town",ruins:"Dead city"};
+  const tiers={capital:"Capital",medium:"Medium city",small:"Small town",ruins:"Dead city",prison:"Abandoned prison"};
   const third={
     ...second,
     greymist:["Fjords",null,"Mistport sits on the low shore of a narrow fjord. Steep banks close in to the south, where the river cuts through Blackrift."],
@@ -2887,9 +2926,33 @@ function woodEdge(a,offset=0){
     mirefen:["Coastal swamp",null,"The road from Silkwood crosses the river at Fenwick. Beyond the wooden walks a track threads through the flooded cypress to Blackwater."],
     goldenreach:["Wheat country",[26,34],"The eastern end of the Blackrift bridge opens onto broad wheat fields. At Goldenreach the lantern road turns north to Mistport. The grain road continues east through the fields of Cairnmoor."]
   };
+  const sixth={
+    ...fifth,
+    saltwind:["Shipwreck",[1,6],"The Swift breaks up inside the lagoon. Salvage enough wood and canvas to build a boat, then make the short crossing north to the pirate landing on Pearl Keys."],
+    keys:["Jungle landing",[6,13],"A lane from the divers’ huts runs down to the landing. The coast road winds just behind the beach, west to Longstrand City and east to Millbrook. Dense jungle closes the way north to Rainveil."],
+    greenhollow:["Woodcutters’ glades",null,"An expedition has come to Brackenford to investigate the hags of the western woods. Some came for the reward. Others have their own reasons for following the bell into the trees."],
+    stonegrave:["Prison plateau",[1,10],"You’re one of the prisoners who broke out of Winterlock. The gates hang open and the gaol is empty. Follow the wind-scoured plateau west to Russet Fell or descend through the pines to Wolfpine."],
+    pinehollow:["Boreal pass",null,"The prison road comes down through the pines from Winterlock. At Wolfpine it meets the road to Hrimstead and the log slides to Copper Sound."],
+    russet:["Autumn tundra",null,"From Winterlock the road descends through red grass to Raven Post. The drovers turn south here for the lift at Hrimstead. Rimewatch stands across the fell to the west."],
+    wreckers:["Sea cliffs",null,"Cragmoor stands high above the reef. A narrow track follows the head of the valley east to Stonefoot, where the quarrymen climb the granite steps."],
+    giantsteps:["Granite peaks",null,"The track from Gullcrag reaches Stonefoot in a pocket below the highest steps. The eastern trail drops through the quarry to Amberleaf."],
+    amberleaf:["Autumn woods",null,"Beyond Fallowmere the copper beeches reach the west bank of the river. Across the gorge the Whale Lantern shines through the spray of Greymist Falls."],
+    greymist:["Clifftop falls",null,"Greymist begins on the east bank of the river from Blackrift. From Mistport the track follows the gorge to the waterfall at the northern cliffs."],
+    mirefen:["Coastal swamp",null,"A river winds between the reed beds of Mirefen and the cypress woods of Blackwater. The track from Fenwick crosses it on a timber bridge above the estuary."],
+    blackwater:["Flooded cypress",null,"The river along the western edge separates the cypress woods from Mirefen and reaches the sea before Longstrand. The southern road keeps to the dry bank."],
+    brightwater:["River delta",null,"The river sweeps past Lakeshire before it divides. One channel follows the reeds to the eastern bay. The other turns south past the mills of Millbrook."],
+    millbrook:["River market",null,"The coast road crosses the mill channel just west of town. Grain boats tie up at the bridge, while the river bends south into the shallows."],
+    canopy:["River jungle",[24,35],"The road from Longstrand City reaches Vinewatch below the fork. Two smaller bridges lead north to Blackwater and the quarry road goes east to Glassworks. The forest closes behind the last gardens to the south."],
+    nightwood:["Sheltered forest",[35,40],"The ridge from Emberfang curves around the forest. Its northern spur reaches the Blackrift bridge. The southern spur ends at the Ash road. A short track stops at the trees, where the bells guide travellers on foot."],
+    cinder:["Active volcano",null,"From Emberfang one ridge bends around Nightwood, another rises into the snows of Frostpeak, and a third runs south to Obsidian. The steep track from Sulphur zigzags through a saddle below the crater."],
+    frostpeak:["Alpine basin",[30,40],"Hearthpine sits in a sheltered bowl beneath the highest peaks. The western ridge joins Emberfang. Two narrow passes lead east to Copperport and south to the hot springs."],
+    sulphur:["Geyser basin",null,"The road from Hearthpine descends to the hot springs. A twisting foot track climbs from the steam vents to the southern shoulder of Emberfang."],
+    obsidian:["Lava flows",null,"Black crags run south from Emberfang to the old foundries. The kiln track threads a gap in the ridge between Rainveil and Sulphur."],
+    ashfall:["Cinder terraces",null,"The Ash road skirts the foot of the Nightwood ridge. A short spur leads to the forest. At the foot of Emberfang, a steep track turns east to Sulphur."]
+  };
   // Road junctions use the same metre coordinates as the terrain and settlements.
   // Shared names keep spurs, bridges and trunk roads joined even on bends.
-  function travelPlan(map){
+  function travelPlan(map,newPlan){
     const {at,byId,zones}=map;
     const nodes={
       westGate:[-2770,-3110],eastGate:[-1890,-3060],southGate:[-2300,-2650],northGate:[-2320,-3510],
@@ -2899,6 +2962,7 @@ function woodEdge(a,offset=0){
       ford:[-1110,1110],delta:[380,3170],quay:[-1720,2220],pineFork:[4320,-3540],
       crest:[3990,-4490],moorFork:[1810,-3440],furnace:[1060,620]
     };
+    if(newPlan)Object.assign(nodes,{delta:[326,3890],beach:[-372,3940]});
     for(const z of zones){
       z.byRoad=new Set();
       if(z.town)nodes[z.id]=[z.town.x,z.town.y];
@@ -2921,19 +2985,38 @@ function woodEdge(a,offset=0){
     }
     const rivers=[],roads=[],bridges=[];
     function river(name,width,access,...points){
-      rivers.push({name,width,access,points:curve(points)});
+      const r={name,width,access,points:curve(points)};
+      rivers.push(r);
+      return r;
+    }
+    function boundaryRiver(name,width,access,from,to){
+      const points=Array.from({length:121},(_,i)=>{
+        const y=from+(to-from)*i/120;
+        return [riverBoundary(name,y),y];
+      });
+      rivers.push({name,width,access,points});
     }
     river("Blackrift",76,"steep",[-563,-2500],[-704,-2780],[-610,-3020],[-346,-3230],[-404,-3467],[-281,-3760],[-450,-3970]);
-    river("Greymist",86,"steep",[-450,-3970],[-555,-4380],[-247,-4940],[-119,-5270],byId.greymist.falls);
+    if(newPlan)boundaryRiver("Greymist",86,"steep",-3970,-5740);
+    else river("Greymist",86,"steep",[-450,-3970],[-555,-4380],[-247,-4940],[-119,-5270],byId.greymist.falls);
     river("Brackenford",45,"gentle",[-4080,-3690],[-4230,-3130],[-4500,-2680],[-4240,-1990],[-4270,-1590],[-4690,-1190],[-4800,-640],[-4320,500]);
-    river("Blackwater",51,"gentle",[-3300,-790],[-3390,-340],[-3360,-40],[-3240,360],[-3410,875]);
+    if(newPlan)boundaryRiver("Blackwater",55,"gentle",-770,510);
+    else river("Blackwater",51,"gentle",[-3300,-790],[-3390,-340],[-3360,-40],[-3240,360],[-3410,875]);
     river("White Scar",44,"steep",[-1900,-1260],[-1990,-1030],[-1990,-760]);
     river("Pearldown",44,"gentle",[-1990,-760],[-2040,-525],[-2450,-220]);
     river("Rainveil",61,"gentle",[-1570,655],[-1680,910],[-1550,1260],[-1790,1620],[-2100,1860],[-2040,2250],[-2380,2600]);
     river("Vinewatch",39,"gentle",[-540,1170],[-830,1240],[-1090,1470],[-1410,1540],[-1790,1620]);
-    river("Brightwater",56,"gentle",[1470,2490],[1720,2740],[1660,2840],[1440,3010],[1510,3400],[1730,3760],[1320,4630]);
-    river("Millbrook",46,"gentle",[1440,3010],[960,3320],[805,3750],[980,4520]);
-    river("East delta",74,"gentle",[1660,2840],[1970,3230],[2390,3500]);
+    if(newPlan){
+      // A single, shared fork keeps the mill channel and bay outlet continuous.
+      const fork=[1480,3050];
+      river("Brightwater",35,"gentle",[1440,2350],[1540,2570],[1580,2820],fork).endWidth=55;
+      river("Millbrook",45,"gentle",fork,[1230,3220],[938,3370],[730,3610],[694,3880],[745,4160],[632,4420]).endWidth=76;
+      river("East delta",49,"gentle",fork,[1570,3240],[1780,3370],[2030,3430],[2280,3580]).endWidth=102;
+    }else{
+      river("Brightwater",56,"gentle",[1470,2490],[1720,2740],[1660,2840],[1440,3010],[1510,3400],[1730,3760],[1320,4630]);
+      river("Millbrook",46,"gentle",[1440,3010],[960,3320],[805,3750],[980,4520]);
+      river("East delta",74,"gentle",[1660,2840],[1970,3230],[2390,3500]);
+    }
     // Runoff divides the red bluffs from the lower road to Copperport.
     river("Frostpeak",60,"steep",[2920,-1790],[3250,-1430],[3640,-1340],[3920,-1100],[4580,-1120]);
     function road(name,minor,...waypoints){
@@ -2953,8 +3036,10 @@ function woodEdge(a,offset=0){
     // The grain road, its four city gates and the old timber roads.
     road("West road",false,"greenhollow",[-4820,-2990],[-4580,-2590],"silkFork",[-3880,-2780],"cedarFork",[-3260,-3230],"westGate","bellhaven");
     road("Grain road",false,"bellhaven","eastGate","grainFork",[-920,-2820],[-425,-2880],[80,-2910],"goldenreach","millFork","moorFork","cairnmoor");
-    road("Cedar road",true,"cedarFork",[-3650,-3420],"whisperwood","giantsteps");
+    if(newPlan)road("Cedar road",true,"cedarFork",[-3650,-3420],"whisperwood",[-3380,-4210],[-3670,-4670],"giantsteps");
+    else road("Cedar road",true,"cedarFork",[-3650,-3420],"whisperwood","giantsteps");
     road("Cliff road",true,"greenhollow",[-5060,-3810],"wreckers");
+    if(newPlan)road("Headland track",true,"wreckers",[-4940,-5140],[-4600,-4980],[-4290,-4880],[-4080,-5060],"giantsteps");
     road("North road",false,"bellhaven","northGate",[-2460,-4070],"amberleaf");
     road("Quarry road",true,"amberleaf",[-2680,-4600],"giantsteps");
     road("Mine road",true,"grainFork","rift");
@@ -2969,18 +3054,32 @@ function woodEdge(a,offset=0){
     road("Lantern road",true,"goldenreach",[640,-3500],[555,-4080],"greymist");
     road("Temple road",true,"cairnmoor","vesper");
     road("Citadel road",false,"moorFork",[2310,-3030],[3000,-3180],[3370,-3660],"hrimstead","pineFork","pinehollow");
-    road("Plateau road",false,"stonegrave",[4540,-4360],"crest","russet");
+    if(newPlan){
+      road("Plateau road",false,"stonegrave",[4740,-4750],[4450,-4610],"crest","russet");
+      road("Prison road",false,"stonegrave",[5260,-4540],[5190,-4260],[4910,-4030],[5050,-3790],"pinehollow");
+    }else road("Plateau road",false,"stonegrave",[4540,-4360],"crest","russet");
     road("Drovers’ road",false,"russet",[3550,-4410],[3740,-4130],"hrimstead");
     road("Log road",false,"pinehollow",[4580,-3070],[4470,-2580],"copper");
     road("Copper road",false,"copper",[3990,-1810],[3690,-1450],[3570,-930],[3340,-690],"redrock","brine");
-    road("High pass",true,"copper",[3620,-2270],[3310,-2050],[3080,-1960],[2860,-1590],"frostpeak",[2420,-1380],[2700,-1020],"sulphur","redrock");
+    if(newPlan){
+      road("High pass",true,"copper",[3620,-2270],[3310,-2050],[3030,-2080],[2750,-1920],"frostpeak",[2270,-1760],[2430,-1440],[2700,-1020],"sulphur","redrock");
+      road("Steam track",true,"sulphur",[2220,-302],[1790,-450],[1640,-306],[1430,-652],[1010,-404],[725,-710],"caldera");
+    }else{
+      road("High pass",true,"copper",[3620,-2270],[3310,-2050],[3080,-1960],[2860,-1590],"frostpeak",[2420,-1380],[2700,-1020],"sulphur","redrock");
+    }
     // Rainveil has crossings above the confluence and a road to the port.
-    road("Coast road",false,"blackwater","cypressFork",[-2750,800],[-2690,1390],"longstrand","quay",[-1470,2670],[-1000,3080],"keys","delta",[739,3540],"millbrook");
+    if(newPlan){
+      road("Coast road",false,"blackwater","cypressFork",[-2750,800],[-2690,1390],"longstrand","quay",
+        [-1510,2550],[-1630,2910],[-1520,3310],[-1110,3450],[-845,3680],[-610,3830],"beach",[-131,4030],[136,3910],"delta",[650,3780],"millbrook");
+      road("Divers’ lane",true,"beach",[-272,3570],"keys");
+    }else{
+      road("Coast road",false,"blackwater","cypressFork",[-2750,800],[-2690,1390],"longstrand","quay",[-1470,2670],[-1000,3080],"keys","delta",[739,3540],"millbrook");
+    }
     road("Jungle road",false,"quay","canopy",[-740,1950],[-470,2210],"quartz",[640,2500],"brightwater");
     road("Upper fords",true,"cypressFork",[-2070,630],[-1840,1100],"ford",[-960,1380],"canopy");
-    road("Palm trail",true,"canopy",[-900,2340],"keys");
+    if(!newPlan)road("Palm trail",true,"canopy",[-900,2340],"keys");
     road("Kiln track",true,"ford",[-415,920],[115,990],[465,780],"furnace","sulphur");
-    road("Delta road",false,"delta",[490,3070],[840,2780],"brightwater",[1220,2200],"loam",[2070,1140],"brine");
+    road("Delta road",false,"delta",newPlan?[546,3450]:[490,3070],[840,2780],"brightwater",[1220,2200],"loam",[2070,1140],"brine");
     // Place a timber deck across the river at the actual intersection.
     for(const road of roads)for(const river of rivers){
       for(let i=1;i<road.points.length;i++){
@@ -3071,7 +3170,7 @@ function woodEdge(a,offset=0){
     stroke(c,steep,seaInk.steep,width);
     stroke(c,ticks,seaInk.steep,width*.53);
   }
-  const span={small:205,medium:385,ruins:568,capital:720};
+  const span={small:205,medium:385,ruins:568,capital:720,prison:388};
   function settlement(c,x,y,width,tier){
     c.save();c.translate(x,y);c.scale(width/100,width/100);
     const dead=tier==="ruins",ink=dead?"#302939":"#3e2c29";
@@ -3171,6 +3270,34 @@ function woodEdge(a,offset=0){
     stroke(c,new Path2D("M-11 21H11"),gold,2.4);
     c.restore();
   }
+  function prison(c,x,y,width){
+    c.save();c.translate(x,y);c.scale(width/100,width/100);
+    const ink="#292532";
+    function wall(d,tint){
+      const p=new Path2D(d);
+      fill(c,p,tint);stroke(c,p,ink,3.8);
+    }
+    oval(c,0,29,53,10,"#27334385");
+    // Open yard, iron bars and a jagged gap in the front wall.
+    wall("M-43 21V-17L-23 -30H20L43 -17V24Z","#6a7584");
+    wall("M-35 15V-9H33V17Z","#292735");
+    stroke(c,new Path2D("M-21 -7V14M-12 -7V11M-3 -7V-2M6 -7L12 3M17 -7L23 10"),"#c4d2d7",3.7);
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      wall("M27 27V-24H44V27Z","#9a98a2");
+      wall("M24 -19V-38H32V-31H39V-38H47V-19Z","#f2f6ec");
+      stroke(c,new Path2D("M35 -13v10"),ink,5);
+      c.restore();
+    }
+    wall("M-32 26V9H-10L-15 17L-6 21L-10 26Z","#8b8796");
+    wall("M32 26V9H15L20 16L13 26Z","#908b98");
+    wall("M-5 10L10 9L18 31H-14Z","#b7cfda");
+    stroke(c,new Path2D("M-3 15L12 11M-2 21L15 17"),ink,2.4);
+    wall("M-15 -13V-35H15V-13Z","#53586e");
+    stroke(c,new Path2D("M-18 -35H17"),"#edf5f2",4);
+    stroke(c,new Path2D("M-7 -26H7"),"#ffb868",5);
+    c.restore();
+  }
   function townLayer(c,map,pixel,printing){
     // Quays on the seaward bank, beside the last river bend.
     const pier=new Path2D("M-2360 2350L-2600 2580M-2490 2390L-2670 2560M-2560 2650L-2730 2500");
@@ -3179,13 +3306,17 @@ function woodEdge(a,offset=0){
       if(!z.town)continue;
       const {x,y,tier}=z.town;
       const width=span[tier];
-      settlement(c,x,y,width,tier);
+      if(tier==="prison")prison(c,x,y,width);
+      else settlement(c,x,y,width,tier);
       if(!printing)badges.push({x,y,r:Math.max(width*.53,6*pixel),id:z.id});
     }
   }
   function printKey(c,townsOn,shoreOn){
     c.save();c.translate(3280,4740);
     c.textAlign="left";c.textBaseline="middle";c.fillStyle="#fff7df";c.font="193px Georgia";
+    if(townsOn&&draft===6){
+      prison(c,-8990,820,361);c.fillText("Winterlock Gaol",-8660,820);
+    }
     if(shoreOn){
       for(const [i,name] of ["gentle","steep"].entries()){
         const x=i*1390;
@@ -3203,13 +3334,13 @@ function woodEdge(a,offset=0){
   }
 
   const maps=[],artwork=[];
-  let draft=5,selected="nightwood",hover,drag,zoom=1,cx=0,cy=0,scale=1,originY=0,frame=0;
+  let draft=6,selected="stonegrave",hover,drag,zoom=1,cx=0,cy=0,scale=1,originY=0,frame=0;
   function sheet(proposed){
     if(!maps[proposed]){
       const map=worldSurvey(base,proposed);
-      map.arrivals=proposed===5?["saltwind","greenhollow","stonegrave"]:arrivals;
+      map.arrivals=proposed>=5?["saltwind","greenhollow","stonegrave"]:arrivals;
       for(const z of map.zones){
-        const change=proposed&&[null,proposals,second,third,fourth,fifth][proposed][z.id];
+        const change=proposed&&[null,proposals,second,third,fourth,fifth,sixth][proposed][z.id];
         if(change){z.biome=change[0];z.levels=change[1]||z.levels;z.note=change[2];}
         [z.color,z.symbol]=(proposed>=2&&newTerrain[z.id])||terrain[z.id];
         if(proposed>=3){
@@ -3220,7 +3351,7 @@ function woodEdge(a,offset=0){
           }
           if(z.id==="cairnmoor"){z.color="#89745e";z.symbol="fields";}
           if(proposed===3&&z.id==="russet")z.color="#b88350";
-          if(proposed===5){
+          if(proposed>=5){
             if(z.id==="stonegrave"){
               z.color="#c1d9df";z.symbol="plateau";
               Object.assign(z.town,{x:4840,y:-4240});
@@ -3240,8 +3371,18 @@ function woodEdge(a,offset=0){
         if(!proposed&&z.id==="longstrand"){z.color="#dcb97b";z.symbol="dunes";}
         if(!proposed&&z.id==="meadows")z.color="#a6c76c";
       }
+      if(proposed===6){
+        const {stonegrave,amberleaf,giantsteps,wreckers,frostpeak}=map.byId;
+        // Keep the project ID stable for old saves and draft comparisons.
+        stonegrave.name="Winterlock";
+        stonegrave.town={name:"Winterlock Gaol",x:5100,y:-4840,tier:"prison"};
+        Object.assign(amberleaf.town,{x:-1920,y:-5050});
+        Object.assign(giantsteps.town,{x:-3750,y:-5030});
+        Object.assign(wreckers.town,{x:-5210,y:-4970});
+        Object.assign(frostpeak.town,{x:2390,y:-1990});
+      }
       if(proposed>=3)map.coast=coastline(map,proposed);
-      if(proposed===5)map.travel=travelPlan(map);
+      if(proposed>=5)map.travel=travelPlan(map,proposed===6);
       maps[proposed]=map;
     }
     return maps[proposed];
@@ -3352,7 +3493,7 @@ function woodEdge(a,offset=0){
       c.save();c.clip(z.outline,"evenodd");
       stroke(c,z.outline,"#1835271d",118);
       stroke(c,z.outline,"#18352719",48);
-      if(z.symbol==="barrows"||proposed===5&&z.id==="frostpeak"){
+      if(z.symbol==="barrows"||proposed>=5&&z.id==="frostpeak"){
         // A high, snowy shelf above the springs. Leave the lower slope thawed.
         const shelf=new Path2D("M1300 -3200H3600V-1740L3330 -1620Q3220 -1540 3190 -1610L3150 -1560Q3040 -1710 2960 -1600L2790 -1530L2720 -1430L2610 -1490Q2510 -1460 2420 -1530T2210 -1580L2030 -1640L1950 -1580L1860 -1720L1390 -1640Z");
         const snowfield=c.createLinearGradient(0,-2750,0,-1430);
@@ -3385,12 +3526,13 @@ function woodEdge(a,offset=0){
     }
     // Draw the two banks underneath the water, crossings and quay.
     function stream(d,width,color,access="gentle",edgeColor="#27484496",edge=18){
-      if(proposed===5)return;
+      if(proposed>=5)return;
       if(waterAccess)line(d,width+edge+40,seaInk[access],"#253639",18);
       line(d,width,color,edgeColor,edge);
     }
-    if(proposed===5){
+    if(proposed>=5){
       for(const r of map.travel.rivers){
+        if(r.endWidth)continue;
         const p=routePathOnMap(r),gorge=r.name==="Blackrift";
         if(gorge){
           stroke(c,p,"#4e6071",321);
@@ -3405,7 +3547,28 @@ function woodEdge(a,offset=0){
         stroke(c,p,"#adf0e2",9);
       }
     }
-    if(proposed===5){
+    if(proposed===6){
+      // Widen each outlet toward the tide. Draw all banks before filling
+      // the water so the fork has one continuous surface and no crossbar.
+      const channels=map.travel.rivers.filter(r=>r.endWidth);
+      function ribbon(r,extra,color){
+        const {points,width,endWidth}=r;
+        for(let i=1;i<points.length;i++){
+          const t=i/(points.length-1);
+          const segment=new Path2D();
+          segment.moveTo(...points[i-1]);segment.lineTo(...points[i]);
+          stroke(c,segment,color,width+(endWidth-width)*t*t+extra);
+        }
+      }
+      for(const r of channels)ribbon(r,waterAccess?66:23,"#31545b");
+      if(waterAccess)for(const r of channels)ribbon(r,45,seaInk.gentle);
+      for(const r of channels)ribbon(r,10,"#347f89");
+      for(const r of channels)ribbon(r,0,"#62b9c9");
+      for(const r of channels)stroke(c,routePathOnMap(r),"#ace4df",10);
+      oval(c,1440,2350,100,60,"#31545b");oval(c,1440,2350,85,46,"#62b9c9");
+      line("M1370 2340q42 -12 90 -2",9,"#d5f7e9","",0);
+    }
+    if(proposed>=5){
       stroke(c,byId.bellhaven.outline,"#6b452f",74);
       stroke(c,byId.bellhaven.outline,"#f8dc9c",43);
     }
@@ -3481,9 +3644,9 @@ function woodEdge(a,offset=0){
         shape("M-42 -38L-8 -90L40 -38Z","#8b4937");
         shape("M-12 -4V-26H5V-4","#694b37");
         shape("M15 -29V-19",null,"#ffeb95",7);
-      }else if(kind==="ridge"||kind==="ice"||kind==="volcano"){
+      }else if(kind==="ridge"||kind==="ice"||kind==="basalt"||kind==="volcano"){
         const hot=kind==="volcano",cold=kind==="ice";
-        const pale=cold?"#dcecef":hot?"#997269":"#eee1bd9e";
+        const pale=cold?"#dcecef":hot?"#997269":kind==="basalt"?"#ac9996":"#eee1bd9e";
         shape("M-70 0L-38 -32L-25 -60L-15 -62L-5 -92L9 -87L33 -44L44 -36L68 0",pale,"#36414e",3);
         shape("M-4 -89L10 -86L32 -44L44 -36L67 0L22 -8L2 -40L12 -48L-8 -55Z",cold?"#7793ac":hot?"#483441":"#43353b87",null);
         shape("M-42 -14L-22 -35M-20 -17L-8 -36M32 -27L41 -14",null,"#3d404897",3);
@@ -3573,6 +3736,12 @@ function woodEdge(a,offset=0){
       const x=a+rand()*120,y=b+rand()*100,z=at(x,y);
       if(!z)continue;
       let kind=z.symbol;
+      if(proposed===6){
+        if(z.id==="obsidian")continue;
+        if(z.town&&Math.hypot(x-z.town.x,y-z.town.y)<234)continue;
+        if((z.id==="mirefen"||z.id==="blackwater")&&Math.abs(x-riverBoundary("Blackwater",y))<155)continue;
+        if(z.id==="greymist"&&Math.abs(x-riverBoundary("Greymist",y))<192)continue;
+      }
       if(kind==="fen"&&rand()<.14){
         const r=60+rand()*120;
         oval(c,x,y,r,r*.44,"#315d56");oval(c,x,y,r*.9,r*.37,"#549894");
@@ -3590,7 +3759,7 @@ function woodEdge(a,offset=0){
         if(rand()<.18)line("M"+x+" "+y+"q80 -70 170 -6",14,"#57413172","",0);
         continue;
       }
-      const chance=proposed===5&&z.id==="nightwood" ? .79 : proposed>=2&&z.id==="greymist" ? .04 : z.id==="keys" ? .33 : z.id==="silk" ? .25 : z.id==="saltwind" ? .28 : density[kind]||0;
+      const chance=proposed>=5&&z.id==="nightwood" ? .79 : proposed>=2&&z.id==="greymist" ? .04 : z.id==="keys" ? .33 : z.id==="silk" ? .25 : z.id==="saltwind" ? .28 : density[kind]||0;
       if(rand()>=chance||proposed>=3&&z.id==="frostpeak")continue;
       if(kind==="palm"&&z.id==="keys"&&rand()<.52)kind="glade";
       if(kind==="fen"&&z.id==="mirefen"&&x<-4820&&y>-930)kind="mushroom";
@@ -3605,8 +3774,10 @@ function woodEdge(a,offset=0){
     }
     if(proposed>=2){
       // Peaks rise behind the tree line, away from the northern fjords.
-      for(const [x,y,h] of [[-4260,-4870,410],[-3280,-4930,427],[-3890,-4960,534],
-          [-3530,-5010,690],[-3140,-4690,357],[-4160,-4620,328]]){
+      const granite=proposed===6?
+        [[-4230,-5230,348],[-3870,-5320,390],[-3440,-5150,614],[-3170,-4990,449],[-4120,-4600,280]]:
+        [[-4260,-4870,410],[-3280,-4930,427],[-3890,-4960,534],[-3530,-5010,690],[-3140,-4690,357],[-4160,-4620,328]];
+      for(const [x,y,h] of granite){
         mark(x,y,proposed>=3?h*.79:h,proposed>=3?"ridge":"ice");
       }
       for(const [x,y] of [[870,-3380],[1370,-2530]]){
@@ -3632,7 +3803,7 @@ function woodEdge(a,offset=0){
       mark(756,3970,189,"hut");mark(1420,3880,203,"hut");
       mark(1570,3960,180,"hut");
     }
-    if(proposed===5){
+    if(proposed>=5){
       // The old rim curls out of Emberfang and opens toward Ashfall.
       const rim=new Path2D();
       for(let a=2.28;a<6.78;a+=.025)rim.lineTo(...woodEdge(a));
@@ -3644,7 +3815,7 @@ function woodEdge(a,offset=0){
         const [x,y]=woodEdge(angle,14);
         mark(x,y+h*.38,h,"ridge");
       }
-      // A low shelf with a few crags and the burial mounds of the Frost people.
+      // The starting plateau stays relatively flat above the scarp.
       c.save();c.clip(byId.stonegrave.outline,"evenodd");
       const shelf=new Path2D("M4090 -4400L4320 -4470L4440 -4340L4660 -4280L4930 -4380L5130 -4300L5410 -4470L5740 -4560");
       for(const [color,w] of [["#647d91",158],["#90b4c6",125],["#eef6ee",54]])stroke(c,shelf,color,w);
@@ -3653,7 +3824,7 @@ function woodEdge(a,offset=0){
         oval(c,x,y,111,20,"#7f98aa");
         oval(c,x-10,y-23,92,29,"#f1ffff");
       }
-      for(const [x,y] of [[4690,-4940],[5170,-5030],[5410,-4630]]){
+      if(proposed===5)for(const [x,y] of [[4690,-4940],[5170,-5030],[5410,-4630]]){
         oval(c,x,y,125,23,"#6b8394");
         oval(c,x,y-24,111,53,"#adb9bc");
         line("M"+(x-89)+" "+(y-53)+"q79 -81 170 0",27,"#eefcff","",0);
@@ -3661,6 +3832,8 @@ function woodEdge(a,offset=0){
         oval(c,x,y-19,25,26,"#2d3747");
       }
       c.restore();
+    }
+    if(proposed===5){
       // The south face has the high pass. The north is a wall of snow.
       for(const [x,y,h] of [[1970,-2340,476],[2790,-2290,621],[2990,-2130,465],
           [2420,-2060,848],[2060,-2060,485],[2680,-1990,389],[3090,-2080,273]]){
@@ -3668,6 +3841,34 @@ function woodEdge(a,offset=0){
       }
       for(const [x,y,h] of [[1970,-1550,145],[1875,-1620,117],[2050,-1470,107],
           [2800,-1390,148],[2920,-1480,120],[3110,-1630,102]])mark(x,y,h,"pine");
+    }
+    if(proposed===6){
+      // These spurs share a backbone. Leave a saddle for the steam track
+      // and a gap in the south wall of the basin for the road to Hearthpine.
+      function spine(points,rock="ridge"){
+        const p=new Path2D();
+        for(const [x,y,h] of points)p.lineTo(x,y-h*.28);
+        stroke(c,p,"#28313b38",251);stroke(c,p,"#473b3f36",155);
+        for(const [x,y,h] of points)mark(x,y,h,rock);
+      }
+      // West: join the rim and run up the west bank to the high bridge.
+      spine([[-933,-2610,152],[-991,-2450,239],[-1050,-2290,299],[-799,-2125,268]]);
+      spine([[-470,-1910,259],[-179,-1730,307],[64,-1550,367],[302,-1430,342]]);
+      // Low ends of the rim come down to the old Ash road.
+      spine([[-161,-1140,291],[-230,-928,262],[-310,-740,225],[-380,-572,163]]);
+      spine([[-1490,-869,212],[-1580,-694,164]]);
+      // East: volcanic rock gives way to ice above the alpine basin.
+      spine([[655,-1540,322],[864,-1650,343],[1100,-1780,393],[1360,-1870,443],[1590,-2010,410]]);
+      spine([[1790,-2100,435],[1990,-2250,541],[2420,-2190,807],[2750,-2230,555],
+        [3000,-2180,397],[3180,-2120,274]],"ice");
+      for(const [x,y,h] of [[2110,-2080,361],[1880,-1810,394],[2710,-2130,355],
+          [3050,-1620,280],[2810,-1530,345],[1970,-1470,241],[2130,-1360,210]]){
+        mark(x,y,h,"ice");
+      }
+      // South: black lava ribs on either side of the foot pass.
+      stroke(c,new Path2D("M818 -1360Q1270 -880 1130 -480T989 0L1360 293"),"#332e3880",198);
+      spine([[828,-1240,312],[1025,-1000,381],[1200,-730,306],[1170,-533,251]],"basalt");
+      spine([[1105,-129,307],[958,88,394],[1120,268,373],[1340,378,347],[1560,395,223]],"basalt");
     }
     mark(70,-1140,375,"volcano");mark(850,-1200,410,"volcano");mark(491,-1180,655,"volcano");
     for(const [x,y] of [[1970,-750],[2330,-820],[2170,-420]]){
@@ -3681,7 +3882,7 @@ function woodEdge(a,offset=0){
         mark(-1330,1920,225,"hut");mark(-1060,1970,180,"hut");mark(-1140,1780,158,"hut");
       }
       mark(-5440,-770,220,"ridge");mark(-5530,-555,190,"ridge");
-      for(const [x,y] of [[-1570,655],[-540,1170],[-4080,-3690],[-3300,-400]]){
+      for(const [x,y] of [[-1570,655],[-540,1170],[-4080,-3690],proposed===6?[riverBoundary("Blackwater",-770),-770]:[-3300,-400]]){
         oval(c,x,y,90,54,"#29675d");oval(c,x,y,77,43,"#79c1ba");
       }
       for(const [x,y] of [[-1350,5180],[-1070,5980],[815,5790],[290,5330],[-580,5460],[1170,5120]])mark(x,y,190,"palm");
@@ -3746,7 +3947,9 @@ function woodEdge(a,offset=0){
     greenhollow:[-5160,-2700],millbrook:[1150,4050],russet:[3480,-4930]};
   const fourthLabels={...thirdLabels,russet:[3480,-5070],vesper:[2580,-3400],stonegrave:[2430,-2120]};
   const fifthLabels={...fourthLabels,frostpeak:[2400,-1860],stonegrave:[4900,-4540],nightwood:[-1030,-1390]};
-  function position(z){return [oldLabels,draftLabels,secondLabels,thirdLabels,fourthLabels,fifthLabels][draft][z.id]||fixedLabels[z.id]||z.center;}
+  const sixthLabels={...fifthLabels,brightwater:[1940,2730],stonegrave:[4840,-4500],amberleaf:[-1600,-4550],greymist:[93,-5000],
+    giantsteps:[-3620,-4640],wreckers:[-5130,-4540],frostpeak:[2380,-1610],keys:[-372,3450]};
+  function position(z){return [oldLabels,draftLabels,secondLabels,thirdLabels,fourthLabels,fifthLabels,sixthLabels][draft][z.id]||fixedLabels[z.id]||z.center;}
   const badges=[];
   function render(c,w,h,printing=false){
     const map=sheet(draft),routesOn=map.travel&&$("showRoads").checked;
@@ -3854,12 +4057,13 @@ function woodEdge(a,offset=0){
       const [x,y]=position(z),start=map.arrivals.indexOf(z.id);
       const size=printing?211:clamp(13.5*pixel,150,253);
       if(start!==-1){
+        const badgeX=z.town?.tier==="prison"?4530:x;
         const r=Math.max(size*.81,printing?188:Math.min(242,11*pixel)),top=y-size*1.52;
-        oval(c,x,top,r*1.15,r*1.15,"#263730");oval(c,x,top,r,r,brass);
-        oval(c,x,top,r*.86,r*.86,"#fff0ba");
+        oval(c,badgeX,top,r*1.15,r*1.15,"#263730");oval(c,badgeX,top,r,r,brass);
+        oval(c,badgeX,top,r*.86,r*.86,"#fff0ba");
         c.font="bold "+(r*1.45)+"px Georgia";c.fillStyle="#193c37";
-        c.fillText(start+1,x,top+r*.06);
-        if(!printing)badges.push({x,y:top,r,id:z.id});
+        c.fillText(start+1,badgeX,top+r*.06);
+        if(!printing)badges.push({x:badgeX,y:top,r,id:z.id});
       }
       if($("planNames").checked)lettering(z.name,x,y,size,start<0?"#fff9e6":"#ffe195");
       if($("planLevels").checked)lettering(z.levels.join("–"),x,y+($("planNames").checked?size*1.05:0),size*.86,"#ffdd9e");
@@ -3928,6 +4132,10 @@ function woodEdge(a,offset=0){
   }
   function compare(next){
     draft=next;hover=null;
+    const regions=[...sheet(next).zones].sort((a,b)=>a.name.localeCompare(b.name));
+    $("planSelect").replaceChildren(...regions.map(z=>new Option(z.name,z.id)));
+    const smallCount=regions.filter(z=>z.town?.tier==="small").length;
+    $("townCount").textContent="· "+smallCount+" small towns"+(draft===6?" + 1 prison":" in "+regions.length+" regions");
     if(draft>=3){
       const ctx=$("ruinsKey").getContext("2d");
       ctx.clearRect(0,0,60,64);
@@ -4002,8 +4210,7 @@ function woodEdge(a,offset=0){
   $("showTowns").onchange=redraw;
   $("showRoads").onchange=redraw;
   $("showCoast").onchange=()=>{artwork.fill(null,3);redraw();};
-  const smallCount=Object.values(towns).filter(t=>!t[3]||t[3]==="small").length;
-  $("townCount").textContent="· "+smallCount+" small towns in "+base.zones.length+" regions";
+
   for(const [tier,label] of Object.entries({capital:"Capital",medium:"Medium",small:"Small",ruins:"Dead city"})){
     const row=document.createElement("span"),key=document.createElement("canvas");
     key.width=60;key.height=64;
@@ -4012,7 +4219,7 @@ function woodEdge(a,offset=0){
     else settlement(c,30,37,54,tier);
     row.append(key,label);$("planTierKey").append(row);
   }
-  const views=[$("original"),$("firstPlan"),$("proposed"),$("draftThree"),$("draftFour"),$("draftFive")];
+  const views=[$("original"),$("firstPlan"),$("proposed"),$("draftThree"),$("draftFour"),$("draftFive"),$("draftSix")];
   views.forEach((b,i)=>b.onclick=()=>compare(i));
   $("planSelect").onchange=e=>inspect(e.target.value,true);
   $("planPng").onclick=()=>{
@@ -4036,9 +4243,8 @@ function woodEdge(a,offset=0){
         b.innerHTML="<i>"+(i+1)+"</i><span><strong>"+sheet(2).byId[id].name+"</strong><small></small></span>"+icon("right");
         b.onclick=()=>inspect(b.dataset.id,true);$("arrivals").append(b);
       }
-      for(const z of [...base.zones].sort((a,b)=>a.name.localeCompare(b.name)))$("planSelect").add(new Option(z.name,z.id));
     }
-    dialog.showModal();fitWorld();compare(5);
+    dialog.showModal();fitWorld();compare(6);
   }
   $("openPlan").onclick=open;
   $("closePlan").onclick=()=>dialog.close();
