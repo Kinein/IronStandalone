@@ -8,9 +8,9 @@ const json = page.split('<script id="geography" type="application/json">')[1].sp
 const base = JSON.parse(json);
 // Use the same surveys and label anchors as the canvas, without mounting the UI.
 const source = page.slice(page.indexOf("function worldSurvey("), page.indexOf("  const badges=[];"));
-const { current, first, plan, latest, arrivals, span, label } = Function("base", "$",
+const { current, first, plan, third, fourth, arrivals, span, label } = Function("base", "$",
   source.replace("(()=>{", "return (()=>{") +
-  "return {current:sheet(0), first:sheet(1), plan:sheet(2), latest:sheet(3), arrivals, span, label(z,on){draft=on;return position(z);}};})();"
+  "return {current:sheet(0), first:sheet(1), plan:sheet(2), third:sheet(3), fourth:sheet(4), arrivals, span, label(z,on){draft=on;return position(z);}};})();"
 )(base, () => null);
 
 function borders(id, map = plan) {
@@ -27,8 +27,8 @@ function borders(id, map = plan) {
   return edges;
 }
 
-test("all four sheets keep the 38 regions, with every label inside its region", () => {
-  for (const [version,map] of [current,first,plan,latest].entries()) {
+test("all five sheets keep the 38 regions, with every label inside its region", () => {
+  for (const [version,map] of [current,first,plan,third,fourth].entries()) {
     assert.equal(map.zones.length, 38);
     for (const z of map.zones) {
       assert.equal(map.at(...label(z, version))?.id, z.id);
@@ -114,8 +114,8 @@ test("Draft 2 puts Millbrook on the southern coast and keeps Nightwood inland", 
 });
 
 test("Draft 3 retains the routes and distinguishes living settlements from Vesper", () => {
-  assert.deepEqual(latest.cells, plan.cells);
-  const { zones, byId, at } = latest;
+  assert.deepEqual(third.cells, plan.cells);
+  const { zones, byId, at } = third;
   const ids = tier => zones.filter(z => z.town?.tier === tier).map(z => z.id).sort();
   assert.deepEqual(ids("capital"), ["bellhaven"]);
   assert.deepEqual(ids("medium"), ["hrimstead", "longstrand", "millbrook"]);
@@ -136,7 +136,7 @@ test("Draft 3 retains the routes and distinguishes living settlements from Vespe
 });
 
 test("Draft 3 marks beach and cliff transitions without turning inland gaps into coastline", () => {
-  const { coast, byId, step, at } = latest;
+  const { coast, byId, step, at } = third;
   for (const id of ["longstrand", "mirefen", "greenhollow", "copper"]) {
     assert.deepEqual(byId[id].shore, new Set(["gentle", "steep"]));
   }
@@ -160,11 +160,40 @@ test("Draft 3 marks beach and cliff transitions without turning inland gaps into
   assert.ok(coast.ticks.length && coast.gentle.length && coast.steep.length);
 });
 
+test("Draft 4 keeps the whole north coast steep and opens the full length of Longstrand", () => {
+  const { byId, at } = fourth;
+  for (const id of ["greenhollow", "wreckers", "giantsteps", "amberleaf", "greymist",
+                    "rimewatch", "russet", "frostpeak"]) {
+    assert.deepEqual(byId[id].shore, new Set(["steep"]), id);
+  }
+  assert.deepEqual(byId.longstrand.shore, new Set(["gentle"]));
+  assert.deepEqual(byId.mirefen.shore, new Set(["gentle", "steep"]));
+  assert.deepEqual(byId.copper.shore, new Set(["gentle", "steep"]));
+  const [x,y] = byId.greymist.falls;
+  assert.equal(at(x,y+100)?.id, "greymist");
+  assert.equal(at(x,y-100)?.id, undefined);
+  assert.match(byId.greymist.note, /waterfall/);
+});
+
+test("Draft 4 restores Russet Fell, puts snow at Stonegrave and centres Vesper’s temple", () => {
+  assert.deepEqual(fourth.cells, third.cells);
+  const { russet, stonegrave, vesper } = fourth.byId;
+  assert.equal(russet.color, plan.byId.russet.color);
+  assert.equal(russet.area, plan.byId.russet.area);
+  assert.equal(russet.symbol, "heath");
+  assert.equal(stonegrave.symbol, "barrows");
+  assert.match(stonegrave.biome, /Snow/);
+  assert.deepEqual([vesper.town.x, vesper.town.y], vesper.center);
+  assert.equal(vesper.town.tier, "ruins");
+  assert.equal(vesper.temple, "Temple of the Last Sun");
+  assert.deepEqual(Object.keys(borders("vesper", fourth)), ["cairnmoor"]);
+});
+
 test("new story defaults update stock paragraphs individually and preserve private edits", () => {
   const script = page.split("<script>")[1].split("</script>")[0];
-  const { firstDraft, previousStories, refreshStories } = Function("document",
+  const { firstDraft, previousStories, refreshStories, vesperDraftThree } = Function("document",
     script.slice(script.indexOf('"use strict"'), script.indexOf('const key="aldmere.constructor')) +
-    "return {firstDraft,previousStories,refreshStories};"
+    "return {firstDraft,previousStories,refreshStories,vesperDraftThree};"
   )({getElementById: () => ({textContent: json}), querySelectorAll: () => []});
   const { zones } = firstDraft();
   const zone = id => zones.find(z => z.id === id);
@@ -172,12 +201,17 @@ test("new story defaults update stock paragraphs individually and preserve priva
   assert.match(zone("goldenreach").story, /Cairnmoor/);
   assert.match(zone("cairnmoor").story, /Goldenreach/);
   assert.match(zone("vesper").story, /zombies/);
+  assert.match(zone("stonegrave").story, /snow/);
+  assert.match(zone("greymist").story, /waterfall/);
   const saved = [
+    { id: "vesper", story: vesperDraftThree, side: "Personal notes" },
     { id: "longstrand", ...previousStories.get("longstrand"), story: "My harbour" },
     { id: "vesper", ...previousStories.get("vesper"), side: "" }
   ];
   refreshStories(saved);
   refreshStories(saved);
-  assert.deepEqual(saved[0], { id: "longstrand", story: "My harbour", side: zone("longstrand").side });
-  assert.deepEqual(saved[1], { id: "vesper", story: zone("vesper").story, side: "" });
+  assert.deepEqual(saved[0], { id: "vesper", story: zone("vesper").story, side: "Personal notes" });
+  assert.match(saved[0].story, /evil Temple/);
+  assert.deepEqual(saved[1], { id: "longstrand", story: "My harbour", side: zone("longstrand").side });
+  assert.deepEqual(saved[2], { id: "vesper", story: zone("vesper").story, side: "" });
 });

@@ -376,6 +376,7 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
 }
 @media(max-width:365px){
  #plan header{gap:0;padding-inline:4px}
+ #plan #planViews button{font-size:11px;padding-inline:3px!important}
  #plan header button{padding-inline:4px!important}
  #planTierKey{font-size:10px}
  #planGuide label{font-size:12px;gap:3px}
@@ -482,7 +483,8 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
   <header>
     <div class="brand">Aldmere</div><i class="divider"></i><b>World plan</b>
     <div id="planViews">
-      <button id="draftThree" aria-pressed="true">Draft 3</button>
+      <button id="draftFour" aria-pressed="true">Draft 4</button>
+      <button id="draftThree" aria-pressed="false">Draft 3</button>
       <button id="proposed" aria-pressed="false">Draft 2</button>
       <button id="firstPlan" aria-pressed="false">Draft 1</button>
       <button id="original" aria-pressed="false">Current</button>
@@ -613,6 +615,12 @@ function uid(){return crypto.randomUUID?.()||Date.now()+"-"+Math.random().toStri
 // The plan and the Story inspector edit the same two fields. Match each old
 // built-in paragraph separately so a writer's changes always take precedence.
 const storyRevisions={
+  greymist:[
+    "Mistport listens for the Whale Lantern above the waterfall. When fog closes in, the lantern sends a pulse through the falling water. A listening house beneath the tide still answers.",
+    "The abbey makes wax plugs for the pilots. A child in Mistport draws the echo as an extra island on every chart. The bells beside the falls are packed with wool."],
+  stonegrave:[
+    "Every spring the mourners dig the funeral road out of the snow. The king’s empty litter goes into High Barrow and comes out across the ridge carrying a sleeping man. This year two sets of footprints lead away from the cave.",
+    "A mason chisels the dates off the royal tombs. Below the camp, the first thaw on the slope facing Sulphur has uncovered a second, smaller litter."],
   greenhollow:[
     "The woodcutters of Brackenford ring the orchard bell before they fell a tree. One morning a second bell answers from an empty clearing on the way to Mirefen.",
     "The widow leaves bread for the Leshy at the edge of the bog. On the way home she passes the same hut twice. The second time its door faces the road."],
@@ -629,7 +637,7 @@ const storyRevisions={
     "The same low hills and field walls carry on from Goldenreach. At Heatherby the wheat stands dark and hollow, and the sails of the old mill point toward Vesper even in a west wind.",
     "The shepherds still carry stones up to the High Moot. From the last rise they can see the streets around the temple, and the dead who walk them when the bell rings."],
   vesper:[
-    "A congregation tried to hold sunset in a ring of mirrors. The city around the Temple of the Last Sun grew larger than Hrimstead. Now only zombies and other monsters roam its streets.",
+    "The evil Temple of the Last Sun stands at the heart of Vesper. Here the congregation tried to hold sunset in a ring of mirrors. Now zombies and other monsters roam the ruined streets around the temple.",
     "The bell rope runs into the empty choir. At the first stroke the dead leave the market and climb the temple steps. One mirror in the square still shows the market full of people."],
   rift:[
     "The high bridge carries the grain road from Mayfield to Goldenreach. Far below it the miners of Understone have found timber from their own pithead buried under the basalt.",
@@ -671,12 +679,13 @@ const storyRevisions={
     "Bellhaven fills the whole district inside the ring road. The last order cast into the foundry bells was to hold the capital until the plague passed. The soldiers are dead and still drilling.",
     "Bakers pass warm loaves through a gap in the south wall. The living cross Bell Court between strokes, when the golems turn to watch the barracks."]
 };
+const vesperDraftThree="A congregation tried to hold sunset in a ring of mirrors. The city around the Temple of the Last Sun grew larger than Hrimstead. Now only zombies and other monsters roam its streets.";
 const previousStories=new Map();
 function refreshStories(zones){
   for(const z of zones){
     const old=previousStories.get(z.id);
     if(!old)continue;
-    if(z.story===old.story)z.story=storyRevisions[z.id][0];
+    if(z.story===old.story||(z.id==="vesper"&&z.story===vesperDraftThree))z.story=storyRevisions[z.id][0];
     if(z.side===old.side)z.side=storyRevisions[z.id][1];
   }
 }
@@ -2728,7 +2737,7 @@ function worldSurvey(base,draft){
     redrock:["Sandstone canyon",null,"Red sandstone shelves descend from Copper Sound to the salt pans of Brinehook."],
     keys:["Jungle landing",[6,13],"A narrow beach opens into palm groves. Head east for Millbrook and the river delta, or west along the sand for the pirate coves of Longstrand."]
   };
-  const names=["Current","Draft 1","Draft 2","Draft 3"];
+  const names=["Current","Draft 1","Draft 2","Draft 3","Draft 4"];
   // Settlement symbols describe the built-up footprint, independently of
   // the region area. Vesper's ruined streets are an exception to the living tiers.
   const towns={
@@ -2779,9 +2788,26 @@ function worldSurvey(base,draft){
     keys:["Jungle landing",[6,13],"A narrow beach opens into palm groves. Head east for Millbrook and the river delta, or west along the sand for Longstrand City."],
     saltwind:["Castaway islands",[1,6],"The Swift breaks up inside a sheltered lagoon. Gather timber and sailcloth across the islands, then build a boat for the short crossing north to Pearl Keys."]
   };
+  const fourth={
+    ...third,
+    vesper:["Ruined temple city",null,"The evil Temple of the Last Sun stands at the very centre of Vesper. A ring of ruined streets surrounds its black spires. Only zombies and other monsters remain."],
+    stonegrave:["Snowbound burial hills",null,"The road from Copper Sound climbs above the snowline to High Barrow. Snow lies deep between the royal tombs. On the descent to Sulphur, steam rises through patches of thawing ground."],
+    russet:["Autumn tundra",null,"Red grass runs from Raven Post to the sea cliffs. The herders cross the open fell between the ice spires of Rimewatch and the foot of Frostpeak."],
+    frostpeak:["High snowfields",null,"The highest mountains in Aldmere rise behind Snowline Camp. The west pass descends into the open tundra of Russet Fell. The southern pass winds down through Pinehollow."],
+    rimewatch:["Ice spires",null,"The ice spires rise above Greymist. To the east the ice gives way to the red grass of Russet Fell, with Frostpeak visible across the plain."],
+    greymist:["Clifftop falls",null,"The river from Blackrift passes Mistport and drops straight into the sea. The Whale Lantern stands above the waterfall. There is no landing below the cliffs."],
+    amberleaf:["Autumn woods",null,"From Giantsteps the path follows copper beeches along the high cliffs to Greymist. At Fallowmere the leaves have been falling for seven years."],
+    greenhollow:["Woodcutters’ glades",null,"The cliffs of Gullcrag continue along the whole western edge of Greenhollow. Inland, the woodcutters of Brackenford leave bread for the Leshy on the path to Mirefen."],
+    longstrand:["Pirate coast",[21,30],"The beach slopes gently into the sea all the way from Blackwater to Pearl Keys. At Longstrand City the river cuts through the sand. The port pilots guide ships past the shifting bar."],
+    copper:["Copper bluffs",null,"Below the pines, a sheltered landing breaks the red cliffs at Copperport. Follow the miners’ road inland and the bluffs give way to the snowy heights of Stonegrave."]
+  };
   // Shore access is a proposal for the new coastline, not sampled game height.
   // Classify each exposed survey edge. Headlands can interrupt a beach.
-  function bank(id,x,y){
+  function bank(id,x,y,version){
+    if(version===4){
+      if(id==="longstrand")return "gentle";
+      if(id==="greenhollow"||id==="amberleaf"||id==="greymist")return "steep";
+    }
     switch(id){
       case "longstrand":return (y<1520||x<-1940&&y>2770&&y<3350)?"steep":"gentle";
       case "mirefen":return x<-5350&&y<-300?"steep":"gentle";
@@ -2794,7 +2820,7 @@ function worldSurvey(base,draft){
     }
   }
   const seaInk={gentle:"#67ffdb",steep:"#ff955d"};
-  function coastline(map){
+  function coastline(map,version){
     const edges={gentle:[],steep:[],ticks:[]};
     const {cells,n,step,half,zones}=map;
     // A few one-cell gaps between districts are land survey artifacts.
@@ -2820,7 +2846,7 @@ function worldSurvey(base,draft){
       for(const [offset,u,v,dx,dy] of sides){
         if(!sea[i+offset])continue;
         const x=(col+u)*step-half,y=(row+v)*step-half;
-        const kind=bank(z.id,x,y),p=edges[kind];
+        const kind=bank(z.id,x,y,version),p=edges[kind];
         z.shore.add(kind);
         p.push([x,y,x+step*dx,y+step*dy]);
         if(kind==="steep"&&(dx?col:row)%8===0){
@@ -2868,6 +2894,10 @@ function worldSurvey(base,draft){
       part("M-49 0L-24 -33H11L30 0Z","#cc5b36",7);
       part("M-24 13V32",null,10);
       house(22,28,38,38,"#b84c29");
+    }else if(dead&&draft===4){
+      part("M-54 -7L-29 -27H27L54 -7V14L32 29H-32L-54 15Z","#715269",3);
+      for(const [a,b] of [[-25,-11],[25,-11],[-42,7],[42,7],[-34,28],[34,28]])house(a,b,18,18);
+      darkTemple(c,0,1,80);
     }else if(dead){
       for(const [a,b] of [[-36,4],[-22,-10],[24,-9],[37,4],[-31,27],[31,27]])house(a,b,18,19);
       part("M-20 17V-16H21V17M-9 -15V17M9 -15V17", "#e0d3bd");
@@ -2886,6 +2916,60 @@ function worldSurvey(base,draft){
       part("M-42 23V5H-29V11H-12V5H12V11H29V5H42V23Z","#eab577");
       part("M-6 23V16Q0 6 6 16V23Z",ink,2);
     }
+    c.restore();
+  }
+  // The river crosses the cliff edge and fans out into the sea.
+  function greymistFalls(c,x,y){
+    c.save();c.translate(x,y);
+    const outline="#18333f",foam="#e1ffff";
+    function rock(d,shade){
+      const p=new Path2D(d);
+      fill(c,p,shade);stroke(c,p,outline,20);
+    }
+    oval(c,0,-340,324,113,"#2a8b9b");
+    oval(c,0,-338,255,86,"#79cede");
+    stroke(c,new Path2D("M-281 -429Q-100 -526 178 -460M165 -425Q310 -393 338 -319"),"#a0e9ed",16);
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      rock("M33 8L146 55L210 12L247 -206L161 -281L73 -260Z","#51606a");
+      rock("M145 23L203 1L245 -211L183 -153Z","#889491");
+      stroke(c,new Path2D("M121 -28L143 -183M91 -110L99 -195"),outline,13);
+      c.restore();
+    }
+    rock("M-43 122Q-118 108 -111 1Q-112 -208 -191 -323Q-5 -378 191 -323Q112 -215 111 1Q103 85 43 122Z","#46b5d3");
+    stroke(c,new Path2D("M-42 146Q-35 88 -99 61M-48 54Q-61 -92 -117 -264M75 41Q79 -85 129 -287M10 63Q0 10 5 -173"),foam,25);
+    stroke(c,new Path2D("M-102 44Q0 84 96 44M-17 -98L-39 -304M45 -138L61 -279"),"#b2f3ff",17);
+    for(const [x,y,r] of [[-176,-308,51],[-109,-323,69],[-59,-263,43],[0,-319,58],[71,-292,68],[147,-321,61],[211,-312,30],[-189,-231,14],[14,-225,19],[109,-195,13]]){
+      oval(c,x,y,r,r*.75,foam);
+    }
+    c.restore();
+  }
+  // Vesper's temple is a landmark in its own right, even with towns hidden.
+  function darkTemple(c,x,y,width){
+    c.save();c.translate(x,y);c.scale(width/100,width/100);
+    const ink="#1d1427",gold="#e1ae76";
+    function stone(d,color,w=3){
+      const p=new Path2D(d);
+      fill(c,p,color);stroke(c,p,ink,w);
+    }
+    // A black sun, two flanking spires and a lit doorway above the steps.
+    oval(c,0,-36,20,20,"#361c30");
+    oval(c,0,-36,17,17,"#ff6339");
+    oval(c,0,-37,12,12,ink);
+    for(const side of [-1,1]){
+      c.save();c.scale(side,1);
+      stone("M16 17V-21L23 -45L29 -21V17Z","#4d3448");
+      stroke(c,new Path2D("M23 -19V-10"),"#fa7353",3.5);
+      c.restore();
+    }
+    stone("M-21 17V-14L0 -36L21 -14V17Z","#382539");
+    stroke(c,new Path2D("M-25 -10L0 -35L25 -10"),ink,8);
+    stroke(c,new Path2D("M-25 -10L0 -35L25 -10"),gold,2.4);
+    oval(c,0,-15,5,5,"#fc6d42");
+    stone("M-9 19V6Q-9 -2 0 -7Q9 -2 9 6V19Z","#f35331");
+    oval(c,0,9,3,7,"#ffcc7c");
+    stone("M-23 17H23L30 26H-30Z","#836173");
+    stroke(c,new Path2D("M-11 21H11"),gold,2.4);
     c.restore();
   }
   function townLayer(c,map,pixel,printing){
@@ -2920,27 +3004,35 @@ function worldSurvey(base,draft){
   }
 
   const maps=[],artwork=[];
-  let draft=3,selected="longstrand",hover,drag,zoom=1,cx=0,cy=0,scale=1,originY=0,frame=0;
+  let draft=4,selected="stonegrave",hover,drag,zoom=1,cx=0,cy=0,scale=1,originY=0,frame=0;
   function sheet(proposed){
     if(!maps[proposed]){
       const map=worldSurvey(base,Math.min(proposed,2));
       for(const z of map.zones){
-        const change=proposed&&[null,proposals,second,third][proposed][z.id];
+        const change=proposed&&[null,proposals,second,third,fourth][proposed][z.id];
         if(change){z.biome=change[0];z.levels=change[1]||z.levels;z.note=change[2];}
         [z.color,z.symbol]=(proposed>=2&&newTerrain[z.id])||terrain[z.id];
-        if(proposed===3){
+        if(proposed>=3){
           z.shore=new Set();
           if(towns[z.id]){
             const [name,x,y,tier="small"]=towns[z.id];
             z.town={name,x,y,tier};
           }
           if(z.id==="cairnmoor"){z.color="#89745e";z.symbol="fields";}
-          if(z.id==="russet")z.color="#b88350";
+          if(proposed===3&&z.id==="russet")z.color="#b88350";
+          if(proposed===4){
+            if(z.id==="stonegrave"){z.color="#8f9c8b";z.symbol="barrows";}
+            if(z.id==="greymist")z.falls=[-230,-5740];
+            if(z.id==="vesper"){
+              [z.town.x,z.town.y]=z.center;
+              z.temple="Temple of the Last Sun";
+            }
+          }
         }
         if(!proposed&&z.id==="longstrand"){z.color="#dcb97b";z.symbol="dunes";}
         if(!proposed&&z.id==="meadows")z.color="#a6c76c";
       }
-      if(proposed===3)map.coast=coastline(map);
+      if(proposed>=3)map.coast=coastline(map,proposed);
       maps[proposed]=map;
     }
     return maps[proposed];
@@ -3012,6 +3104,13 @@ function worldSurvey(base,draft){
       c.save();c.clip(z.outline,"evenodd");
       stroke(c,z.outline,"#1835271d",118);
       stroke(c,z.outline,"#18352719",48);
+      if(z.symbol==="barrows"){
+        // A high, snowy shelf above the springs. Leave the lower slope thawed.
+        const shelf=new Path2D("M1300 -3200H3600V-1740L3330 -1620Q3220 -1540 3190 -1610L3150 -1560Q3040 -1710 2960 -1600L2790 -1530L2720 -1430L2610 -1490Q2510 -1460 2420 -1530T2210 -1580L2030 -1640L1950 -1580L1860 -1720L1390 -1640Z");
+        const snowfield=c.createLinearGradient(0,-2750,0,-1430);
+        snowfield.addColorStop(0,"#a4bacd");snowfield.addColorStop(.55,"#e1eef4");snowfield.addColorStop(1,"#b5ced3");
+        stroke(c,shelf,"#bdcdc5b0",157);fill(c,shelf,snowfield);stroke(c,shelf,"#f7faffc4",38);
+      }
       if(z.symbol==="fields"){
         c.rotate(-.43);
         for(let x=-6700;x<6700;x+=260)for(let y=-6700;y<6700;y+=390){
@@ -3059,7 +3158,9 @@ function worldSurvey(base,draft){
       stream(river,78,"#51acbc","steep","#192f46",87);
       line(river,12,"#c4f4ea","",0);
       c.restore();
-      stream("M-450 -3970Q-790 -4410 -247 -4940T-350 -5930",87,"#54b7ce","steep","#3b5965",36);
+      const mouth=byId.greymist.falls;
+      const outlet=mouth?"C42 -5270 -247 -5440 "+mouth.join(" "):"T-350 -5930";
+      stream("M-450 -3970Q-790 -4410 -247 -4940"+outlet,87,"#54b7ce","steep","#3b5965",36);
       oval(c,-563,-2500,152,91,"#283e4f");oval(c,-563,-2500,128,73,"#5aaabc");
       line("M-1340 -2990Q-880 -2710 -440 -2870T550 -3160L1350 -2890",35,"#ffe2a1");
       line("M-934 -2815L-430 -2874",92,"#d4a875","#493a2e",20);
@@ -3151,6 +3252,35 @@ function worldSurvey(base,draft){
       c.save();c.clip(byId.russet.outline,"evenodd");
       const snowline=new Path2D("M2400 -6040H4700V-4940Q4230 -4640 3960 -4890T3440 -5010L3130 -5170L2840 -5030L2400 -5100Z");
       fill(c,snowline,"#d1e5e3");stroke(c,snowline,"#fffee9a8",73);c.restore();
+    }
+    if(proposed===4){
+      c.save();c.clip(byId.stonegrave.outline,"evenodd");
+      for(const [x,y,h] of [[1910,-2300,280],[2060,-2380,392],[2730,-2450,300],[2940,-2310,440],[3100,-2160,311]]){
+        mark(x,y,h,"ice");
+      }
+      for(const [x,y] of [[1930,-1970],[2150,-2230],[2520,-2470],[2910,-2000],[2710,-1650],[2250,-1690]]){
+        oval(c,x,y,138,20,"#91aec080");oval(c,x,y-20,145,22,"#fffdf5b0");
+      }
+      for(const [x,y,h] of [[1775,-2130,150],[1820,-2190,93],[1920,-2090,132],[3150,-1880,134],
+          [3050,-1830,113],[2200,-1470,97],[2700,-1400,120],[2890,-1410,112],[2820,-1310,139]]){
+        mark(x,y,h,"pine");
+      }
+      line("M2400 -2960Q2270 -2710 2360 -2410T2390 -1820Q2240 -1530 2480 -1030",27,"#967d73","#f9f4dc",17);
+      // Snow-covered burial mounds with upright gate stones.
+      for(const [x,y,size] of [[1900,-1820,.79],[2870,-1770,.68],[2390,-1760,1.05]]){
+        c.save();c.translate(x,y);c.scale(size,size);
+        oval(c,0,14,205,36,"#586b828f");
+        const mound=new Path2D("M-203 0Q-146 -156 -18 -160Q117 -170 198 0Z");
+        fill(c,mound,"#818d9b");stroke(c,mound,"#475768",16);
+        line("M-163 -67Q-19 -245 147 -76",39,"#f7fdff","",0);
+        line("M-67 4V-86H67V4M-94 -96H92",39,"#716978","#332f40",23);
+        line("M-85 -119H74",20,"#f7fdff","",0);
+        oval(c,0,-27,33,39,"#282b40");
+        c.restore();
+      }
+      c.restore();
+    }
+    if(proposed>=3){
       // The field lines continue across the border. A broken mill on the
       // blighted side mirrors the working mills in Goldenreach.
       line("M1170 -3010Q1640 -3280 1810 -3230T2280 -3560",27,"#d6bd89");
@@ -3184,7 +3314,7 @@ function worldSurvey(base,draft){
         continue;
       }
       const chance=proposed>=2&&z.id==="greymist" ? .04 : z.id==="keys" ? .33 : z.id==="silk" ? .25 : z.id==="saltwind" ? .28 : density[kind]||0;
-      if(rand()>=chance||proposed===3&&z.id==="frostpeak")continue;
+      if(rand()>=chance||proposed>=3&&z.id==="frostpeak")continue;
       if(kind==="palm"&&z.id==="keys"&&rand()<.52)kind="glade";
       if(kind==="fen"&&z.id==="mirefen"&&x<-4820&&y>-930)kind="mushroom";
       if(kind==="glade"&&z.id==="silk"&&rand()<.32)kind="pine";
@@ -3192,7 +3322,7 @@ function worldSurvey(base,draft){
       const rock=kind==="ridge"||kind==="ice",r=(rock?185:105)*(rand()+.76);
       if(at(x,y-r*.8)===z)mark(x,y,r,kind,z.id);
     }
-    for(const z of zones)if(z.symbol==="city"&&proposed!==3){
+    for(const z of zones)if(z.symbol==="city"&&proposed<3){
       const [x,y]=z.center;
       mark(x,y+30,z.id==="bellhaven"?455:370,"city",z.id);
     }
@@ -3200,7 +3330,7 @@ function worldSurvey(base,draft){
       // Peaks rise behind the tree line, away from the northern fjords.
       for(const [x,y,h] of [[-4260,-4870,410],[-3280,-4930,427],[-3890,-4960,534],
           [-3530,-5010,690],[-3140,-4690,357],[-4160,-4620,328]]){
-        mark(x,y,proposed===3?h*.79:h,proposed===3?"ridge":"ice");
+        mark(x,y,proposed>=3?h*.79:h,proposed>=3?"ridge":"ice");
       }
       for(const [x,y] of [[870,-3380],[1370,-2530]]){
         mark(x,y,264,"hut");
@@ -3208,9 +3338,13 @@ function worldSurvey(base,draft){
         oval(c,x,y-176,22,22,"#5d3d2c");
       }
     }
-    if(proposed===3){
-      for(const [x,y,h] of [[3110,-5120,232],[3980,-5030,326],[4450,-4810,480],
-          [5100,-4880,595],[4730,-4720,815],[5330,-4630,372]])mark(x,y,h,"ice");
+    if(proposed>=3){
+      if(proposed===3){
+        mark(3110,-5120,232,"ice");mark(3980,-5030,326,"ice");
+      }
+      for(const [x,y,h] of [[4450,-4810,480],[5100,-4880,595],[4730,-4720,815],[5330,-4630,372]]){
+        mark(x,y,h,"ice");
+      }
     }
     if(proposed===2){
       // Vesper's broken colonnade is enclosed entirely by the moor.
@@ -3227,7 +3361,7 @@ function worldSurvey(base,draft){
       for(let j=-1;j<2;j++)line("M"+(x+j*48)+" "+y+"q-40 -76 2 -129t3 -139",24,"#fffff2d9","",0);
     }
     if(proposed){
-      if(proposed!==3){
+      if(proposed<3){
         mark(-5280,-3200,270,"hut");mark(-5030,-3280,205,"hut");
         mark(-4150,-2260,198,"hut");
         mark(-1330,1920,225,"hut");mark(-1060,1970,180,"hut");mark(-1140,1780,158,"hut");
@@ -3294,11 +3428,12 @@ function worldSurvey(base,draft){
   const thirdLabels={...secondLabels,longstrand:[-2540,1760],bellhaven:[-2320,-2830],
     vesper:[2580,-3450],goldenreach:[1030,-3130],frostpeak:[5000,-4520],hrimstead:[3930,-3470],
     greenhollow:[-5160,-2700],millbrook:[1150,4050],russet:[3480,-4930]};
-  function position(z){return [oldLabels,draftLabels,secondLabels,thirdLabels][draft][z.id]||fixedLabels[z.id]||z.center;}
+  const fourthLabels={...thirdLabels,russet:[3480,-5070],vesper:[2580,-3400],stonegrave:[2430,-2120]};
+  function position(z){return [oldLabels,draftLabels,secondLabels,thirdLabels,fourthLabels][draft][z.id]||fixedLabels[z.id]||z.center;}
   const badges=[];
   function render(c,w,h,printing=false){
     const map=sheet(draft);
-    const townsOn=draft===3&&$("showTowns").checked,shoreOn=draft===3&&$("showCoast").checked;
+    const townsOn=draft>=3&&$("showTowns").checked,shoreOn=draft>=3&&$("showCoast").checked;
     if(!artwork[draft])artwork[draft]=illustrate(map,draft,shoreOn);
     const inset=!printing&&w<770?46:0;
     const unit=Math.min(w,h-inset)/base.size*(printing?1:zoom);
@@ -3357,7 +3492,7 @@ function worldSurvey(base,draft){
       for(const z of map.zones)stroke(c,z.outline,"#fff0cda0",Math.max(9,.65*pixel));
       c.setLineDash([]);
     }
-    if(printing&&draft===3)printKey(c,townsOn,shoreOn);
+    if(printing&&draft>=3)printKey(c,townsOn,shoreOn);
     if(!printing)for(const id of new Set([selected,hover])){
       if(!id)continue;
       const p=map.byId[id].outline;
@@ -3380,7 +3515,14 @@ function worldSurvey(base,draft){
       stroke(c,boat,"#15383e",40);fill(c,boat,"#fff0c5");
     }
     if(shoreOn)drawShore(c,map,pixel);
+    const {greymist,vesper}=map.byId;
+    if(greymist.falls){
+      const [x,y]=greymist.falls;
+      greymistFalls(c,x,y);
+      if(!printing)badges.push({x,y:y-160,r:244,id:greymist.id});
+    }
     if(townsOn)townLayer(c,map,pixel,printing);
+    else if(vesper.temple)darkTemple(c,...vesper.center,span.ruins*.8);
     c.textAlign="center";c.textBaseline="middle";
     function lettering(name,x,y,size,ink,weight="bold"){
       c.font=weight+" "+size+"px Georgia,serif";
@@ -3422,17 +3564,18 @@ function worldSurvey(base,draft){
     if(follow&&(zoom>1||cx||cy)){if(zoom===1)fitWorld();else [cx,cy]=position(z);}
     $("planStats").textContent=names[draft]+" · "+map.zones.length+" regions";
     $("planSelect").value=id;
-    $("planGuide").hidden=draft!==3;
-    $("planTabs").hidden=draft!==3;
-    if(draft!==3)showStories(false);else bindStories(id);
-    $("townMeta").hidden=draft!==3;
+    $("planGuide").hidden=draft<3;
+    $("planTabs").hidden=draft<3;
+    if(draft<3)showStories(false);else bindStories(id);
+    $("townMeta").hidden=draft<3;
     $("townMeta").textContent=z.town?z.town.name+" · "+tiers[z.town.tier]:"No town";
     $("bankMeta").textContent=z.shore?.size?(z.shore.size===2?"Mixed shore · gradual and steep":z.shore.has("steep")?"Steep shore":"Gradual shore"):"";
     $("planMeta").textContent=z.biome+" · Levels "+z.levels.join("–");
     $("planNote").textContent=z.note||(draft?"This region keeps its current location, boundaries and level range.":
       "This is the existing layout. Select a draft to compare the proposed borders and routes.");
-    $("planAreas").innerHTML=names.slice(draft===3?1:0,draft===3?4:3).map((label,index)=>{
-      const i=draft===3?index+1:index;
+    const start=Math.max(0,draft-2);
+    $("planAreas").innerHTML=names.slice(start,start+3).map((label,index)=>{
+      const i=start+index;
       return '<span class="'+(draft===i?"active":"")+'">'+label+'<strong>'+sheet(i).byId[id].area.toFixed(2)+' km²</strong></span>';
     }).join("");
     const links=$("planLinks");
@@ -3454,6 +3597,11 @@ function worldSurvey(base,draft){
   }
   function compare(next){
     draft=next;hover=null;
+    if(draft>=3){
+      const ctx=$("ruinsKey").getContext("2d");
+      ctx.clearRect(0,0,60,64);
+      settlement(ctx,30,37,48,"ruins");
+    }
     views.forEach((b,i)=>b.setAttribute("aria-pressed",i===draft));
     inspect(selected,true);
   }
@@ -3521,17 +3669,18 @@ function worldSurvey(base,draft){
   $("storiesTab").onclick=()=>showStories(true);
   $("savePlanProject").onclick=()=>{finishInput();$("json").click();};
   $("showTowns").onchange=redraw;
-  $("showCoast").onchange=()=>{artwork[3]=null;redraw();};
+  $("showCoast").onchange=()=>{artwork.fill(null,3);redraw();};
   const smallCount=Object.values(towns).filter(t=>!t[3]||t[3]==="small").length;
   $("townCount").textContent="· "+smallCount+" small towns in "+base.zones.length+" regions";
   for(const [tier,label] of Object.entries({capital:"Capital",medium:"Medium",small:"Small",ruins:"Dead city"})){
     const row=document.createElement("span"),key=document.createElement("canvas");
     key.width=60;key.height=64;
     const c=key.getContext("2d");c.lineJoin=c.lineCap="round";
-    settlement(c,30,37,54,tier);
+    if(tier==="ruins")key.id="ruinsKey";
+    else settlement(c,30,37,54,tier);
     row.append(key,label);$("planTierKey").append(row);
   }
-  const views=[$("original"),$("firstPlan"),$("proposed"),$("draftThree")];
+  const views=[$("original"),$("firstPlan"),$("proposed"),$("draftThree"),$("draftFour")];
   views.forEach((b,i)=>b.onclick=()=>compare(i));
   $("planSelect").onchange=e=>inspect(e.target.value,true);
   $("planPng").onclick=()=>{
@@ -3557,7 +3706,7 @@ function worldSurvey(base,draft){
       }
       for(const z of [...base.zones].sort((a,b)=>a.name.localeCompare(b.name)))$("planSelect").add(new Option(z.name,z.id));
     }
-    dialog.showModal();fitWorld();compare(3);
+    dialog.showModal();fitWorld();compare(4);
   }
   $("openPlan").onclick=open;
   $("closePlan").onclick=()=>dialog.close();
