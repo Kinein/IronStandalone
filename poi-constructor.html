@@ -63,7 +63,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,27vw,400px);mi
 #planNote{font-size:14px;line-height:1.6;color:#41534c;margin:12px 0 16px}
 #planMeta{margin-top:12px;color:#345d4c;font-weight:600;font-size:13px}
 #planAreas{display:flex;justify-content:space-between;font-size:13px;color:#586b61;padding:13px 0;border-block:1px solid var(--line);font-variant-numeric:tabular-nums}
-#planAreas strong{font:20px var(--serif);display:block;color:#233f36}
+#planAreas strong{font:18px var(--serif);display:block;color:#233f36}
+#planAreas .active{color:#246154;font-weight:bold}
+#planAreas .active strong{font-weight:bold}
+#planLinks{margin-top:14px}
+#planLinks button{padding:5px 8px;margin:6px 5px 0 0;font-size:12px;background:#e6e9dc;border:1px solid #cdd7c7}
+#planLinks button:hover{background:#d1dfcd}
+#planLinks .dot{width:9px;height:9px}
 #planHelp{color:#61746c;font-size:12px;margin:16px 0 0}
 @media(max-width:900px){
  #plan[open]{grid-template-columns:1fr 280px}
@@ -81,7 +87,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) clamp(340px,27vw,400px);mi
  #plan header{gap:4px}
  #planZoom button{padding:4px}
  #planZoom,#planLayers{bottom:5px;padding:4px}
- #planViews button{font-size:12px}
+ #planViews button{font-size:12px;padding:7px 8px!important}
  #planLayers{font-size:11px;gap:6px;padding:8px}
  #planPanel{padding:10px 14px}
  #planPanel hr{margin:12px 0}
@@ -406,7 +412,8 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
   <header>
     <div class="brand">Aldmere</div><i class="divider"></i><b>World plan</b>
     <div id="planViews">
-      <button id="proposed" aria-pressed="true">Proposed</button>
+      <button id="proposed" aria-pressed="true">Draft 2</button>
+      <button id="firstPlan" aria-pressed="false">Draft 1</button>
       <button id="original" aria-pressed="false">Current</button>
     </div>
     <span class="spacer"></span>
@@ -436,6 +443,7 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
     <div id="planMeta"></div>
     <p id="planNote"></p>
     <div id="planAreas"></div>
+    <div id="planLinks" aria-label="Neighbouring regions"></div>
     <p id="planHelp">Select a region to inspect it. Drag to pan, scroll to zoom, or press F to fit the world. This preview leaves the game and your project unchanged.</p>
   </div>
 </dialog>
@@ -2360,7 +2368,16 @@ function worldSurvey(base,draft){
     // Only redivide the west and southern coast. All other regions retain
     // their actual coastlines and shared borders from the constructor.
     // x, z, area bias (squared metres). Extra seeds let a strip bend inland.
-    const sites=[
+    const sitesFor=seeds=>seeds.map(([id,x,y,bias])=>({key:byId[id].key,x,y,bias}));
+    function nearest(choices,u,v){
+      let best=Infinity,key=0;
+      for(const p of choices){
+        const score=(u-p.x)**2+(v-p.y)**2-p.bias;
+        if(score<best){best=score;key=p.key;}
+      }
+      return key;
+    }
+    const sites=sitesFor([
       ["wreckers",-4880,-4950,0],["millbrook",-3430,-4900,-740000],
       ["cairnmoor",-1860,-4930,110000],["greenhollow",-5060,-2800,-275000],
       ["whisperwood",-3860,-3440,-110000],["meadows",-2310,-3030,690000],
@@ -2369,7 +2386,7 @@ function worldSurvey(base,draft){
       ["canopy",-2190,1340,-390000],["canopy",-1040,1680,-350000],
       ["longstrand",-2890,1780,95000],["longstrand",-2370,2690,0],["longstrand",-1600,3700,0],
       ["keys",-270,3670,-180000],["brine",1180,3880,710000]
-    ].map(([id,x,y,bias])=>({key:byId[id].key,x,y,bias}));
+    ]);
     const moved=new Set([...sites.map(p=>p.key),byId.mirefen.key,byId.bellhaven.key,byId.saltwind.key,byId.vesper.key]);
     // The west coast meets the old cliffs in the northwest and the mouth
     // of Brightwater in the east. Points run clockwise from the north.
@@ -2391,10 +2408,10 @@ function worldSurvey(base,draft){
       return 80*Math.sin(x/210+y/360)+42*Math.cos(y/83-x/150)+
         25*Math.sin(x/34+y/47)+13*Math.cos(y/18-x/24);
     }
-    function inside(x,y){
+    function inside(x,y,shore=coast){
       let yes=false;
-      for(let i=0;i<coast.length;i++){
-        const [a,b]=coast[i],[c,d]=coast.at(i-1);
+      for(let i=0;i<shore.length;i++){
+        const [a,b]=shore[i],[c,d]=shore.at(i-1);
         if((b>y)!=(d>y)&&x<a+(c-a)*(y-b)/(d-b))yes=!yes;
       }
       return yes;
@@ -2410,25 +2427,70 @@ function worldSurvey(base,draft){
       if(!(y<2100&&cells[i])&&!(y>-4100&&x<3000&&inside(u,v))){
         cells[i]=0;continue;
       }
-      if((u+4610)**2+(v+620)**2<1089**2||u<-4160&&v>-1570&&v<570){
+      if((u+4610)**2+(v+620)**2<(draft===2?1146:1089)**2||u<-4160&&v>-1570&&v<570){
         cells[i]=byId.mirefen.key;continue;
       }
-      let best=Infinity;
-      for(const p of sites){
-        const score=(u-p.x)**2+(v-p.y)**2-p.bias;
-        if(score<best){best=score;cells[i]=p.key;}
-      }
+      cells[i]=nearest(sites,u,v);
     }
     const city=byId.bellhaven;
     fill(city.loops,city.key,-2220,-6740);
     fill(byId.vesper.loops,byId.vesper.key);
+    if(draft===2){
+      // Give the new range a high headland. Open an inlet east of the
+      // port so Brightwater has two distinct mouths on the southern coast.
+      const headland=[[-5730,-4630],[-5680,-5350],[-5110,-5680],[-4570,-5870],
+        [-4250,-5700],[-3550,-5990],[-2990,-5810],[-3110,-5180],[-4900,-4900]];
+      const inlet=[[1960,3520],[2240,3310],[3120,3060],[3080,4100],[2310,4020],[2370,3690]];
+      // Reassign only the districts whose routes change. Group by their
+      // first-draft keys so moving a region never moves it a second time.
+      const districts=new Map();
+      function divide(ids,seeds){
+        const choices=sitesFor(seeds);
+        for(const id of ids)districts.set(byId[id].key,choices);
+      }
+      divide(["wreckers","millbrook","cairnmoor","vesper","amberleaf"],[
+        ["wreckers",-5170,-4720,120000],["giantsteps",-3640,-4840,230000],
+        ["amberleaf",-2110,-4810,0],["cairnmoor",2510,-3630,0]
+      ]);
+      divide(["nightwood","redrock"],[
+        ["brine",2480,930,220000],["redrock",3250,-410,0]
+      ]);
+      divide(["brightwater","brine"],[
+        ["brightwater",1400,2830,0],["brightwater",2660,3500,-70000],
+        ["millbrook",1250,3910,-400000]
+      ]);
+      divide(["goldenreach","ashfall","rift","giantsteps","chalk"],[
+        ["chalk",-2370,-1180,0],["nightwood",-1060,-1520,-380000],
+        ["ashfall",-580,240,60000],["rift",-480,-3100,0],["goldenreach",1030,-3040,-120000]
+      ]);
+      for(let i=0;i<cells.length;i++){
+        const x=(i%n+.5)*step-half,y=(Math.floor(i/n)+.5)*step-half;
+        if(!cells[i]&&x<-2800&&y<-4500&&inside(x+wave(x,y),y+wave(y,-x),headland))
+          cells[i]=byId.wreckers.key;
+        const choices=districts.get(cells[i]);
+        if(!choices)continue;
+        const u=x+wave(x,y),v=y+wave(y,-x);
+        cells[i]=x>1800&&y>2900&&inside(u,v,inlet)?0:nearest(choices,u,v);
+      }
+      fill(byId.vesper.loops,byId.vesper.key,4200,960);
+    }
   }
+  const borders=zones.map(()=>new Map());
   for(let i=0;i<cells.length;i++){
     const z=zones[cells[i]-1];
     if(!z)continue;
+    // Ignore corner contacts and narrow raster slivers in the route list.
+    for(const j of [i+1,i+n]){
+      const other=cells[j];
+      if(!other||other===z.key)continue;
+      const a=borders[z.key-1],b=borders[other-1];
+      a.set(other,(a.get(other)||0)+step);b.set(z.key,(b.get(z.key)||0)+step);
+    }
     z.count++;z.sx+=(i%n+.5)*step-half;z.sy+=(Math.floor(i/n)+.5)*step-half;
   }
   for(const z of zones){
+    z.neighbours=[...borders[z.key-1]].filter(([,length])=>length>=200)
+      .sort((a,b)=>b[1]-a[1]).map(([key])=>zones[key-1]);
     z.area=z.count*step**2/1e6;
     z.center=[Math.round(z.sx/z.count),Math.round(z.sy/z.count)];
   }
@@ -2475,22 +2537,47 @@ function worldSurvey(base,draft){
     silk:["#86a666","glade"],keys:["#75b96b","palm"],saltwind:["#8ecb71","palm"],
     obsidian:["#705669","ridge"],loam:["#ad735a","mushroom"]
   };
+  const newTerrain={
+    chalk:["#d0cbac","chalk"],rift:["#677f90","gorge"],giantsteps:["#888f99","peaks"],
+    amberleaf:["#c67b3f","oak"],ashfall:["#82636b","ash"],brine:["#86b9ae","salt"],
+    goldenreach:["#e2b643","fields"],brightwater:["#8bb68a","glade"],millbrook:["#cf9e76","city"]
+  };
+  const second={
+    ...proposals,
+    mirefen:["Coastal swamp",null,"Mirefen grows by 5%. The dashed line marks its old edge. Boardwalks lead into Blackwater. Silkwood still separates the swamp from Deepwood."],
+    meadows:["Open farmland",[16,23],"Leave Bellhaven by the south gate for the chalk terraces of White Scar. The east road crosses a gorge before it reaches the next wheat fields."],
+    chalk:["Chalk terraces",[22,30],"Sheer white ledges and springs break the descent from Mayfield. At the foot of the terraces, the road reaches the cypress channels of Blackwater."],
+    goldenreach:["Windmill country",[26,34],"East of Blackrift, sheltered slopes catch the sun above the river. Mill tracks run through the wheat to the high moors of Cairnmoor."],
+    rift:["Basalt gorge",[22,30],"The river cuts a deep blue cleft between Mayfield and Goldenreach. The high bridge carries the east road across the gorge."],
+    giantsteps:["Granite peaks",null,"A chain of high peaks rises above Deepwood. The western spur ends at the sea cliffs of Gullcrag, and the eastern pass descends into Amberleaf."],
+    amberleaf:["Autumn woods",null,"The north road out of Mayfield climbs through copper beeches between Giantsteps and the fjords."],
+    cairnmoor:["Heather moors",null,"Cairnmoor rises northeast of Goldenreach, below the autumn tundra. Paths through the heather circle the hidden temple of Vesper."],
+    vesper:["Cursed temple",null,"This secluded temple moves with Cairnmoor. The moor is still the only way in."],
+    nightwood:["Inland pine forest",null,"The last light vanishes under the firs between White Scar and Emberfang. The forest ends on the slopes of the volcano, far from the sea."],
+    ashfall:["Cinder terraces",null,"The southern wind carries ash down to the edge of Rainveil. Black trees and gullies mark the way up to Emberfang."],
+    cinder:["Active volcano",null,"Wheat slopes and a river gorge face the northern rim. Pines cover the west, geysers steam in the east, and the ash beds lie to the south."],
+    brine:["Tidal salt pans",[26,34],"Salt collectors work the shallow pools between the mushroom groves of Loam and the red bluffs."],
+    millbrook:["River port",null,"The southern guild city stands where Brightwater reaches the sea. A coast road links the jungle landing at Pearl Keys to its quays."],
+    brightwater:["River delta",null,"The river forks below Glassworks and Loam. The western channel feeds Millbrook, while the other branches spill into the eastern bay."],
+    redrock:["Sandstone canyon",null,"Red sandstone shelves descend from Copper Sound to the salt pans of Brinehook."],
+    keys:["Jungle landing",[6,13],"A narrow beach opens into palm groves. Head east for Millbrook and the river delta, or west along the sand for the pirate coves of Longstrand."]
+  };
+  const names=["Current","Draft 1","Draft 2"];
   const maps=[],artwork=[];
-  let draft=true,selected="saltwind",hover,drag,zoom=1,cx=0,cy=0,scale=1,originY=0,frame=0;
+  let draft=2,selected="mirefen",hover,drag,zoom=1,cx=0,cy=0,scale=1,originY=0,frame=0;
   function sheet(proposed){
-    const index=Number(proposed);
-    if(!maps[index]){
+    if(!maps[proposed]){
       const map=worldSurvey(base,proposed);
       for(const z of map.zones){
-        const change=proposed&&proposals[z.id];
-        if(change){z.biome=change[0];z.levels=change[1]||z.levels;}
-        [z.color,z.symbol]=terrain[z.id];
+        const change=proposed&&(proposed===2?second:proposals)[z.id];
+        if(change){z.biome=change[0];z.levels=change[1]||z.levels;z.note=change[2];}
+        [z.color,z.symbol]=(proposed===2&&newTerrain[z.id])||terrain[z.id];
         if(!proposed&&z.id==="longstrand"){z.color="#dcb97b";z.symbol="dunes";}
         if(!proposed&&z.id==="meadows")z.color="#a6c76c";
       }
-      maps[index]=map;
+      maps[proposed]=map;
     }
-    return maps[index];
+    return maps[proposed];
   }
   // Walk shared cell edges once. The outside outline also supplies the
   // shoreline, so the beach and the offshore contours follow the same bays.
@@ -2593,6 +2680,43 @@ function worldSurvey(base,draft){
       line("M-4770 -2400 Q-4420 -2040 -3980 -2070T-3750 -2990",25,"#ffe2a1");
     }
     line("M1470 2490Q1970 2630 1440 3010T1620 3530T1320 4470 M1440 3010Q1120 3030 960 3320T980 4220",45,"#74c5c6");
+    if(proposed===2){
+      // Blackrift narrows to a single bridge on the east road.
+      const river="M-570 -2520L-715 -2780L-611 -3020L-346 -3230L-404 -3467L-281 -3760L-450 -3970";
+      c.save();c.lineJoin="bevel";
+      line(river,237,"#33455a","#4e6071",84);
+      line(river,78,"#51acbc","#192f46",87);
+      line(river,12,"#c4f4ea","",0);
+      c.restore();
+      line("M-450 -3970Q-790 -4410 -247 -4940T-350 -5930",87,"#54b7ce","#3b5965",36);
+      oval(c,-563,-2500,152,91,"#283e4f");oval(c,-563,-2500,128,73,"#5aaabc");
+      line("M-1340 -2990Q-880 -2710 -440 -2870T550 -3160L1350 -2890",35,"#ffe2a1");
+      line("M-934 -2815L-430 -2874",92,"#d4a875","#493a2e",20);
+      c.save();c.lineCap="butt";c.setLineDash([9,46]);
+      stroke(c,new Path2D("M-934 -2815L-430 -2874"),"#664e3f",96);c.restore();
+      // A broken chalk escarpment, with a gap for the southern road.
+      function terrace(x,y,w,h){
+        c.save();c.translate(x,y);c.scale(w/100,h/100);
+        const rock=new Path2D("M0 -47L15 -77L45 -75L68 -99L100 -77L94 -12L67 -29L47 -4L14 -19Z");
+        fill(c,rock,"#ffefd2");stroke(c,rock,"#827669",4);
+        fill(c,new Path2D("M67 -29L68 -99L100 -77L94 -12Z"),"#b29f82");
+        fill(c,new Path2D("M14 -19L15 -77L45 -75L47 -4Z"),"#d1c5a5");
+        line("M3 -49L15 -77L45 -75L68 -99L97 -79",9,"#fff8de","",0);
+        line("M29 -22L30 -58M55 -24L57 -63M81 -27L84 -49",3,"#796f676e","",0);
+        c.restore();
+      }
+      terrace(-2950,-1210,333,246);terrace(-2350,-1290,430,279);
+      terrace(-2060,-1150,294,194);terrace(-2840,-810,343,186);
+      line("M-2480 -1540Q-2620 -1370 -2360 -1170T-2560 -290",34,"#ffe2a1");
+      line("M-1900 -1260Q-2080 -1010 -1990 -760T-2450 -220",45,"#60b6c1");
+      // A split estuary below the river port, and a coastal path from the keys.
+      line("M1600 2750Q2010 3010 1970 3230T2390 3500",90,"#65c2c2");
+      line("M-300 3710Q400 3950 1140 3820Q1780 3790 1720 3200",36,"#ffe6b4");
+      line("M670 3875L870 3852",53,"#e4b477","#513e2e",20);
+      for(const [x,y] of [[2380,610],[2740,860],[2490,1210],[2800,1220]]){
+        oval(c,x,y,145,86,"#fff5cf");oval(c,x,y,125,70,"#409caa");
+      }
+    }
     const ink="#26443e",snow="#fff8e6",shadow="#173c3948";
     function mark(x,y,size,kind,id){
       c.save();c.translate(x,y);c.scale(size/100,size/100);
@@ -2663,11 +2787,19 @@ function worldSurvey(base,draft){
         oval(c,x,y,r,r*.44,"#315d56");oval(c,x,y,r*.9,r*.37,"#549894");
         oval(c,x+r*.45,y-r*.25,r*.65,r*.24,"#549894");oval(c,x-20,y-12,r*.4,5,"#a8c486");
       }
+      if(kind==="ash"){
+        if(rand()<.14){
+          const h=65+rand()*120;
+          line("M"+x+" "+y+"v-"+h+"m0 65l-45 -38m45 71l50 -46",17,"#382f33","",0);
+          oval(c,x+25,y,54,10,"#ed955a");
+        }
+        continue;
+      }
       if(kind==="heath"||kind==="dunes"){
         if(rand()<.18)line("M"+x+" "+y+"q80 -70 170 -6",14,"#57413172","",0);
         continue;
       }
-      const chance=z.id==="keys" ? .33 : z.id==="silk" ? .25 : z.id==="saltwind" ? .28 : density[kind]||0;
+      const chance=proposed===2&&z.id==="greymist" ? .04 : z.id==="keys" ? .33 : z.id==="silk" ? .25 : z.id==="saltwind" ? .28 : density[kind]||0;
       if(rand()>=chance)continue;
       if(kind==="palm"&&z.id==="keys"&&rand()<.52)kind="glade";
       if(kind==="fen"&&z.id==="mirefen"&&x<-4820&&y>-930)kind="mushroom";
@@ -2679,6 +2811,25 @@ function worldSurvey(base,draft){
     for(const z of zones)if(z.symbol==="city"){
       const [x,y]=z.center;
       mark(x,y+30,z.id==="bellhaven"?455:370,"city",z.id);
+    }
+    if(proposed===2){
+      // Peaks rise behind the tree line, away from the northern fjords.
+      for(const [x,y,h] of [[-4260,-4870,410],[-3280,-4930,427],[-3890,-4960,534],
+          [-3530,-5010,690],[-3140,-4690,357],[-4160,-4620,328]]){
+        mark(x,y,h,"ice");
+      }
+      for(const [x,y] of [[870,-3380],[1370,-2530]]){
+        mark(x,y,264,"hut");
+        line("M"+(x-94)+" "+(y-270)+"l188 188m-188 0l188 -188",31,"#ffedc4","#604535",16);
+        oval(c,x,y-176,22,22,"#5d3d2c");
+      }
+      // Vesper's broken colonnade is enclosed entirely by the moor.
+      for(const x of [2430,2530,2630,2730]){
+        line("M"+x+" -3700v-160",52,"#edceb0","#533947",24);
+      }
+      line("M2380 -3880h260m70 0h62M2370 -3680h410",48,"#edceb0","#533947",22);
+      mark(756,3970,189,"hut");mark(1420,3880,203,"hut");
+      mark(1570,3960,180,"hut");
     }
     mark(70,-1140,375,"volcano");mark(850,-1200,410,"volcano");mark(491,-1180,655,"volcano");
     for(const [x,y] of [[1970,-750],[2330,-820],[2170,-420]]){
@@ -2742,11 +2893,17 @@ function worldSurvey(base,draft){
     greenhollow:[-4910,-4570],millbrook:[-3780,-3260],meadows:[-180,2860],bellhaven:[-100,3830],
     vesper:[-1620,-4650],longstrand:[-2020,-5290],keys:[1170,4520],saltwind:[-120,5640]
   };
-  function position(z){return (draft?draftLabels:oldLabels)[z.id]||fixedLabels[z.id]||z.center;}
+  const secondLabels={
+    ...draftLabels,brine:[2570,1030],millbrook:[1150,4050],brightwater:[1660,3010],
+    amberleaf:[-1880,-4800],goldenreach:[1030,-3060],cairnmoor:[2500,-4380],
+    vesper:[2580,-3550],nightwood:[-1060,-1520],giantsteps:[-3590,-4650],
+    chalk:[-2320,-1050],ashfall:[-600,80],redrock:[3350,-350],rift:[-545,-3350]
+  };
+  function position(z){return [oldLabels,draftLabels,secondLabels][draft][z.id]||fixedLabels[z.id]||z.center;}
   const badges=[];
   function render(c,w,h,printing=false){
-    const map=sheet(draft),k=Number(draft);
-    if(!artwork[k])artwork[k]=illustrate(map,draft);
+    const map=sheet(draft);
+    if(!artwork[draft])artwork[draft]=illustrate(map,draft);
     const inset=!printing&&w<770?46:0;
     const unit=Math.min(w,h-inset)/base.size*(printing?1:zoom);
     if(!printing){scale=unit;badges.length=0;}
@@ -2786,7 +2943,7 @@ function worldSurvey(base,draft){
     c.font="195px Georgia";c.fillText("1 km",0,1110);c.restore();
     if(printing){
       c.save();c.translate(-5850,2880);c.fillStyle=brass;
-      c.font="bold 175px -apple-system, sans-serif";c.fillText(draft?"PROPOSED WORLD":"CURRENT WORLD",0,0);
+      c.font="bold 175px -apple-system, sans-serif";c.fillText(draft?"WORLD PLAN  ·  "+names[draft].toUpperCase():"CURRENT WORLD",0,0);
       c.font="460px Georgia";c.fillStyle="#fff7dd";c.fillText("Aldmere",0,500);
       c.fillStyle=brass;c.fillRect(0,690,2650,10);c.font="italic 245px Georgia";c.fillText("Arrival points",0,1040);
       arrivals.forEach((id,i)=>{
@@ -2797,7 +2954,7 @@ function worldSurvey(base,draft){
       });
       c.restore();
     }
-    c.drawImage(artwork[k],-map.half,-map.half,base.size,base.size);
+    c.drawImage(artwork[draft],-map.half,-map.half,base.size,base.size);
     if($("planBorders").checked){
       for(const z of map.zones)stroke(c,z.outline,"#1e322bd9",Math.max(14,.95*pixel));
       c.setLineDash([48,54]);
@@ -2809,6 +2966,15 @@ function worldSurvey(base,draft){
       const p=map.byId[id].outline;
       fill(c,p,id===hover?"#ffec9f30":"#ffdc6217");
       stroke(c,p,"#373223b8",Math.max(38,3.8*pixel));stroke(c,p,"#ffe397",Math.max(24,2.1*pixel));
+    }
+    if(draft===2&&selected==="mirefen"&&!printing){
+      // At map scale the extra five percent is a narrow rim. Trace the old
+      // edge on selection so the added ground can be read even before zooming.
+      const first=sheet(1);
+      if(!first.land)outlines(first);
+      c.setLineDash([60,54]);
+      stroke(c,first.byId.mirefen.outline,"#253d32",Math.max(14,1.5*pixel));
+      c.setLineDash([]);
     }
     if(draft){
       const crossing=new Path2D("M-240 5020 Q-700 4630 -215 4220");
@@ -2853,15 +3019,25 @@ function worldSurvey(base,draft){
   }
   function inspect(id,follow=false){
     selected=id;
-    const map=sheet(draft),z=map.byId[id],previous=sheet(false).byId[id],proposal=sheet(true).byId[id];
+    const map=sheet(draft),z=map.byId[id];
     if(follow&&(zoom>1||cx||cy)){if(zoom===1)fitWorld();else [cx,cy]=position(z);}
-    $("planStats").textContent=(draft?"Proposal":"Current world")+" · "+map.zones.length+" regions";
+    $("planStats").textContent=names[draft]+" · "+map.zones.length+" regions";
     $("planSelect").value=id;
     $("planMeta").textContent=z.biome+" · Levels "+z.levels.join("–");
-    $("planNote").textContent=draft?(proposals[id]?.[2]||"This region keeps its current location, boundaries and level range."):
-      (proposals[id]?"This is the existing layout. Switch to Proposed to see the plan for "+z.name+".":"This region keeps the same borders in the proposal.");
-    $("planAreas").innerHTML=[["Current",previous],["Proposed",proposal]].map(([label,r])=>
-      "<span>"+label+"<strong>"+r.area.toFixed(2)+" km²</strong></span>").join("");
+    $("planNote").textContent=z.note||(draft?"This region keeps its current location, boundaries and level range.":
+      "This is the existing layout. Select a draft to compare the proposed borders and routes.");
+    $("planAreas").innerHTML=names.map((label,i)=>
+      '<span class="'+(draft===i?"active":"")+'">'+label+'<strong>'+sheet(i).byId[id].area.toFixed(2)+' km²</strong></span>').join("");
+    const links=$("planLinks");
+    links.replaceChildren();
+    if(z.neighbours.length){
+      links.innerHTML='<div class="kicker">Land borders</div>';
+      for(const other of z.neighbours){
+        const b=document.createElement("button");
+        b.innerHTML='<i class="dot" style="background:'+other.color+'"></i>'+other.name;
+        b.onclick=()=>inspect(other.id,true);links.append(b);
+      }
+    }
     for(const b of $("arrivals").children){
       b.setAttribute("aria-pressed",b.dataset.id===id);
       const a=map.byId[b.dataset.id];
@@ -2871,7 +3047,7 @@ function worldSurvey(base,draft){
   }
   function compare(next){
     draft=next;hover=null;
-    $("proposed").setAttribute("aria-pressed",draft);$("original").setAttribute("aria-pressed",!draft);
+    views.forEach((b,i)=>b.setAttribute("aria-pressed",i===draft));
     inspect(selected,true);
   }
   function fitWorld(){zoom=1;cx=cy=0;hover=null;redraw();}
@@ -2917,13 +3093,13 @@ function worldSurvey(base,draft){
   $("planMinus").onclick=()=>zoomBy(1/1.45);
   $("planFit").onclick=fitWorld;
   $("planLayers").onchange=redraw;
-  $("proposed").onclick=()=>compare(true);
-  $("original").onclick=()=>compare(false);
+  const views=[$("original"),$("firstPlan"),$("proposed")];
+  views.forEach((b,i)=>b.onclick=()=>compare(i));
   $("planSelect").onchange=e=>inspect(e.target.value,true);
   $("planPng").onclick=()=>{
     const image=document.createElement("canvas");
     image.width=image.height=2600;render(image.getContext("2d"),2600,2600,true);
-    const name=draft?"world-plan.png":"current-world.png";
+    const name=draft?"world-plan-"+draft+".png":"current-world.png";
     image.toBlob(blob=>download(blob,name));
   };
   dialog.onkeydown=e=>{
@@ -2938,12 +3114,12 @@ function worldSurvey(base,draft){
     if(!$("arrivals").children.length){
       for(const [i,id] of arrivals.entries()){
         const b=document.createElement("button");b.dataset.id=id;
-        b.innerHTML="<i>"+(i+1)+"</i><span><strong>"+sheet(true).byId[id].name+"</strong><small></small></span>"+icon("right");
+        b.innerHTML="<i>"+(i+1)+"</i><span><strong>"+sheet(2).byId[id].name+"</strong><small></small></span>"+icon("right");
         b.onclick=()=>inspect(id,true);$("arrivals").append(b);
       }
       for(const z of [...base.zones].sort((a,b)=>a.name.localeCompare(b.name)))$("planSelect").add(new Option(z.name,z.id));
     }
-    dialog.showModal();fitWorld();compare(true);
+    dialog.showModal();fitWorld();compare(2);
   }
   $("openPlan").onclick=open;
   $("closePlan").onclick=()=>dialog.close();
