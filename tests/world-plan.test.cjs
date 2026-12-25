@@ -8,9 +8,11 @@ const json = page.split('<script id="geography" type="application/json">')[1].sp
 const base = JSON.parse(json);
 // Use the same surveys and label anchors as the canvas, without mounting the UI.
 const source = page.slice(page.indexOf("function worldSurvey("), page.indexOf("  const badges=[];"));
-const { current, first, plan, third, fourth, fifth, sixth, arrivals, span, label } = Function("base", "$",
+const { current, first, plan, third, fourth, fifth, sixth, seventh, arrivals, span, label,
+  forestLabels, bellQuests, townErrands, townProgress } = Function("base", "$",
   source.replace("(()=>{", "return (()=>{") +
-  "return {current:sheet(0), first:sheet(1), plan:sheet(2), third:sheet(3), fourth:sheet(4), fifth:sheet(5), sixth:sheet(6), arrivals, span, label(z,on){draft=on;return position(z);}};})();"
+  "return {current:sheet(0), first:sheet(1), plan:sheet(2), third:sheet(3), fourth:sheet(4), fifth:sheet(5), sixth:sheet(6), seventh:sheet(7)," +
+  "forestLabels, bellQuests, townErrands, townProgress, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
 )(base, () => null);
 
 function borders(id, map = plan) {
@@ -27,8 +29,8 @@ function borders(id, map = plan) {
   return edges;
 }
 
-test("all seven sheets keep the 38 regions, with every label inside its region", () => {
-  for (const [version,map] of [current,first,plan,third,fourth,fifth,sixth].entries()) {
+test("all eight sheets keep the 38 regions, with every label inside its region", () => {
+  for (const [version,map] of [current,first,plan,third,fourth,fifth,sixth,seventh].entries()) {
     assert.equal(map.zones.length, 38);
     for (const z of map.zones) {
       assert.equal(map.at(...label(z, version))?.id, z.id);
@@ -310,11 +312,59 @@ test("Winterlock, the highland crossings and the coastal route stay distinct in 
   for (const [x,y] of beach) assert.equal(at(x,y+420)?.id, undefined);
 });
 
+test("the expedition starts on a short northern spur outside Brackenford, with Draft 6 intact", () => {
+  assert.deepEqual(seventh.cells, sixth.cells);
+  assert.deepEqual(seventh.arrivals, sixth.arrivals);
+  assert.equal(sixth.sites, undefined);
+  const { sites, byId, at, travel } = seventh;
+  const { town } = byId.greenhollow;
+  assert.deepEqual(sites.town.at, [town.x,town.y]);
+  assert.ok(sites.wagon.at[1] < town.y);
+  const track = travel.roads.find(r => r.name === "Wagon track");
+  assert.ok(track.minor);
+  assert.deepEqual(track.through, ["greenhollow"]);
+  assert.deepEqual(track.points[0], sites.wagon.at);
+  assert.deepEqual(track.points.at(-1), sites.town.at);
+  const metres = track.points.slice(1).reduce((sum, [x,y], i) =>
+    sum + Math.hypot(x-track.points[i][0], y-track.points[i][1]), 0);
+  assert.ok(metres > span.small && metres < 800);
+  assert.deepEqual(travel.roads.filter(r => r !== track), sixth.travel.roads);
+  for (const [id,p] of Object.entries(forestLabels)) assert.equal(at(...p)?.id, id);
+  checkRoadNetwork(seventh);
+});
+
+test("the letter, liberation and nonlethal rescue lead through Silkwood to Deepwood", () => {
+  const { sites, at } = seventh;
+  assert.deepEqual(new Set(bellQuests.map(q => q.site)), new Set(Object.keys(sites)));
+  const regions = bellQuests.map(q => at(...sites[q.site].at).id);
+  assert.deepEqual(regions.filter((id,i) => id !== regions[i-1]), ["greenhollow","silk","whisperwood"]);
+  const raids = bellQuests.filter(q => q.site === "raiders");
+  assert.equal(raids.length, 2);
+  assert.match(raids[1].clue, /letter/);
+  assert.deepEqual(bellQuests.filter(q => q.preview).map(q => q.preview), ["town","repairs","rescue"]);
+  assert.equal(new Set(townErrands.map(([name]) => name)).size, 7);
+  assert.match(bellQuests.at(-1).giver, /Root Room/);
+});
+
+test("all three street activities build one meter, then the chief guards the family key", () => {
+  let value = [0,1,2].reduce(townProgress, 0);
+  assert.equal(value, 45);
+  assert.equal(townProgress(value, "chief"), value);
+  assert.equal(townProgress(value, "family"), value);
+  value = [2,2,2].reduce(townProgress, value);
+  assert.equal(value, 100);
+  assert.equal(townProgress(value, "family"), 100);
+  value = townProgress(value, "chief");
+  assert.equal(value, "key");
+  assert.equal(townProgress(value, "family"), "free");
+  assert.equal(townProgress("free", "reset"), 0);
+});
+
 test("new story defaults update stock paragraphs individually and preserve private edits", () => {
   const script = page.split("<script>")[1].split("</script>")[0];
-  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText } = Function("document",
+  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText } = Function("document",
     script.slice(script.indexOf('"use strict"'), script.indexOf('const key="aldmere.constructor')) +
-    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText};"
+    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText};"
   )({getElementById: () => ({textContent: json}), querySelectorAll: () => []});
   const { zones } = firstDraft();
   const zone = id => zones.find(z => z.id === id);
@@ -328,6 +378,14 @@ test("new story defaults update stock paragraphs individually and preserve priva
   assert.match(zone("stonegrave").story, /escaped from Winterlock/);
   assert.doesNotMatch(zone("stonegrave").story + zone("stonegrave").side, /barrow|grave|tomb/i);
   assert.match(zone("greenhollow").story, /expedition.*hags/);
+  assert.match(zone("greenhollow").story, /wagon.*translator.*Silkwood/);
+  assert.match(zone("silk").story, /burial silk.*Deepwood/);
+  assert.match(zone("whisperwood").story, /Root Room.*bell/);
+  for (const [id, stock] of Object.entries(sixthPlanText)) {
+    const edits = [{ id, ...stock, side: "" }, { id, ...stock, story: "Personal notes" }];
+    refreshStories(edits);
+    assert.deepEqual(edits, [{ id, story: zone(id).story, side: "" }, { id, story: "Personal notes", side: zone(id).side }]);
+  }
   assert.match(zone("saltwind").story, /wreck.*Pearl Keys/);
   assert.doesNotMatch(zone("canopy").side, /palm trail/);
   assert.match(zone("frostpeak").story, /Copper Sound/);

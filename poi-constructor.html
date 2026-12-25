@@ -393,6 +393,61 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
  #plan #planViews button{min-width:28px!important}
  #roadGuide{margin-top:4px}
 }
+#planPanel.questing>:is(h2,#arrivals,#planGuide,#townMeta,#planMeta,#planHelp,label,hr){display:none}
+#planPanel.questing #planSelect{margin-top:5px}
+#planPanel.questing #planTabs{margin:8px 0 16px}
+#planTabs button{padding-inline:8px}
+#planZoom #questMap{font-size:12px;border-left:1px solid #fff4;border-radius:0 6px 6px 0}
+#questHeading,#questNav,#questRoute h4,#questPreview .row{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#questHeading{margin-bottom:10px}
+#questHeading h2{font-size:26px;margin:0}
+#questCount,#questRoute h4 small{color:#526a5c;font-size:12px;font-weight:550}
+#questCard{background:#fffdf6;border:1px solid #d6cbb0;border-radius:9px;padding:14px;box-shadow:0 2px 6px #47381909}
+#questLocation{color:#805524;font-weight:600;font-size:12px}
+#questTitle{font:600 20px/1.2 var(--serif);margin:5px 0}
+#questCard p{margin:9px 0;line-height:1.55}
+#questCard #questClue{border-left:2px solid #d7ad64;padding-left:10px;color:#4b5e51;font:italic 16px/1.4 var(--serif);margin:13px 0}
+#questNav{margin-top:14px}
+#questNav button{font-size:13px;padding:8px 12px}
+#prevQuest{background:#ebeadd;gap:3px}
+#nextQuest{background:var(--green);color:white;flex:1}
+#nextQuest:hover,#questPreview button:hover{filter:brightness(.93)}
+#questRoute h4{margin:17px 0 6px;font:600 17px var(--serif);border-bottom:1px solid var(--line);padding-bottom:6px}
+#questRoute h4 small{font-family:-apple-system,sans-serif}
+#questRoute button{width:100%;justify-content:start;padding:6px 9px;font-size:13px;font-weight:500;white-space:normal;text-align:left}
+#questRoute button span{font-size:11px;width:20px;font-variant-numeric:tabular-nums;color:#68776c}
+#questRoute [aria-current=step]{background:#e2eadc;color:#154e3e;font-weight:650}
+#questRoute [aria-current=step] span{color:inherit}
+#questPreview:not(:empty){border-top:1px solid var(--line);font-size:13px;margin-top:12px;padding-top:10px}
+#questPreview button{background:#ebeadd;font-size:12px;padding:7px;white-space:normal}
+#questPreview .actions{display:flex;gap:4px;align-items:stretch}
+#questPreview .actions button{flex:1}
+#questPreview progress{accent-color:var(--green);width:100%;margin:6px 0;display:block}
+#questPreview summary{font-weight:550;cursor:pointer;padding:5px 0}
+#questPreview details+details{border-top:1px solid var(--line)}
+@media(max-width:1100px){
+ #planViews button{padding-inline:7px}
+}
+@media(max-width:940px){
+ #plan header b{display:none}
+}
+@media(max-width:720px){
+ #planPanel.questing #planTabs{margin:5px 0 8px}
+ #planPanel.questing #planSelect{margin:0}
+ #questHeading h2{font-size:21px}
+ #questHeading{margin-bottom:6px}
+ #planPanel #questHeading h2{order:0}
+ #questCard{padding:10px}
+}
+@media(max-width:550px),(min-width:721px) and (max-width:799px){
+ #planViews button span{display:none}
+ #plan #planViews button{min-width:24px!important}
+ #planZoom #questMap{padding:4px}
+ #planZoom #questMap span{display:none}
+}
+@media(max-width:355px){
+ #planZoom #questMap{display:none}
+}
 </style>
 </head>
 <body>
@@ -494,7 +549,8 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
   <header>
     <div class="brand">Aldmere</div><i class="divider"></i><b>World plan</b>
     <div id="planViews">
-      <button id="draftSix" aria-pressed="true">Draft 6</button>
+      <button id="draftSeven" aria-pressed="true">Draft 7</button>
+      <button id="draftSix" aria-pressed="false" aria-label="Draft 6"><span>Draft </span>6</button>
       <button id="draftFive" aria-pressed="false" aria-label="Draft 5"><span>Draft </span>5</button>
       <button id="draftFour" aria-pressed="false" aria-label="Draft 4"><span>Draft </span>4</button>
       <button id="draftThree" aria-pressed="false" aria-label="Draft 3"><span>Draft </span>3</button>
@@ -512,6 +568,7 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
       <button id="planMinus" data-icon="minus" title="Zoom out" aria-label="Zoom out"></button>
       <button id="planPlus" data-icon="plus" title="Zoom in" aria-label="Zoom in"></button>
       <button id="planFit" data-icon="focus" title="Fit world (F)" aria-label="Fit world"></button>
+      <button id="questMap" hidden title="Quest map" aria-label="Quest map" data-icon="book"><span>Quest map</span></button>
     </div>
     <div id="planLayers" class="floating">
       <label><input id="planBorders" type="checkbox" checked>Borders</label>
@@ -539,9 +596,28 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
     <div id="planTabs">
       <button id="infoTab" aria-pressed="true">Region</button>
       <button id="storiesTab" aria-pressed="false" data-icon="book">Stories</button>
+      <button id="questsTab" aria-pressed="false">Quests</button>
     </div>
     <div id="planMeta"></div>
     <div id="townMeta"></div>
+    <section id="planQuests" aria-label="The Second Bell quest plan" hidden>
+      <div id="questHeading">
+        <h2>The Second Bell</h2>
+        <span id="questCount"></span>
+      </div>
+      <div id="questCard">
+        <div id="questLocation"></div>
+        <h3 id="questTitle" aria-live="polite"></h3>
+        <p id="questText"></p>
+        <p id="questClue"></p>
+        <div id="questPreview"></div>
+        <div id="questNav">
+          <button id="prevQuest" data-icon="left">Back</button>
+          <button id="nextQuest">Next quest</button>
+        </div>
+      </div>
+      <div id="questRoute" aria-label="All quests"></div>
+    </section>
     <div id="planStories" hidden>
       <label for="planMain">Main story</label>
       <textarea id="planMain" rows="5"></textarea>
@@ -646,8 +722,8 @@ const storyRevisions={
     "Every prisoner has escaped from Winterlock. You are one of them. The wind sweeps snow across the tracks on the plateau. Daylight is fading. The prison road leads down to Pinehollow. Other footprints turn west toward Russet Fell.",
     "At the broken gate a prisoner is handing out coats from the guardroom. Someone has torn a page from the register and pinned it to a post on the road to Wolfpine."],
   greenhollow:[
-    "Your expedition has come to Brackenford to investigate the hags of Greenhollow. Some of you came for the reward. The woodcutters ring the orchard bell, and a second bell answers from an empty clearing.",
-    "One member of the expedition recognises the sound. A widow leaves bread for the Leshy at the edge of the bog. On the way home she passes the same hut twice. The second time its door faces the road."],
+    "The expedition came to investigate stories of hags. At the wrecked wagon north of Brackenford, you hear the orchard bell answer itself from the woods. A bandit captain carries a letter no one in camp can read. The translator’s child is home alone. Free the town and rescue the family to learn why bandits and villagers share the same dream at every full moon. The mayor’s hunters lie dead in a wolf den. Save the next man the hag calls and take the thread on his cuff to Silkwood.",
+    "Hunt briar boars for meat and hides, then return the three bandit captains’ heads to your captain. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Help take the clapper out of the orchard bell. That night the forest rings first."],
   longstrand:[
     "The river from Rainveil meets the beach at Longstrand City. Pirates wait beyond the headland for laden boats. Someone on the quay knows exactly when each one will sail.",
     "The pilots at Dunewatch mark the shifting sandbar with poles. At low tide the fishers find a second line of poles leading straight into the pirates’ cove."],
@@ -691,11 +767,11 @@ const storyRevisions={
     "The king diverted the river to drown the monks of the Sunken Abbey. Now the palace lies under the same water. The people of Fenwick cross the reed beds on wooden walks to Blackwater.",
     "Net makers have moved into the abbey loft. Where the planks vanish among the giant mushrooms, the palace cook still lowers a basket into the flood."],
   silk:[
-    "The dyers stretch one long strip of burial cloth through the birches between Brackenford and Deepwood. At dusk lights move along the folds and lead travellers down toward Mirefen.",
-    "A girl cuts tiny windows in the cloth to save the moths trapped underneath. She knows which lights to follow because the moths always turn away from the bog."],
+    "The dyers of Silkwood recognise the thread on the rescued man’s cuff. They stretch burial silk between the birches and you hear the dead speak through it. Catch the hag stitching a hunter’s voice into the cloth. The dyer remembers her from Greenward. Follow the freed thread north to Deepwood.",
+    "A girl cuts little windows in the cloth to save the moths trapped underneath. Help her free them. The lights down by Mirefen look just like moths, but living moths fly uphill."],
   whisperwood:[
-    "Beyond Silkwood the trees close over the road. The wood has grown around Greenward so slowly that the last houses still have smoke holes in the bark. The cedar bridge leads east to Mayfield.",
-    "The lodge keeper sets a table for seven every dusk. A bear has dragged a brass door knocker to the bridge. The woodcutters from Brackenford recognise the mark on its back."],
+    "In Greenward the keeper hears his dead wife calling from beneath the lodge. Follow the threads to the Root Room under Oakheart. Free the voices while keeping the sleepers alive, then face the hag. Back at the wagon, the orchard bell rings once. Nothing in the woods answers.",
+    "The keeper sets a table for seven every dusk. Help him stay in his chair when the empty place beside him calls. Afterwards he invites the expedition to fill the empty seats."],
   brightwater:[
     "The spire divides the river with a pair of bronze gates. Lakeshire held the western key and the fishers held the eastern one. Now the eastern channel runs dry while Millbrook floods.",
     "The fishers have hung their nets across a lane in protest. A heron keeps dropping brass washers into a reed bed. The key keeper’s hut has two locks on the outside."],
@@ -720,12 +796,17 @@ const fifthPlanText={
   canopy:{"side": "The gardeners climb a different rope each day because the ends keep taking root. A boat from the port brings news that the beasts have reached the palm trail to Pearl Keys."},
   frostpeak:{"story": "At Hearthpine the post baskets from White Seam come up full of fresh snow. The pass to Copper Sound is closed, and the couriers on the road from Sulphur are still waiting for a reply."}
 };
+const sixthPlanText={
+  greenhollow:{story:"Your expedition has come to Brackenford to investigate the hags of Greenhollow. Some of you came for the reward. The woodcutters ring the orchard bell, and a second bell answers from an empty clearing.",side:"One member of the expedition recognises the sound. A widow leaves bread for the Leshy at the edge of the bog. On the way home she passes the same hut twice. The second time its door faces the road."},
+  silk:{story:"The dyers stretch one long strip of burial cloth through the birches between Brackenford and Deepwood. At dusk lights move along the folds and lead travellers down toward Mirefen.",side:"A girl cuts tiny windows in the cloth to save the moths trapped underneath. She knows which lights to follow because the moths always turn away from the bog."},
+  whisperwood:{story:"Beyond Silkwood the trees close over the road. The wood has grown around Greenward so slowly that the last houses still have smoke holes in the bark. The cedar bridge leads east to Mayfield.",side:"The lodge keeper sets a table for seven every dusk. A bear has dragged a brass door knocker to the bridge. The woodcutters from Brackenford recognise the mark on its back."}
+};
 const previousStories=new Map();
 function refreshStories(zones){
   for(const z of zones){
     const old=previousStories.get(z.id);
     if(!old)continue;
-    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id]].filter(Boolean);
+    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id],sixthPlanText[z.id]].filter(Boolean);
     if(stock.some(t=>z.story===t.story))z.story=storyRevisions[z.id][0];
     if(stock.some(t=>z.side===t.side))z.side=storyRevisions[z.id][1];
   }
@@ -2715,7 +2796,7 @@ function worldSurvey(base,draft){
       else if(cells[i]===plateau)cells[i]=peaks;
     }
   }
-  if(draft===6){
+  if(draft>=6){
     // Use the river centreline for both the survey and the illustrated water.
     for(const [name,west,east] of [["Greymist","amberleaf","greymist"],["Blackwater","mirefen","blackwater"]]){
       const left=byId[west].key,right=byId[east].key;
@@ -2841,7 +2922,7 @@ function woodEdge(a,offset=0){
     redrock:["Sandstone canyon",null,"Red sandstone shelves descend from Copper Sound to the salt pans of Brinehook."],
     keys:["Jungle landing",[6,13],"A narrow beach opens into palm groves. Head east for Millbrook and the river delta, or west along the sand for the pirate coves of Longstrand."]
   };
-  const names=["Current","Draft 1","Draft 2","Draft 3","Draft 4","Draft 5","Draft 6"];
+  const names=["Current","Draft 1","Draft 2","Draft 3","Draft 4","Draft 5","Draft 6","Draft 7"];
   // Settlement symbols describe the built-up footprint, independently of
   // the region area. Vesper's ruined streets are an exception to the living tiers.
   const towns={
@@ -2950,6 +3031,95 @@ function woodEdge(a,offset=0){
     obsidian:["Lava flows",null,"Black crags run south from Emberfang to the old foundries. The kiln track threads a gap in the ridge between Rainveil and Sulphur."],
     ashfall:["Cinder terraces",null,"The Ash road skirts the foot of the Nightwood ridge. A short spur leads to the forest. At the foot of Emberfang, a steep track turns east to Sulphur."]
   };
+  const seventh={
+    ...sixth,
+    greenhollow:["Woodcutters’ glades",null,"The expedition’s wagon stands near the northern cliffs. A cart track leads east to Brackenford. The raiders have pitched their tents at the south end of the orchard, off the West road."],
+    silk:["Enchanted woodland",[8,15],"The West road crosses the river and forks beside the dyers’ birches. Follow the southern branch to Silkwood or turn north for the cedars of Deepwood."],
+    whisperwood:["Enchanted old growth",[14,21],"The path from Silkwood runs beneath the cedars to Greenward. The house farthest from the road has a living oak for a back wall. A door between its roots opens into the hill."]
+  };
+  // Only the planning sheet has these sites. Towns use the same anchors as the roads.
+  function westernSites({greenhollow,silk,whisperwood}){
+    const town=({town:{x,y}})=>[x,y];
+    return {
+      wagon:{name:"Wagon camp",at:[-5500,-3620]},
+      boars:{name:"Boar run",at:[-5530,-3160]},
+      raiders:{name:"Bandit camp",at:[-5090,-2780]},
+      town:{name:greenhollow.town.name,at:town(greenhollow)},
+      den:{name:"Wolf den",at:[-5250,-1990]},
+      sleeper:{name:"Orchard gate",at:[-4700,-3070]},
+      dyers:{name:"Dyers’ yard",at:town(silk)},
+      silk:{name:"Birch walk",at:[-4080,-2250]},
+      moths:{name:"Moth glade",at:[-3380,-2520]},
+      lodge:{name:whisperwood.town.name,at:town(whisperwood)},
+      oak:{name:"Oakheart",at:[-4160,-3970]}
+    };
+  }
+  const bellQuests=[
+    {site:"wagon",title:"A wheel in the ditch",giver:"Captain & provisioner",
+      text:"All heroes on this expedition start beside the broken wagon. You came to investigate the strange dreams in Brackenford. Bandits took the food, slashed the canvas and made off with your colours. The provisioner needs food and shelter. The captain wants revenge.",
+      clue:"The bell rings once in town. A second bell answers from the trees. The captain glances up. “Did you hear that one too?”"},
+    {site:"boars",title:"Supper under canvas",giver:"Provisioner",
+      text:"Hunt briar boars in the orchard for meat and hides. Bring both back to the wagon. The provisioner sets a pot over the fire and stretches the hides over the torn shelter.",
+      clue:"Take the captain’s job on the same trip. The boar run lies on the way to the bandit camp."},
+    {site:"raiders",title:"Our colours",giver:"Expedition captain",
+      text:"Defeat the raiders guarding the outer tents. Recover the expedition’s stolen pennant and return to the wagon. The captain recognises the three brands burned into the cloth. Each belongs to a different bandit captain.",
+      clue:"The inner tents are empty. A lookout’s slate puts all three leaders back here at dusk."},
+    {site:"raiders",title:"Three heads",giver:"Expedition captain",
+      text:"The captain wants proof. Return to the same camp at dusk as the three leaders divide the loot. The outer guard is gone. Slip through the ditch, fight the leaders at the fire and bring their heads back to the wagon.",
+      clue:"One captain always drops a folded letter. It starts a new quest as soon as you pick it up. You cannot read the script. In the margin someone has drawn a little bell over and over."},
+    {site:"town",title:"A light under the door",giver:"The translator’s child",
+      text:"Take the letter to the translator in Brackenford. His child is alone under the table. The bandits hold the town and have taken the whole family to the press house. The child draws three ways into the square in flour.",
+      clue:"“If you go in by the front, they’ll see you. I can show you where the fence comes apart.”"},
+    {site:"town",title:"Take back Brackenford",giver:"The translator’s child",preview:"town",
+      text:"Work through the streets in any order. Fighting patrols, ruining supplies and freeing neighbours all fill one bar. At full strength the townsfolk surround the square and cut off the bandit chief’s escape."},
+    {site:"town",title:"In another hand",giver:"Translator",
+      text:"With the chief dead and his family free, the translator reads the letter aloud. He stops before the last line. His child finishes it from memory. Everyone in Brackenford has the same dream at each full moon. Ask the mayor who else went looking for her.",
+      clue:"“I dream of the hag again. She stands in the wood with the bell in her hand. It rings and I hear my mother calling me home. I buried her twelve winters ago.”"},
+    {site:"den",title:"The missing party",giver:"Mayor of Brackenford",
+      text:"The mayor sends you after the hunters who went to kill the witch. Follow their marks to a hollow in the south. Clear the wolves and bring down the pack’s elite leader. Search the den and return the hunters’ badges to the mayor.",
+      clue:"There is no witch here. You find the hunters’ bodies, their boots neatly paired outside the den. Each man went in barefoot."},
+    {site:"town",title:"After the raid",giver:"People of Brackenford",preview:"repairs",
+      text:"Help the town recover while the mayor visits the families of the dead. These seven errands are optional. When you’re ready, speak to the mayor again. One of the hunters’ brothers has just walked out barefoot."},
+    {site:"sleeper",title:"Bring him home",giver:"Mayor of Brackenford",preview:"rescue",
+      text:"Follow the barefoot man to the orchard gate. His dead brother is calling from Deepwood. When you block the path he attacks. Stagger him, put your weapon away and give him time to recover. He must survive."},
+    {site:"town",title:"A thread on his cuff",giver:"Mayor of Brackenford",
+      text:"Walk him back to the mayor. The man remembers a white sleeve brushing his hand. The mayor recognises the thread caught on his cuff. That morning she tied the same silk around his brother’s badge for the funeral.",
+      clue:"The voice came from Deepwood. First take the thread south across the bridge to the dyers of Silkwood. Find out how the witch borrowed it."},
+    {site:"dyers",title:"The dyers’ test",giver:"Silkwood dyer",
+      text:"Match the strand to a bolt in the yard. The dyer has you name someone who died. Nothing happens until the silk is pulled taut between two birches. Then someone on the far side whispers your name.",
+      clue:"The thread still carries the voices of the people it was wound around. The same white cloth hangs all along the birch walk."},
+    {site:"silk",title:"Windows in the silk",giver:"A girl with shears",
+      text:"Help a girl cut little windows to free the moths trapped in the hanging cloth. At each cut, listen. The voice on that strip falls silent. Follow the moths that fly uphill, away from the lights over Mirefen.",
+      clue:"One strip has no moths. A hand on the other side is slowly stitching the windows shut."},
+    {site:"moths",title:"The hand behind the cloth",giver:"Silkwood dyer",
+      text:"Let the hand make three stitches, then draw the cloth aside. The hag is weaving a dead hunter’s voice into the thread. Cut his strand free. The dyer recognises her as the woman who once laid out the dead at Greenward.",
+      clue:"She slips into the trees. Keep the freed thread. It pulls north towards Deepwood whenever the second bell rings."},
+    {site:"lodge",title:"A place at the table",giver:"Greenward lodge keeper",
+      text:"Follow the cedar path into Deepwood. The keeper still sets a place for his dead wife. Lay the thread beside her plate. When the second bell rings, her voice comes from beneath the floor. Keep the keeper in his chair.",
+      clue:"Lift the loose board. Hundreds of white threads run under the house towards the roots of Oakheart."},
+    {site:"oak",title:"The second bell",giver:"The Root Room",
+      text:"Descend beneath Oakheart. When a familiar voice calls, cut the strand that trembles. Spare the sleepers who defend it. With the last voice free, the hag must speak in her own voice. Defeat her and silence the bell.",
+      clue:"Back at the wagon, the orchard bell rings. The captain waits for the answer. All you hear is the provisioner banging the lid on the pot."}
+  ];
+  const townErrands=[
+    ["A roof by rain","Carry sound timber from the roadblock to the carpenter. Fit the last beam over the translator’s kitchen."],
+    ["The flour map","Take the child’s shortcut through the fence and bring the baker’s hidden flour to the communal oven."],
+    ["Loose stock","Close two orchard gates, then coax the escaped goats back with windfalls. The goatherd gives the cook fresh milk."],
+    ["Water for the square","Fish the well bucket out of the millrace and splice the rope. A queue forms as soon as the first pail comes up."],
+    ["The last cart","Help the wheelwright fit a wheel from a wrecked cart to the expedition wagon. Ride with her on the first supply run."],
+    ["Names on the doors","Match the hunters’ badges to the family marks on three doors. Leave a sprig of apple blossom at each."],
+    ["A quiet night","Help the bell keeper take down the clapper so the children can sleep. That night the bell in the wood rings first."]
+  ];
+  const townActions=[["Break a patrol",10],["Spoil supplies",15],["Free neighbours",20]];
+  // Only street actions fill the meter. The two encounters after it have separate gates.
+  function townProgress(value,action){
+    if(action==="reset")return 0;
+    if(typeof value==="number"&&value<100)return Math.min(100,value+(townActions[action]?.[1]||0));
+    if(value===100&&action==="chief")return "key";
+    if(value==="key"&&action==="family")return "free";
+    return value;
+  }
+
   // Road junctions use the same metre coordinates as the terrain and settlements.
   // Shared names keep spurs, bridges and trunk roads joined even on bends.
   function travelPlan(map,newPlan){
@@ -3038,6 +3208,7 @@ function woodEdge(a,offset=0){
     road("Grain road",false,"bellhaven","eastGate","grainFork",[-920,-2820],[-425,-2880],[80,-2910],"goldenreach","millFork","moorFork","cairnmoor");
     if(newPlan)road("Cedar road",true,"cedarFork",[-3650,-3420],"whisperwood",[-3380,-4210],[-3670,-4670],"giantsteps");
     else road("Cedar road",true,"cedarFork",[-3650,-3420],"whisperwood","giantsteps");
+    if(map.sites)road("Wagon track",true,map.sites.wagon.at,[-5330,-3540],[-5110,-3560],"greenhollow");
     road("Cliff road",true,"greenhollow",[-5060,-3810],"wreckers");
     if(newPlan)road("Headland track",true,"wreckers",[-4940,-5140],[-4600,-4980],[-4290,-4880],[-4080,-5060],"giantsteps");
     road("North road",false,"bellhaven","northGate",[-2460,-4070],"amberleaf");
@@ -3314,7 +3485,7 @@ function woodEdge(a,offset=0){
   function printKey(c,townsOn,shoreOn){
     c.save();c.translate(3280,4740);
     c.textAlign="left";c.textBaseline="middle";c.fillStyle="#fff7df";c.font="193px Georgia";
-    if(townsOn&&draft===6){
+    if(townsOn&&draft>=6){
       prison(c,-8990,820,361);c.fillText("Winterlock Gaol",-8660,820);
     }
     if(shoreOn){
@@ -3334,13 +3505,13 @@ function woodEdge(a,offset=0){
   }
 
   const maps=[],artwork=[];
-  let draft=6,selected="stonegrave",hover,drag,zoom=1,cx=0,cy=0,scale=1,originY=0,frame=0;
+  let draft=7,selected="greenhollow",hover,drag,zoom=1,cx=0,cy=0,scale=1,originY=0,frame=0;
   function sheet(proposed){
     if(!maps[proposed]){
       const map=worldSurvey(base,proposed);
       map.arrivals=proposed>=5?["saltwind","greenhollow","stonegrave"]:arrivals;
       for(const z of map.zones){
-        const change=proposed&&[null,proposals,second,third,fourth,fifth,sixth][proposed][z.id];
+        const change=proposed&&[null,proposals,second,third,fourth,fifth,sixth,seventh][proposed][z.id];
         if(change){z.biome=change[0];z.levels=change[1]||z.levels;z.note=change[2];}
         [z.color,z.symbol]=(proposed>=2&&newTerrain[z.id])||terrain[z.id];
         if(proposed>=3){
@@ -3371,7 +3542,7 @@ function woodEdge(a,offset=0){
         if(!proposed&&z.id==="longstrand"){z.color="#dcb97b";z.symbol="dunes";}
         if(!proposed&&z.id==="meadows")z.color="#a6c76c";
       }
-      if(proposed===6){
+      if(proposed>=6){
         const {stonegrave,amberleaf,giantsteps,wreckers,frostpeak}=map.byId;
         // Keep the project ID stable for old saves and draft comparisons.
         stonegrave.name="Winterlock";
@@ -3382,7 +3553,8 @@ function woodEdge(a,offset=0){
         Object.assign(frostpeak.town,{x:2390,y:-1990});
       }
       if(proposed>=3)map.coast=coastline(map,proposed);
-      if(proposed>=5)map.travel=travelPlan(map,proposed===6);
+      if(proposed===7)map.sites=westernSites(map.byId);
+      if(proposed>=5)map.travel=travelPlan(map,proposed>=6);
       maps[proposed]=map;
     }
     return maps[proposed];
@@ -3547,7 +3719,7 @@ function woodEdge(a,offset=0){
         stroke(c,p,"#adf0e2",9);
       }
     }
-    if(proposed===6){
+    if(proposed>=6){
       // Widen each outlet toward the tide. Draw all banks before filling
       // the water so the fork has one continuous surface and no crossbar.
       const channels=map.travel.rivers.filter(r=>r.endWidth);
@@ -3736,7 +3908,7 @@ function woodEdge(a,offset=0){
       const x=a+rand()*120,y=b+rand()*100,z=at(x,y);
       if(!z)continue;
       let kind=z.symbol;
-      if(proposed===6){
+      if(proposed>=6){
         if(z.id==="obsidian")continue;
         if(z.town&&Math.hypot(x-z.town.x,y-z.town.y)<234)continue;
         if((z.id==="mirefen"||z.id==="blackwater")&&Math.abs(x-riverBoundary("Blackwater",y))<155)continue;
@@ -3774,7 +3946,7 @@ function woodEdge(a,offset=0){
     }
     if(proposed>=2){
       // Peaks rise behind the tree line, away from the northern fjords.
-      const granite=proposed===6?
+      const granite=proposed>=6?
         [[-4230,-5230,348],[-3870,-5320,390],[-3440,-5150,614],[-3170,-4990,449],[-4120,-4600,280]]:
         [[-4260,-4870,410],[-3280,-4930,427],[-3890,-4960,534],[-3530,-5010,690],[-3140,-4690,357],[-4160,-4620,328]];
       for(const [x,y,h] of granite){
@@ -3842,7 +4014,7 @@ function woodEdge(a,offset=0){
       for(const [x,y,h] of [[1970,-1550,145],[1875,-1620,117],[2050,-1470,107],
           [2800,-1390,148],[2920,-1480,120],[3110,-1630,102]])mark(x,y,h,"pine");
     }
-    if(proposed===6){
+    if(proposed>=6){
       // These spurs share a backbone. Leave a saddle for the steam track
       // and a gap in the south wall of the basin for the road to Hearthpine.
       function spine(points,rock="ridge"){
@@ -3882,7 +4054,7 @@ function woodEdge(a,offset=0){
         mark(-1330,1920,225,"hut");mark(-1060,1970,180,"hut");mark(-1140,1780,158,"hut");
       }
       mark(-5440,-770,220,"ridge");mark(-5530,-555,190,"ridge");
-      for(const [x,y] of [[-1570,655],[-540,1170],[-4080,-3690],proposed===6?[riverBoundary("Blackwater",-770),-770]:[-3300,-400]]){
+      for(const [x,y] of [[-1570,655],[-540,1170],[-4080,-3690],proposed>=6?[riverBoundary("Blackwater",-770),-770]:[-3300,-400]]){
         oval(c,x,y,90,54,"#29675d");oval(c,x,y,77,43,"#79c1ba");
       }
       for(const [x,y] of [[-1350,5180],[-1070,5980],[815,5790],[290,5330],[-580,5460],[1170,5120]])mark(x,y,190,"palm");
@@ -3949,7 +4121,110 @@ function woodEdge(a,offset=0){
   const fifthLabels={...fourthLabels,frostpeak:[2400,-1860],stonegrave:[4900,-4540],nightwood:[-1030,-1390]};
   const sixthLabels={...fifthLabels,brightwater:[1940,2730],stonegrave:[4840,-4500],amberleaf:[-1600,-4550],greymist:[93,-5000],
     giantsteps:[-3620,-4640],wreckers:[-5130,-4540],frostpeak:[2380,-1610],keys:[-372,3450]};
-  function position(z){return [oldLabels,draftLabels,secondLabels,thirdLabels,fourthLabels,fifthLabels,sixthLabels][draft][z.id]||fixedLabels[z.id]||z.center;}
+  function position(z){return [oldLabels,draftLabels,secondLabels,thirdLabels,fourthLabels,fifthLabels,sixthLabels,sixthLabels][draft][z.id]||fixedLabels[z.id]||z.center;}
+  const forestLabels={greenhollow:[-5160,-2400],silk:[-3470,-2060],whisperwood:[-3930,-3310]};
+  // Small illustrations stay in world space. Keep the story details off the full atlas.
+  function forestMark(c,id,x,y,width){
+    c.save();c.translate(x,y);c.scale(width/100,width/100);
+    const ink="#34241f",gold="#ffdb85",ivory="#fff3cb";
+    const line=(d,col=ink,w=4)=>stroke(c,new Path2D(d),col,w);
+    function paint(d,tint,w=4){
+      const shape=new Path2D(d);
+      fill(c,shape,tint);stroke(c,shape,ink,w);
+    }
+    oval(c,0,29,50,10,"#21291970");
+    if(id==="wagon"){
+      paint("M-51 26L-25 -22L4 26Z","#dc9358");
+      paint("M-36 26L-25 -11L-12 26Z","#754027",3);
+      line("M-31 -28L-25 -20L-19 -28");
+      paint("M-18 6V-17Q-18 -38 -3 -38H26Q43 -38 43 -17V6Z",ivory);
+      line("M13 -36Q1 -33 1 -16V3","#c79157",3);
+      paint("M12 4V-17Q12 -36 27 -36Q42 -36 42 -17V4Z","#e5bd80",3);
+      paint("M19 4V-15Q26 -36 35 -15V4Z","#553429",3);
+      paint("M-22 1H46L42 18H-19Z","#c5753f");
+      line("M-17 8H41",gold,2);
+      for(const wx of [-9,30]){
+        oval(c,wx,21,13,13,ink);oval(c,wx,21,9,9,"#f7ca78");
+        line("M"+(wx-7)+" 14l14 14m-14 0l14 -14",ink,3);
+      }
+    }else if(id==="boars"){
+      paint("M-39 1Q-41 -17 -11 -25L-16 -32L12 -28L29 -16L41 6L53 5L49 21L26 25L16 17L9 31H-2L-5 17L-24 13L-31 31H-40Z","#794329");
+      line("M-38 -5Q-55 -13 -50 4M-23 -12l10 -6M-14 -7l11 -7","#412922",5);
+      paint("M12 -5L6 -23L24 -16Z","#b96848",3);
+      paint("M28 17Q45 21 41 2Q36 12 28 10Z",ivory,2);
+      oval(c,25,1,3,3,gold);
+    }else if(id==="raiders"){
+      line("M5 10V-52",ink,5);
+      paint("M6 -50L42 -44L32 -35L43 -29L6 -32Z","#c14433",3);
+      paint("M-47 20L-19 -29L11 20Z","#de894e");
+      paint("M-20 27L12 -21L46 27Z","#b94032");
+      paint("M-3 27L12 -9L29 27Z","#512c26",3);
+      line("M-38 7L-19 -23L-6 -3M-12 18L12 -16L37 19",gold,3);
+      for(const a of [-46,-34,-22,35,47])paint("M"+a+" 32v-26l4 -6l4 6v26Z","#955031",3);
+    }else if(id==="den"){
+      paint("M-50 29L-36 -9L-4 -28L30 -21L50 26L19 30Z","#84837a");
+      line("M-39 6L-27 -8L-4 -20L10 -13","#d1c9ae",6);
+      paint("M-27 28Q-24 -11 0 -9Q24 -7 25 28Z","#25232a");
+      line("M-13 9l8 3m9 0l8 -3",gold,4);
+    }else if(id==="sleeper"){
+      line("M-36 29V-24H36V29M-48 -24H48M0 -24V-6",ink,11);
+      line("M-36 29V-24H36V29M-48 -24H48","#ce9054",5);
+      oval(c,0,23,6,6,ink);
+      paint("M-20 19Q-13 15 -13 3Q-13 -10 0 -10Q13 -10 13 3Q13 15 20 19Z",gold,3);
+      paint("M-50 -23L-32 -36L30 -36L50 -23Z","#a85634");
+    }else if(id==="silk"){
+      for(const a of [-34,34]){
+        line("M"+a+" 28v-60",ink,13);line("M"+a+" 27v-59",ivory,7);
+      }
+      paint("M-34 -21Q0 -7 34 -21V19Q0 35 -34 19Z","#f1dfba",3);
+      line("M-32 10Q0 24 32 10","#956858",4);
+      line("M-19 -9V9M-2 -5V11M17 -8V7","#c19c87",3);
+    }else if(id==="moths"){
+      oval(c,0,0,51,48,"#ffffba44");
+      for(const side of [-1,1]){
+        c.save();c.scale(side,1);
+        paint("M2 -8Q22 -36 49 -24Q42 -1 28 3Q43 10 25 28Q10 32 2 9Z",ivory,3);
+        oval(c,28,-10,7,6,"#99513e");oval(c,28,-10,3,3,gold);
+        line("M0 -8Q1 -29 17 -36",ink,3);c.restore();
+      }
+      oval(c,0,3,5,21,ink);
+    }else if(id==="oak"){
+      paint("M-43 34L-18 11L-22 -13L19 -15L17 11L43 34Z","#955138");
+      for(const [a,b,r] of [[-25,-15,21],[25,-18,23],[0,-34,27]]){
+        oval(c,a,b,r+3,r+3,ink);oval(c,a,b,r,r,"#276249");oval(c,a-3,b-6,r*.73,r*.66,"#599055");
+      }
+      paint("M-12 31V17Q0 -3 12 17V31Z",gold,3);
+    }
+    c.restore();
+  }
+  function drawSites(c,map,pixel,printing,closeUp){
+    const active=questMode&&bellQuests[questIndex].site,compact=pixel>6.25;
+    for(const [site,{at:[x,y],name}] of Object.entries(map.sites)){
+      const town=["town","dyers","lodge"].includes(site);
+      if(!closeUp&&site!=="wagon")continue;
+      if(town&&!$("showTowns").checked&&site!==active)continue;
+      const r=closeUp?Math.max(108,(compact?13:17)*pixel):Math.max(113,7*pixel);
+      if(closeUp&&site===active){
+        const ring=new Path2D();ring.arc(x,y,r+3*pixel,0,2*Math.PI);
+        fill(c,ring,"#ffe5836e");stroke(c,ring,"#4f351e",5*pixel);stroke(c,ring,"#ffdf76",3*pixel);
+      }
+      if(!town)forestMark(c,site,x,y,r*1.7);
+      if(printing)continue;
+      const marker={x,y,r,id:map.at(x,y).id,questSite:site};
+      badges.unshift(marker);
+      if(!closeUp||!$("planNames").checked||compact&&site!==active)continue;
+      const font=clamp((compact?11:13)*pixel,44,110);
+      c.font="600 "+font+"px -apple-system, sans-serif";
+      const w=c.measureText(name).width+font*1.15,box=new Path2D();
+      const top=y+r+5*pixel;
+      marker.label={left:x-w/2,right:x+w/2,top,bottom:top+font*1.56};
+      box.roundRect(x-w/2,top,w,font*1.56,font*.38);
+      fill(c,box,site===active?"#ffe491":"#19352eee");
+      stroke(c,box,site===active?"#583918":"#fff0c575",pixel);
+      c.fillStyle=site===active?"#392814":"#fff7dd";
+      c.fillText(name,x,top+font*.8);
+    }
+  }
   const badges=[];
   function render(c,w,h,printing=false){
     const map=sheet(draft),routesOn=map.travel&&$("showRoads").checked;
@@ -4053,17 +4328,21 @@ function woodEdge(a,offset=0){
       c.strokeStyle="#172926ed";c.lineWidth=size*.23;
       c.strokeText(name,x,y);c.fillStyle=ink;c.fillText(name,x,y);
     }
+    const closeUp=map.sites&&!printing&&zoom>=2.6;
+    if(map.sites)drawSites(c,map,pixel,printing,closeUp);
     for(const z of map.zones){
-      const [x,y]=position(z),start=map.arrivals.indexOf(z.id);
-      const size=printing?211:clamp(13.5*pixel,150,253);
+      const [x,y]=(closeUp&&forestLabels[z.id])||position(z),start=map.arrivals.indexOf(z.id);
+      const size=printing?211:closeUp?clamp(20*pixel,72,112):clamp(13.5*pixel,150,253);
       if(start!==-1){
-        const badgeX=z.town?.tier==="prison"?4530:x;
-        const r=Math.max(size*.81,printing?188:Math.min(242,11*pixel)),top=y-size*1.52;
+        const camp=z.id==="greenhollow"&&map.sites?.wagon;
+        const r=camp&&closeUp?Math.max(46,10*pixel):Math.max(size*.81,printing?188:Math.min(242,11*pixel));
+        const badgeX=camp?camp.at[0]-(closeUp?95:r*1.25):z.town?.tier==="prison"?4530:x;
+        const top=camp?camp.at[1]-(closeUp?95:r*.9):y-size*1.52;
         oval(c,badgeX,top,r*1.15,r*1.15,"#263730");oval(c,badgeX,top,r,r,brass);
         oval(c,badgeX,top,r*.86,r*.86,"#fff0ba");
         c.font="bold "+(r*1.45)+"px Georgia";c.fillStyle="#193c37";
         c.fillText(start+1,badgeX,top+r*.06);
-        if(!printing)badges.push({x:badgeX,y:top,r,id:z.id});
+        if(!printing)badges.push({x:badgeX,y:top,r,id:z.id,questSite:camp?"wagon":null});
       }
       if($("planNames").checked)lettering(z.name,x,y,size,start<0?"#fff9e6":"#ffe195");
       if($("planLevels").checked)lettering(z.levels.join("–"),x,y+($("planNames").checked?size*1.05:0),size*.86,"#ffdd9e");
@@ -4086,7 +4365,16 @@ function woodEdge(a,offset=0){
   function inspect(id,follow=false){
     finishInput();selected=id;
     const map=sheet(draft),z=map.byId[id];
-    if(follow&&(zoom>1||cx||cy)){if(zoom===1)fitWorld();else [cx,cy]=position(z);}
+    if(questMode){
+      const first=bellQuests.findIndex(q=>siteRegionId(q)===id);
+      if(first===-1)showStories(false);
+      else{
+        if(siteRegionId(bellQuests[questIndex])!==id)questIndex=first;
+        drawQuest();
+        if(follow)frameQuests();
+      }
+    }
+    if(!questMode&&follow&&(zoom>1||cx||cy)){if(zoom===1)fitWorld();else [cx,cy]=position(z);}
     $("planStats").textContent=names[draft]+" · "+map.zones.length+" regions";
     $("planSelect").value=id;
     $("planGuide").hidden=draft<3;
@@ -4135,14 +4423,20 @@ function woodEdge(a,offset=0){
     const regions=[...sheet(next).zones].sort((a,b)=>a.name.localeCompare(b.name));
     $("planSelect").replaceChildren(...regions.map(z=>new Option(z.name,z.id)));
     const smallCount=regions.filter(z=>z.town?.tier==="small").length;
-    $("townCount").textContent="· "+smallCount+" small towns"+(draft===6?" + 1 prison":" in "+regions.length+" regions");
+    $("townCount").textContent="· "+smallCount+" small towns"+(draft>=6?" + 1 prison":" in "+regions.length+" regions");
     if(draft>=3){
       const ctx=$("ruinsKey").getContext("2d");
       ctx.clearRect(0,0,60,64);
       settlement(ctx,30,37,48,"ruins");
     }
     views.forEach((b,i)=>b.setAttribute("aria-pressed",i===draft));
-    inspect(selected,true);
+    $("questMap").hidden=!sheet(next).sites;
+    $("questsTab").hidden=!sheet(next).sites;
+    if(sheet(next).sites)openQuests(0);
+    else{
+      if(questMode){showStories(false);fitWorld();}
+      inspect(selected,true);
+    }
   }
   function fitWorld(){zoom=1;cx=cy=0;hover=null;redraw();}
   function zoomBy(f,x=0,y=0){
@@ -4153,7 +4447,8 @@ function woodEdge(a,offset=0){
   }
   function hit(e){
     const x=(e.offsetX-canvas.clientWidth/2)/scale+cx,y=(e.offsetY-originY)/scale+cy+120;
-    return badges.find(p=>Math.hypot(p.x-x,p.y-y)<=p.r*1.25)?.id||sheet(draft).at(x,y)?.id;
+    return badges.find(({label:b})=>b&&x>=b.left&&x<=b.right&&y>=b.top&&y<=b.bottom)
+      ||badges.find(p=>Math.hypot(p.x-x,p.y-y)<=p.r*1.25)||sheet(draft).at(x,y);
   }
   canvas.onwheel=e=>{
     e.preventDefault();zoomBy(Math.exp(clamp(-e.deltaY,-150,150)*.003),e.offsetX-canvas.clientWidth/2,e.offsetY-originY);
@@ -4171,14 +4466,17 @@ function woodEdge(a,offset=0){
       cx=clamp(drag.cx-dx/scale,-half,half);cy=clamp(drag.cy-dy/scale,-half,half);
       hover=null;canvas.style.cursor="grabbing";redraw();
     }else{
-      const id=hit(e);
+      const id=hit(e)?.id;
       if(id!==hover){hover=id;canvas.style.cursor=hover?"pointer":"grab";redraw();}
     }
   };
   canvas.onpointerup=e=>{
     if(drag?.id!==e.pointerId)return;
-    const id=hit(e);
-    if(id&&!drag.moved)inspect(id);
+    const {id,questSite}=hit(e)||{};
+    if(id&&!drag.moved){
+      if(questSite&&$("planStories").hidden)openQuests(bellQuests.findIndex(q=>q.site===questSite),zoom<2.6);
+      else inspect(id);
+    }
     drag=null;canvas.style.cursor=id?"pointer":"grab";
   };
   canvas.onlostpointercapture=e=>{if(drag?.id===e.pointerId)drag=null;};
@@ -4187,8 +4485,123 @@ function woodEdge(a,offset=0){
   $("planMinus").onclick=()=>zoomBy(1/1.45);
   $("planFit").onclick=fitWorld;
   $("planLayers").onchange=redraw;
+  // Review the planned sequence independently of the project's editable stories.
+  let questMode=false,questIndex=0,liberation=0,rescue="pursuit";
+  function siteRegionId(q){
+    const map=sheet(draft);
+    return map.at(...map.sites[q.site].at).id;
+  }
+  function frameQuests(){
+    const w=canvas.clientWidth,h=canvas.clientHeight-(w<770?46:0);
+    // Keep the entire loop on screen, including the two ends of the wagon track.
+    zoom=Math.min(w/3480,h/3450)*base.size/Math.min(w,h);
+    cx=-4450;cy=-3030;hover=null;redraw();
+  }
+  function setQuests(on){
+    const changed=questMode!==on;
+    questMode=on;
+    $("questsTab").setAttribute("aria-pressed",on);
+    $("planPanel").classList.toggle("questing",on);
+    $("planQuests").hidden=!on;
+    if(changed){$("planPanel").scrollTop=0;redraw();}
+  }
+  function openQuests(index,frame=true){
+    finishInput();setQuests(true);
+    $("planStories").hidden=$("planInfo").hidden=true;
+    for(const id of ["storiesTab","infoTab"])$(id).setAttribute("aria-pressed",false);
+    questIndex=index;
+    inspect(siteRegionId(bellQuests[index]));
+    if(frame)frameQuests();
+  }
+  function drawQuest(){
+    $("planPanel").scrollTop=0;
+    const map=sheet(draft),q=bellQuests[questIndex];
+    $("questCount").textContent="Quest "+(questIndex+1)+" of "+bellQuests.length;
+    $("questTitle").textContent=q.title;
+    $("questLocation").textContent=map.sites[q.site].name+" · "+q.giver;
+    $("questText").textContent=q.text;
+    $("questClue").hidden=!q.clue;
+    $("questClue").textContent=q.clue||"";
+    $("prevQuest").disabled=!questIndex;
+    const next=bellQuests[questIndex+1];
+    $("nextQuest").textContent=!next?"Back to wagon":siteRegionId(next)!==selected?"To "+map.byId[siteRegionId(next)].name:"Next quest";
+    const route=$("questRoute");
+    if(!route.children.length){
+      let previous;
+      for(const [i,step] of bellQuests.entries()){
+        const z=map.byId[siteRegionId(step)];
+        if(z!==previous){
+          const h=document.createElement("h4"),level=document.createElement("small");
+          level.textContent="Levels "+z.levels.join("–");
+          h.append(z.name,level);route.append(h);previous=z;
+        }
+        const b=document.createElement("button"),n=document.createElement("span");
+        n.textContent=String(i+1).padStart(2,"0");
+        b.append(n,step.title);b.onclick=()=>openQuests(i);route.append(b);
+      }
+    }
+    route.querySelectorAll("button").forEach((b,i)=>b.setAttribute("aria-current",i===questIndex?"step":"false"));
+    drawEncounter(q.preview);
+  }
+  function drawEncounter(type){
+    const box=$("questPreview");
+    box.replaceChildren();
+    if(!type)return;
+    if(type==="repairs"){
+      for(const [name,objective] of townErrands){
+        const d=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");
+        s.textContent=name;p.textContent=objective;d.append(s,p);box.append(d);
+      }
+      return;
+    }
+    const row=document.createElement("div"),status=document.createElement("p"),actions=document.createElement("div");
+    row.className="row";actions.className="actions";status.setAttribute("role","status");
+    function button(container,label,fn){
+      const b=document.createElement("button");
+      b.textContent=label;b.onclick=fn;container.append(b);
+    }
+    row.append(type==="town"?"Town preview · 10–20 min":"Rescue preview");
+    box.append(row);
+    if(type==="town"){
+      const bar=document.createElement("progress");
+      bar.max=100;bar.value=typeof liberation==="number"?liberation:100;bar.setAttribute("aria-label","Brackenford liberated");
+      box.append(bar);
+      function advance(id){liberation=townProgress(liberation,id);drawEncounter(type);}
+      button(row,"Reset",()=>advance("reset"));
+      if(bar.value<100){
+        status.textContent=liberation+"% liberated · Chief locked";
+        townActions.forEach(([name,points],i)=>button(actions,name+" +"+points,()=>advance(i)));
+      }else if(liberation===100){
+        status.textContent="100% · The bandit chief is cornered in the square.";
+        button(actions,"Defeat the chief",()=>advance("chief"));
+      }else if(liberation==="key"){
+        status.textContent="The chief drops the press house key.";
+        button(actions,"Free the family",()=>advance("family"));
+      }else status.textContent="Family safe · The translator can read the letter.";
+    }else{
+      const states={
+        pursuit:["He turns on you at the gate. Keep him alive.",["Stagger him","stagger"],["Strike to kill","failed"]],
+        stagger:["He drops to one knee at 30% health. Give him five seconds to recover.",["Hold fire for 5s","saved"],["Strike again","failed"]],
+        failed:["Failed · He died. Retry from the orchard gate.",["Retry","pursuit"]],
+        saved:["He catches his breath. The voice fades. Escort him back to the mayor."]
+      };
+      const [copy,...choices]=states[rescue];
+      status.textContent=copy;
+      function choose(id){rescue=id;drawEncounter(type);}
+      button(row,"Reset",()=>choose("pursuit"));
+      for(const [label,id] of choices)button(actions,label,()=>choose(id));
+    }
+    box.append(status,actions);
+  }
+  $("questMap").onclick=$("questsTab").onclick=()=>{
+    const first=bellQuests.findIndex(q=>siteRegionId(q)===selected);
+    openQuests(first<0||siteRegionId(bellQuests[questIndex])===selected?questIndex:first);
+  };
+  $("prevQuest").onclick=()=>openQuests(questIndex-1);
+  $("nextQuest").onclick=()=>openQuests((questIndex+1)%bellQuests.length);
   function showStories(on){
     finishInput();
+    setQuests(false);
     $("planStories").hidden=!on;$("planInfo").hidden=on;
     $("storiesTab").setAttribute("aria-pressed",on);$("infoTab").setAttribute("aria-pressed",!on);
   }
@@ -4219,7 +4632,7 @@ function woodEdge(a,offset=0){
     else settlement(c,30,37,54,tier);
     row.append(key,label);$("planTierKey").append(row);
   }
-  const views=[$("original"),$("firstPlan"),$("proposed"),$("draftThree"),$("draftFour"),$("draftFive"),$("draftSix")];
+  const views=[$("original"),$("firstPlan"),$("proposed"),$("draftThree"),$("draftFour"),$("draftFive"),$("draftSix"),$("draftSeven")];
   views.forEach((b,i)=>b.onclick=()=>compare(i));
   $("planSelect").onchange=e=>inspect(e.target.value,true);
   $("planPng").onclick=()=>{
@@ -4244,7 +4657,7 @@ function woodEdge(a,offset=0){
         b.onclick=()=>inspect(b.dataset.id,true);$("arrivals").append(b);
       }
     }
-    dialog.showModal();fitWorld();compare(6);
+    dialog.showModal();compare(7);
   }
   $("openPlan").onclick=open;
   $("closePlan").onclick=()=>dialog.close();
