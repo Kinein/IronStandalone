@@ -1,0 +1,6 @@
+{
+  "name": "aldmere-environment",
+  "private": true,
+  "dependencies": {"three": "0.170.0"},
+  "scripts": {"build": "node build.cjs"}
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Aldmere · The island</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#162823;color:#fff4d8;font:14px/1.45 system-ui,sans-serif}
+#scene{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}
+header,footer,.row{display:flex;align-items:center;gap:8px}header,footer,#info,#edit,#prompt{position:fixed;pointer-events:none}
+header{left:22px;right:22px;top:22px;justify-content:space-between;align-items:start}
+footer{bottom:19px;left:50%;transform:translateX(-50%);white-space:nowrap}
+button,a,select,input{font:inherit;color:inherit;pointer-events:auto}
+button,a,select,.glass,dialog{background:#122423ec;border:1px solid #fff4d83d;box-shadow:0 3px 13px #12242324;border-radius:10px}
+button,a,select{cursor:pointer;padding:10px 15px;text-decoration:none;font-weight:600}
+button:hover,a:hover,select:hover,button[aria-pressed=true]{color:#ffdc95;border-color:#ffd999;background:#24453e}
+#info{left:22px;top:22px;max-width:45vw;padding:15px 21px 16px}
+h1,h2,p{margin:0}h1,h2{font:normal 30px Georgia,serif}h2{font-size:24px}
+small{display:block;color:#ffda8d;font-size:10px;text-transform:uppercase;letter-spacing:2.1px;font-weight:700;margin-bottom:5px}
+#where{margin-top:5px;color:#dcdfce;font-size:12px}
+#tools{margin-left:auto}#tools button{min-height:44px}
+#prompt{left:50%;bottom:88px;transform:translateX(-50%);color:#ffe5a0}
+#prompt:empty{display:none}
+#instructions{padding:10px 16px;font-size:12px}b{color:#ffda8d}
+#edit{top:88px;right:22px;max-width:300px;padding:15px}
+#edit .row{margin-top:12px;flex-wrap:wrap}#edit button{padding:7px 10px}
+#loading{position:fixed;inset:0;display:grid;place-content:center;background:#142b29;letter-spacing:2px}
+dialog{max-width:min(94vw,870px);color:inherit;padding:18px}dialog::backdrop{background:#08191cb3;backdrop-filter:blur(4px)}
+#grid{display:grid;grid-template-columns:1fr 235px;gap:18px;align-items:center;margin-top:12px}
+#atlas{width:min(55vw,66vh,548px);max-width:100%;cursor:crosshair;border-radius:6px;display:block}
+#panel{display:grid;gap:12px}select{width:100%;max-width:100%;padding:10px;background:#1a3531}
+#desc{font-size:13px;color:#dfdfcd;min-height:6em}
+#go{background:#f4cb82;color:#182a26;border-color:#f4cb82}#close{margin-left:auto}
+#compass{position:fixed;left:22px;bottom:20px;pointer-events:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center}
+#touch{display:none;position:fixed;bottom:22px;left:22px;grid-template-columns:repeat(3,44px);gap:3px}#touch button{touch-action:none;padding:10px}
+@media (pointer:coarse),(max-width:800px){
+#touch{display:grid}#instructions,#compass{display:none}header{top:10px;right:10px}#info{left:10px;top:10px;padding:10px 12px}
+h1{font-size:21px}#tools{flex-direction:column-reverse;align-items:end;gap:4px}#tools button{min-height:36px;padding:6px 12px}
+#edit{top:138px;right:10px;width:210px;font-size:12px}footer{left:auto;right:10px;transform:none}
+#prompt{bottom:134px;white-space:nowrap}#where{font-size:11px}}
+@media(max-width:680px){
+#grid{display:block}#panel{margin-top:10px;gap:7px}#desc{min-height:0}dialog{width:min(94vw,475px)}#atlas{width:min(100%,41vh);margin:auto}#panel small{display:none}}
+</style>
+</head>
+<body>
+<canvas id="scene" aria-label="Walkable Aldmere environment"></canvas>
+<section id="info" class="glass"><small id="region">Aldmere</small><h1 id="name"></h1><p id="where"></p></section>
+<header><div class="row" id="tools"><button id="mode" aria-pressed="false">Place</button><button id="camera">Walk</button><button id="map">Atlas · M</button></div></header>
+<div id="edit" class="glass" hidden><small>Scene placement</small><p id="piece">Pick a placed model</p>
+<p>Click the ground to move it. Use [ and ] to rotate. Esc deselects.</p>
+<div class="row"><button id="turn">Rotate</button><button id="undo">Undo</button><button id="reset">Restore</button><button id="export">Export</button></div></div>
+<button id="prompt"></button>
+<div id="compass" class="glass"><svg width="48" height="48" viewBox="-24 -24 48 48"><path d="M0 -10 L6 11 L0 7 L-6 11Z" fill="#ffda8d"/><text y="-12" text-anchor="middle" fill="#fff4d8" font-size="10">N</text></svg></div>
+<div id="touch"><i></i><button data-key="KeyW">↑</button><i></i><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div>
+<footer><span id="instructions" class="glass"><b>WASD</b> move　<b>Shift</b> run　<b>Drag</b> look　<b>Scroll</b> zoom　<b>F</b> walk / fly</span></footer>
+<dialog id="travel"><div class="row"><h2>Island atlas</h2><button id="close" aria-label="Close atlas">✕</button></div>
+<div id="grid"><canvas id="atlas" width="780" height="780" aria-label="Click a location to travel"></canvas>
+<div id="panel"><div><small>38 regions · Draft 7</small><select id="target" aria-label="Travel destination"></select></div>
+<p id="desc"></p><button id="go">Travel</button><a href="poi-constructor.html#plan">Open world plan ↗</a></div></div></dialog>
+<div id="loading">Surveying Aldmere…</div>
+<!--
+@@LICENSE@@
+-->
+<script type="module">
+const $=id=>document.getElementById(id);
+async function decode(data) {
+  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+@@LAND@@
+@@PLACES@@
+async function start(){
+  const url=URL.createObjectURL(new Blob([await decode(@@THREE@@)],{type:'text/javascript'}));
+  const T=await import(url);
+  URL.revokeObjectURL(url);
+  const {map,kit}=JSON.parse(await decode("@@DATA@@"));
+  @@VIEW@@
+}
+start().catch(e=>{console.error(e);$('loading').textContent='Unable to open the island. '+e.message;});
+</script>
+</body></html>
