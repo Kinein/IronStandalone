@@ -9,10 +9,10 @@ const base = JSON.parse(json);
 // Use the same surveys and label anchors as the canvas, without mounting the UI.
 const source = page.slice(page.indexOf("function worldSurvey("), page.indexOf("  const badges=[];"));
 const { current, first, plan, third, fourth, fifth, sixth, seventh, arrivals, span, label,
-  forestLabels, bellQuests, townErrands, townProgress, townSites, townPaths, townStep } = Function("base", "$",
+  forestLabels, voiceQuests, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep } = Function("base", "$",
   source.replace("(()=>{", "return (()=>{") +
   "return {current:sheet(0), first:sheet(1), plan:sheet(2), third:sheet(3), fourth:sheet(4), fifth:sheet(5), sixth:sheet(6), seventh:sheet(7)," +
-  "forestLabels, bellQuests, townErrands, townProgress, townSites, townPaths, townStep, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
+  "forestLabels, voiceQuests, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
 )(base, () => null);
 
 function borders(id, map = plan) {
@@ -342,7 +342,7 @@ test("the scouts near the wagon lead to Three Heads at the main camp", () => {
   assert.ok(distance(wagon, scouts) > 0 && distance(wagon, scouts) < 500);
   assert.ok(distance(wagon, scouts) < distance(wagon, raiders));
   assert.ok(distance(scouts, raiders) > 400);
-  const raids = bellQuests.filter(q => ["scouts","raiders"].includes(q.site));
+  const raids = voiceQuests.filter(q => ["scouts","raiders"].includes(q.site));
   assert.deepEqual(raids.map(q => [q.site, q.title]), [["scouts","Our colours"],["raiders","Three heads"]]);
   assert.match(raids[0].text, /pennant.*orders.*wagon/);
   assert.match(raids[1].text, /main bandit camp.*heads/);
@@ -351,60 +351,65 @@ test("the scouts near the wagon lead to Three Heads at the main camp", () => {
 
 test("the letter, liberation and nonlethal rescue lead through Silkwood to Deepwood", () => {
   const { sites, at } = seventh;
-  assert.deepEqual(new Set(bellQuests.map(q => q.site)), new Set(Object.keys(sites)));
-  const regions = bellQuests.map(q => at(...sites[q.site].at).id);
+  assert.deepEqual(new Set(voiceQuests.map(q => q.site)), new Set(Object.keys(sites)));
+  const regions = voiceQuests.map(q => at(...sites[q.site].at).id);
   assert.deepEqual(regions.filter((id,i) => id !== regions[i-1]), ["greenhollow","silk","whisperwood"]);
-  assert.deepEqual(bellQuests.filter(q => q.preview).map(q => q.preview), ["town","repairs","rescue"]);
+  assert.deepEqual(voiceQuests.filter(q => q.preview).map(q => q.preview), ["town","repairs","rescue"]);
   assert.equal(new Set(townErrands.map(([name]) => name)).size, 7);
-  assert.match(bellQuests.at(-1).giver, /Root Room/);
+  assert.match(voiceQuests.at(-1).giver, /Root Room/);
 });
 
-test("all three street activities build one meter, then the chief guards the family key", () => {
-  let value = [0,1,2].reduce(townProgress, 0);
-  assert.equal(value, 45);
-  assert.equal(townProgress(value, "chief"), value);
-  assert.equal(townProgress(value, "family"), value);
-  value = [2,2,2].reduce(townProgress, value);
-  assert.equal(value, 100);
-  assert.equal(townProgress(value, "family"), 100);
-  value = townProgress(value, "chief");
-  assert.equal(value, "key");
-  assert.equal(townProgress(value, "family"), "free");
-  assert.equal(townProgress("free", "reset"), 0);
-});
-
-test("the child's three approaches converge on Cider Square before the cellar rescue", () => {
-  const places = Object.fromEntries(townSites.map(p => [p.id, p]));
-  assert.equal(Object.keys(places).length, townSites.length);
-  for (const {at, label} of townSites) {
-    for (const [x,y] of [at,label]) assert.ok(x > 0 && x < 1100 && y > 0 && y < 840);
+test("four cottages mix encounters inside the houses and out in their yards", () => {
+  const houses = townSites.filter(p => p.tasks);
+  assert.deepEqual(houses.map(p => p.id), ["home","wood","farm","press"]);
+  assert.equal(new Set(townTasks.map(t => t.id)).size, townTasks.length);
+  for (const {at,label,yard,tasks} of houses) {
+    for (const [x,y] of [at,label,...yard]) assert.ok(x > 0 && x < 1100 && y > 0 && y < 840);
+    assert.ok(new Set(tasks.map(t => t.kind)).size >= 2);
+    assert.ok(new Set(tasks.map(t => t.where)).size >= 2);
   }
-  const {home, yard, lane, sheds, square, press, gate} = places;
-  assert.ok(home.at[0] < lane.at[0] && lane.at[0] < square.at[0] && square.at[0] < press.at[0]);
-  assert.ok(yard.at[1] < lane.at[1] && sheds.at[1] > lane.at[1]);
-  assert.deepEqual(Object.keys(townPaths), [yard.id, lane.id, sheds.id]);
-  assert.equal(townSites.filter(p => /bell/i.test(p.role)).length, 1);
-  assert.match(gate.role, /bell/);
-  const progress = (value, site) => townProgress(value,site.action);
-  let value = [yard, lane, sheds].reduce(progress, 0);
-  assert.equal(value,45);
-  assert.equal(townStep(value), null);
-  assert.equal(progress(value, square), value);
-  value = [sheds, yard, lane, lane].reduce(progress, value);
-  assert.equal(townStep(value), square.id);
-  assert.equal(progress(value, press), value);
-  value = progress(value, square);
-  assert.equal(townStep(value), press.id);
-  value = progress(value, press);
-  assert.equal(townStep(value), home.id);
-  assert.equal(townStep(townProgress(value,"reset")), null);
+  for (const kind of ["rescue","fight","spoil"]) {
+    assert.ok(houses.filter(h => h.tasks.some(t => t.kind === kind)).length >= 2, kind);
+  }
+  assert.equal(townSites.filter(p => !p.tasks).length, 2);
+});
+
+test("each task contributes once and different combinations open the same well fight", () => {
+  const done = ["sawyer","guards","arrows"].reduce(townProgress,new Set());
+  assert.equal(townScore(done),45);
+  for (const action of ["sawyer","unknown","chief","family"]) {
+    assert.deepEqual(townProgress(done,action),done);
+  }
+  for (const jobs of [["sacks","farmer","picker"],["lookout","picker","kegs","guard"]]) {
+    const ready = jobs.reduce(townProgress,done);
+    assert.equal(townScore(ready),100);
+    assert.equal(townStep(ready),"well");
+    assert.deepEqual(townProgress(ready,"family"),ready);
+    const key = townProgress(ready,"chief");
+    assert.equal(townStep(key),"press");
+    const free = townProgress(key,"family");
+    assert.equal(townStep(free),"home");
+    assert.deepEqual(townProgress(free,"reset"),new Set());
+  }
+});
+
+test("the optional supper bell is separate from Will's voice and Tom's rescue", () => {
+  assert.equal(townErrands.filter(e => /bell/i.test(e.join(" "))).length,1);
+  assert.match(townErrands.find(e => /bell/i.test(e.join(" ")))[1],/supper/);
+  assert.doesNotMatch(JSON.stringify([voiceQuests,rescueScenes]), /bell|chime/i);
+  assert.match(rescueScenes.call[0],/Will dead.*Will’s voice/);
+  assert.equal(rescueScenes.call[1][1],"answer");
+  assert.match(rescueScenes.answer[0],/coming.*boots/);
+  assert.equal(rescueScenes.answer[1][1],"pursuit");
+  assert.equal(rescueScenes.pursuit[2][1],"failed");
+  assert.equal(rescueScenes.stagger[1][1],"saved");
 });
 
 test("new story defaults update stock paragraphs individually and preserve private edits", () => {
   const script = page.split("<script>")[1].split("</script>")[0];
-  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText, seventhPlanText } = Function("document",
+  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText, seventhPlanText, beforeHamlet } = Function("document",
     script.slice(script.indexOf('"use strict"'), script.indexOf('const key="aldmere.constructor')) +
-    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText,seventhPlanText};"
+    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText,seventhPlanText,beforeHamlet};"
   )({getElementById: () => ({textContent: json}), querySelectorAll: () => []});
   const { zones } = firstDraft();
   const zone = id => zones.find(z => z.id === id);
@@ -424,7 +429,15 @@ test("new story defaults update stock paragraphs individually and preserve priva
   assert.equal(campNotes.story, "My opening");
   assert.match(campNotes.side, /scout camp.*main bandit camp/);
   assert.match(zone("silk").story, /burial silk.*Deepwood/);
-  assert.match(zone("whisperwood").story, /Root Room.*bell/);
+  assert.match(zone("whisperwood").story, /Root Room/);
+  assert.doesNotMatch(zone("greenhollow").story + zone("whisperwood").story,/bell/i);
+  assert.match(zone("greenhollow").side, /supper bell/);
+  const oldTown = [{id:"greenhollow", ...beforeHamlet.greenhollow}, {id:"whisperwood", ...beforeHamlet.whisperwood, side:"Private"}];
+  refreshStories(oldTown);
+  assert.equal(oldTown[0].story, zone("greenhollow").story);
+  assert.equal(oldTown[0].side, zone("greenhollow").side);
+  assert.equal(oldTown[1].story, zone("whisperwood").story);
+  assert.equal(oldTown[1].side, "Private");
   for (const [id, stock] of Object.entries(sixthPlanText)) {
     const edits = [{ id, ...stock, side: "" }, { id, ...stock, story: "Personal notes" }];
     refreshStories(edits);
