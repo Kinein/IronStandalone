@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Aldmere · The island</title>
+<title>Aldmere · The western road</title>
 <style>
 *{box-sizing:border-box}body{margin:0;overflow:hidden;background:#162823;color:#fff4d8;font:14px/1.45 system-ui,sans-serif}
 #scene{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}#scene:active{cursor:grabbing}
@@ -40,36 +40,110 @@ h1{font-size:21px}#tools{flex-direction:column-reverse;align-items:end;gap:4px}#
 #prompt{bottom:134px;white-space:nowrap}#where{font-size:11px}}
 @media(max-width:680px){
 #grid{display:block}#panel{margin-top:10px;gap:7px}#desc{min-height:0}dialog{width:min(94vw,475px)}#atlas{width:min(100%,41vh);margin:auto}#panel small{display:none}}
+[hidden]{display:none!important}
+body{--gold:#ffda8d;--ink:#11201f;color:#fff4dc;background:#10201f}
+#loading{text-align:center;background:radial-gradient(ellipse at 50% 30%,#23413d,#101c1d);gap:10px}
+#loading strong{font:40px Georgia,serif;letter-spacing:0}
+#loading span{font-size:12px;color:#dcdfce;letter-spacing:.4px}
+#loading i{width:205px;margin:12px auto;height:2px;background:#ffe0a324;overflow:hidden}
+#loading i:before{content:'';display:block;width:45%;height:100%;background:var(--gold);animation:load 1.5s infinite ease-in-out}
+@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(325%)}}
+#info{padding:0;background:none;box-shadow:none;border:0;text-shadow:0 2px 6px #000b}
+#info h1{font-size:clamp(23px,2.4vw,36px);line-height:1.04}
+#info small{color:#ffe2a6}
+#where{color:#fff3d4}
+#shade{position:fixed;inset:0;pointer-events:none;background:linear-gradient(180deg,#07181bc9,transparent 19%,transparent 80%,#09171278)}
+#tools button,#instructions,#guide,#compass,#prompt{background:#10221fde;border:1px solid #efce9159;box-shadow:0 3px 14px #0e1e1929}
+#tools button:hover,#guide button:hover,#prompt:hover{color:#ffe6ad;background:#224039;border-color:var(--gold)}
+#tools{gap:7px}#tools button{min-height:39px;font-size:13px;font-weight:550;padding:8px 13px;border-radius:6px}
+#guide{position:fixed;bottom:23px;right:23px;display:flex;align-items:center;gap:11px;padding:8px 9px 8px 15px;border-radius:8px}
+#guide small{margin:0 0 2px;font-size:9px;letter-spacing:1.45px}
+#guide strong{font:18px Georgia,serif}
+#guide button{padding:8px 12px;font-size:12px;color:#ffe4a1;background:#ffffff09;box-shadow:none;border-radius:5px}
+#bearing{width:24px;height:24px;color:var(--gold);flex-shrink:0}
+#instructions{font-size:12px;background:none;border:0;box-shadow:none;text-shadow:0 1px 5px #000,0 1px 2px #0009}
+footer{bottom:22px;left:96px;transform:none}
+#compass{width:50px;height:50px;bottom:22px}
+#prompt{padding:11px 20px;bottom:114px}
+#restoreHint{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);color:#fff4d8;
+  padding:8px 12px;background:#10221fde;border-radius:6px;pointer-events:none}
+body:not(.clear) #restoreHint{display:none}
+body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){display:none}
+#touch button[data-key=ShiftLeft]{font-size:10px}
+#touch button{background:#0b211bbb}
+#scope{font-size:12px;padding:7px 12px}
+@media(max-width:1060px){#instructions{display:none}}
+@media(pointer:coarse),(max-width:800px){
+  #info{max-width:56vw}
+  #info h1{font-size:23px}
+  #info small{font-size:9px;letter-spacing:1.4px}
+  #where{font-size:11px}
+  #tools button{min-height:32px;padding:6px 10px;font-size:12px}
+  #tools{gap:5px}#quiet{display:none}
+  #guide{bottom:22px;right:10px;max-width:calc(100vw - 185px);padding:10px;gap:7px;flex-wrap:wrap;justify-content:center}
+  #guide strong{font-size:16px}
+  #guide button{padding:6px 10px}
+  #bearing{width:17px}
+  #prompt{bottom:142px}
+  #touch{left:10px}
+}
+@media(max-height:500px){
+  #info{top:8px;left:10px}
+  #guide{bottom:10px}
+  #touch{bottom:10px}
+  #prompt{bottom:80px}
+  #grid{display:grid;grid-template-columns:1fr 1fr}
+  #atlas{width:55vh}
+  dialog{width:min(96vw,710px)}
+  #panel,#desc{font-size:12px;gap:5px;min-height:0}
+}
 </style>
 </head>
 <body>
 <canvas id="scene" aria-label="Walkable Aldmere environment"></canvas>
+<div id="shade"></div>
 <section id="info" class="glass"><small id="region">Aldmere</small><h1 id="name"></h1><p id="where"></p></section>
-<header><div class="row" id="tools"><button id="mode" aria-pressed="false">Place</button><button id="camera">Walk</button><button id="map">Atlas · M</button></div></header>
+<header><div class="row" id="tools"><button id="mode" aria-pressed="false" hidden>Place</button><button id="camera" title="Walk or fly · F">Fly</button><button id="map">Map · M</button><button id="quiet" title="Hide controls · Double-click to restore">Hide · H</button><button id="leave" hidden>Return</button></div></header>
+<div id="restoreHint" hidden>Double-click or press H to show controls</div>
 <div id="edit" class="glass" hidden><small>Scene placement</small><p id="piece">Pick a placed model</p>
 <p>Click the ground to move it. Use [ and ] to rotate. Esc deselects.</p>
 <div class="row"><button id="turn">Rotate</button><button id="undo">Undo</button><button id="reset">Restore</button><button id="export">Export</button></div></div>
 <button id="prompt"></button>
 <div id="compass" class="glass"><svg width="48" height="48" viewBox="-24 -24 48 48"><path d="M0 -10 L6 11 L0 7 L-6 11Z" fill="#ffda8d"/><text y="-12" text-anchor="middle" fill="#fff4d8" font-size="10">N</text></svg></div>
-<div id="touch"><i></i><button data-key="KeyW">↑</button><i></i><button data-key="KeyA">←</button><button data-key="KeyS">↓</button><button data-key="KeyD">→</button></div>
-<footer><span id="instructions" class="glass"><b>WASD</b> move　<b>Shift</b> run　<b>Drag</b> look　<b>Scroll</b> zoom　<b>F</b> walk / fly</span></footer>
-<dialog id="travel"><div class="row"><h2>Island atlas</h2><button id="close" aria-label="Close atlas">✕</button></div>
+<div id="touch"><i></i><button data-key="KeyW" aria-label="Forward">↑</button><button data-key="ShiftLeft">Run</button><button data-key="KeyA" aria-label="Left">←</button><button data-key="KeyS" aria-label="Back">↓</button><button data-key="KeyD" aria-label="Right">→</button></div>
+<footer><span id="instructions"><b>WASD</b> move　<b>Shift</b> run　<b>Drag</b> look　<b>F</b> walk / fly　<b>H</b> hide controls</span></footer>
+<aside id="guide" hidden>
+  <svg id="bearing" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 21 22 12 17 3 22Z" fill="currentColor"/><path d="M12 3 12 16 19 20Z" fill="#584126"/></svg>
+  <div><small id="range"></small><strong id="next"></strong></div>
+  <button id="follow" title="Follow on foot · R">Follow · R</button>
+</aside>
+<dialog id="travel"><div class="row"><h2 id="atlasTitle">Western route</h2><button id="scope">Whole island</button><button id="close" aria-label="Close atlas">✕</button></div>
 <div id="grid"><canvas id="atlas" width="780" height="780" aria-label="Click a location to travel"></canvas>
-<div id="panel"><div><small>38 regions · Draft 7</small><select id="target" aria-label="Travel destination"></select></div>
-<p id="desc"></p><button id="go">Travel</button><a href="poi-constructor.html#plan">Open world plan ↗</a></div></div></dialog>
-<div id="loading">Surveying Aldmere…</div>
+<div id="panel"><div><small id="districts"></small><select id="target" aria-label="Travel destination"></select></div>
+<p id="desc"></p><button id="go">Travel</button><a href="poi-constructor.html#plan" target="_blank" rel="noopener">Open world plan ↗</a></div></div></dialog>
+<div id="loading"><small>Aldmere</small><strong>The western road</strong><i></i><span id="status">Preparing the landscape…</span></div>
 <!--
 @@LICENSE@@
 -->
 <script type="module">
 const $=id=>document.getElementById(id);
-async function decode(data) {
-  const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
-  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+function unpack(data){
+  const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(data):Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')));
 }
+const decode=data=>unpack(data).text();
 @@LAND@@
 @@PLACES@@
+@@WESTERN@@
+@@ROAD@@
+@@ROADSIDE@@
+@@SCENERY@@
+@@WALK@@
+@@PAINT@@
+@@BELOW@@
 async function start(){
+  const westData=unpack(@@WEST@@).arrayBuffer();
+  const groundSource='data:image/jpeg;base64,@@GROUND@@',cloudSource='data:image/jpeg;base64,@@CLOUDS@@';
   const url=URL.createObjectURL(new Blob([await decode(@@THREE@@)],{type:'text/javascript'}));
   const T=await import(url);
   URL.revokeObjectURL(url);

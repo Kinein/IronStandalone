@@ -1,34 +1,56 @@
 # Aldmere environment
 
-Open [world.html](../../world.html) directly in a modern WebGL 2 browser. The game map’s **Explore Draft 7** link and the planner’s **3D** button open this environment. It uses no RPG population, combat logic, quest state or save slots. The existing game and planner remain playable separately.
+Choose **Walk from wagon** in [Window Hall or the game map](../../index.html). The campaign pauses until you choose **Return**. The walk has no player model, creatures, NPCs, combat or quest state. It leaves the campaign save alone.
+
+[Start at the wagon](../../world.html#wagon) also works on its own, including offline in a modern WebGL 2 browser. The planner’s **3D** links use the same island. Greenhollow, Silkwood and Deepwood use the [western Blender scenery](west/README.md). The other 35 regions retain their blockouts.
 
 ## Explore
 
-Drag to look around. Scroll to change the orbit distance. Use **WASD** or the touch arrows to move, **Shift** to run, **F** to switch between ground and aerial movement and **M** to travel. Pick a named site in the atlas, click the land for a free position or start with a URL fragment such as `#greenhollow`, `#saltwind`, `#winterlock`, `#silkwood`, `#bellhaven` or `#bridge1`.
+The gold line on the map runs about 7.8 km. Follow the wagon track east to [Brackenford](../../world.html#brackenford). Turn south past the well and cross the West road bridge. Look for the copper vats and indigo cloth at the [dyers’ yard](../../world.html#silkwood), then follow the forest path to Birch Walk, the webbed den and Moth Glade. The Cedar road leads into [Deepwood](../../world.html#deepwood). Head west from Greenward Lodge to [Oakheart](../../world.html#oakheart).
 
-At Dry Mouth, Spring Mouth or the spider den, click the entrance prompt or press **E**. The first two lead to separate levels of the same gorge. Walk the high trestle east to the cache, or operate the sluice from the lower walk and head west to the rockfall. The spider den has five linked chambers at one level. Interior travel uses its own local scale. The two interactive quest previews are still in [the planner](../../poi-constructor.html#caves).
+| Control | Action |
+| --- | --- |
+| **WASD** or touch arrows | Move on foot. Hold **Shift** or **Run** to go faster. |
+| Drag or arrow keys | Look around. |
+| **R** or **Follow** | Walk along the route to the next stop. Press again to pause or continue. Steering with WASD immediately takes over. When away from the route, follow the pointer back to the road. |
+| **M** | View the route, dashed side trails and your heading. Pick a destination or click a point on the map to travel. **Whole island** shows all 38 regions. |
+| **E** or the action prompt | Enter a cave, operate the sluice, descend between the roots or return outside. |
+| **H** | Hide or show controls. Double click the view to bring them back. |
+| **F** | Switch between walking and flying. Scroll to change the orbit distance. |
+| **Esc** | Close the map, restore a hidden interface, stop following, leave the editor or return to the game. |
+
+You can walk the whole outdoor route without travelling through the atlas. Cave entrances connect to separate interiors. [Dry Mouth](../../world.html#dry) leads past the ore cart along the high trestle to the medicine cache. From [Spring Mouth](../../world.html#spring), drain the sluice and follow the descending steps to the rockfall in the same gorge. The [spider den](../../world.html#spiders) has five linked chambers on one level and an optional exit to Moth Glade. At Oakheart turn left around the stones to find the Root Room. Quest previews remain in [the planner](../../poi-constructor.html#caves).
 
 ## Move a piece
 
-Choose **Place** and click a placed outdoor object. Click open land to move it. **[** and **]** rotate by 15 degrees. **Undo** reverts the most recent edit. **Restore** returns the selected piece to its authored location. Changes persist in this browser under `aldmere.environment.placements.1` when local storage is available. Export saves a JSON list of the changed transforms including mesh, site, piece index and world coordinates. Use the list as reference for permanent changes to [places.js](places.js). A site's own pivot moves its cluster together. Update linked roads in the survey when relocating a settlement.
+Switch to **Fly**, choose **Place** and click an outdoor model. Click open land to move it. **[** and **]** rotate by 15 degrees. **Undo** reverts the most recent edit. **Restore** returns the selected piece to its authored location. Changes persist in the browser under `aldmere.environment.placements.1` when local storage is available. **Export** saves a JSON list of changed transforms including mesh, site, piece index and world coordinates. A building carries its linked furnishings, lights and collision footprint. Its doors stay open as it turns.
 
-The editor covers authored exterior pieces. Procedural vegetation, terrain, roads, bridge spans and cave sets are generated separately. The survey’s original cells set district boundaries. Elevations, layouts within sites, materials, vegetation and local approaches are design interpretations. Walking uses a height field and simple footprint collisions. Buildings are exterior shells. This is a first environment pass, with further work possible on traversal, individual interiors and distant scenery.
+Ground cover, terrain, roads, bridge spans and cave sets stay fixed. Moving a prop into the guide’s path can block a walk. Restore it or walk around it. To relocate an entire site, update its survey pivot, the matching planner position and its approach paths. The original piece indices remain reserved so local edits elsewhere on the island keep their references.
 
 ## Rebuild
 
 - [Concepts](concepts/README.md) contains the two environment boards.
-- [The western route](west/README.md) contains a separate Blender scenery library, 13 story views and a placement survey of Greenhollow, Silkwood and Deepwood. The playable draft still uses the original blockout.
+- [The western route](west/README.md) contains 84 source models, 13 story views and the placement survey. [export.py](west/export.py) reads the saved file, keeps the local pivots, samples collision at traveller height and generates simpler versions of distant vegetation and rock. The brush texture, vertex pigments, UVs and finish classes are packed with the geometry.
 - [Aldmere.blend](Aldmere.blend) is a gallery of 53 individual objects at metre scale, Z up, fronts towards −Y. Use Blender’s Append command to reuse individual objects. Gallery spacing has no effect on placement in the world.
 - [kit.py](kit.py) generates that gallery and [kit.json](kit.json), the matching indexed geometry with face pigments. Edit the generator for reproducible changes. Running it overwrites both generated files. Save manual Blender changes separately.
-- [build.cjs](build.cjs) reads the planner’s resolved Draft 7 through the same survey entry point as the planner tests. It packages Three.js 0.170.0, the survey, geometry and runtime into the offline HTML. The existing HTML supplies the pinned engine on an offline rebuild. For a fresh build without the HTML, install the pinned dependency with `npm install --prefix tools/aldmere --ignore-scripts`.
-- [land.js](land.js) interpolates survey coordinates in metres, X east and Z south, on a 10 m terrain grid. Y is elevation. [places.js](places.js) uses site pivots, local offsets and rotations in degrees. [view.js](view.js) streams scenery, draws the atlas, places the cave interiors and handles travel and selection.
+- [build.cjs](build.cjs) reads the planner’s resolved Draft 7 through the same survey entry point as the planner tests. It packages Three.js 0.170.0, the survey, geometry and runtime into the offline HTML, along with the existing Field Walks ground and sky studies. The existing HTML supplies the pinned engine and western geometry on an offline rebuild. For a fresh build without the HTML, install the pinned dependency with `npm install --prefix tools/aldmere --ignore-scripts` and run the Blender export below.
+- [land.js](land.js) interpolates survey coordinates in metres, X east and Z south, on a 10 m terrain grid. Y is elevation. [places.js](places.js) supplies the original pivots. [terrain.js](west/terrain.js) aligns the western placements, masks and thresholds. [path.js](west/path.js) defines the route, side trails and stops. [walk.js](west/walk.js) follows them using the same collision checks as free movement.
+- [paint.js](west/paint.js), [scenery.js](west/scenery.js) and [roadside.js](west/roadside.js) handle the meshes, surface finishes, forest and roadside details. [underground.js](west/underground.js) connects the interior sets. [view.js](view.js) handles streaming terrain, lighting, the first-person camera, atlas, controls and placement.
 
-From the repository root with Node 22 or newer and Blender 5.3 installed, run the following. Skip the first command for geography or placement changes.
+For changes to the runtime or planner, rebuild and test from the repository root with Node 22 or newer.
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 4 --python-exit-code 1 --python tools/aldmere/kit.py
 node tools/aldmere/build.cjs
-node --test tests/aldmere.test.cjs tests/world-plan.test.cjs tests/poi-constructor.test.cjs
+node --test tests/aldmere.test.cjs tests/western-walk.test.cjs tests/world-plan.test.cjs tests/poi-constructor.test.cjs
 ```
+
+After editing the western models or exporter, run the following with Blender 5.3, then run the tests above. The intermediate `local-specs/aldmere-game/Western-Route.bin` stays local. The builder checks the embedded source hash against the saved Blender file.
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 5 tools/aldmere/west/Western-Route.blend --python-exit-code 1 --python tools/aldmere/west/export.py
+node tools/aldmere/build.cjs --west
+```
+
+To regenerate the separate island blockout, run Blender with `-b --factory-startup --disable-autoexec --python-exit-code 1 --python tools/aldmere/kit.py` before rebuilding the HTML.
 
 [Three.js licence](THREE-LICENSE.txt)

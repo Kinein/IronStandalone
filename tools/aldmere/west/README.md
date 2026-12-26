@@ -2,7 +2,7 @@
 
 Open [Western-Route.blend](Western-Route.blend) in Blender 5.3. It opens at the expedition wagon. Use the scene menu and **F12** to render a view. The solid viewport uses painted vertex colours. Cycles adds the packed brush texture, volume, metal, silk, light and shadows. There is a short guide in the **Start here** text block.
 
-This is the scenery pass for **Greenhollow, Silkwood and Deepwood**. The rest of the island remains in the [original world blockout](../README.md). The Blender file contains no actors, creatures or quest logic. Game export, collision, performance tuning and final traversal are separate work.
+This is the scenery for **Greenhollow, Silkwood and Deepwood**. Choose **Walk from wagon** in [the game](../../../index.html) or [start at the wagon](../../../world.html#wagon) directly. Other regions retain the original blockout. The route contains no actors, creatures or quest logic. The [play and rebuild guide](../README.md) covers controls, collisions and exporting this file with [export.py](export.py).
 
 ## Find a place
 

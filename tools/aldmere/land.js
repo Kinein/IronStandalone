@@ -245,4 +245,4 @@ function makeLand(map,anchors,trails=[]){
   }
   return {zone,ground,sea,deck,index,road,bank,coast,step,n,water,height};
 }
-if(typeof module!=='undefined')module.exports=makeLand;
+if(typeof module!=='undefined')module.exports=Object.assign(makeLand,{hash});

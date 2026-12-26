@@ -1,0 +1,170 @@
+// Instance one copy of each Blender mesh. Near, middle and distant woods
+// share the same roots and collision. Only replace buffers when they grow.
+function westernScenery(T,land,art,west,roadside,hash){
+  const outside=new T.Group(),pickable=[],cache=new Map(),dummy=new T.Object3D();
+  const deg=Math.PI/180,boxes=new Map(),key=(i,j)=>i+j*4096;
+  for(const p of roadside.plants){
+    const id=key(Math.floor(p.x/64),Math.floor(p.z/64));
+    if(!boxes.has(id))boxes.set(id,[]);
+    boxes.get(id).push(p);
+  }
+  function matrix(p){
+    dummy.position.set(p.x,p.y,p.z);
+    dummy.rotation.set((p.pitch||0)*deg,p.yaw*deg,(p.roll||0)*deg,'YXZ');
+    dummy.scale.fromArray(p.size);
+    dummy.updateMatrix();
+    return dummy.matrix;
+  }
+  function object(name,count){
+    const geo=art.load(name);
+    const m=new T.InstancedMesh(geo,art.material(name),count);
+    m.name=name;
+    m.receiveShadow=true;
+    m.castShadow=!name.endsWith(' · Lane')&&name[0]!=='^';
+    return m;
+  }
+  function still(items){
+    const group=new T.Group(),byName=new Map();
+    for(const item of items){
+      if(!byName.has(item.mesh))byName.set(item.mesh,[]);
+      byName.get(item.mesh).push(item);
+    }
+    for(const [name,list] of byName){
+      const mesh=object(name,list.length);
+      list.forEach((p,i)=>mesh.setMatrixAt(i,matrix(p)));
+      group.add(mesh);
+    }
+    return group;
+  }
+  function groundCover(x,z,add){
+    // Use fixed 1.65 metre cells. Distant clusters use a sparser subset.
+    if(!west.inWest(x,z)&&![-40,40].some(u=>[-40,40].some(v=>west.inWest(x+u,z+v))))return;
+    const a=Math.floor(x/1.65),b=Math.floor(z/1.65);
+    for(let i=a-25;i<=a+25;i++)for(let j=b-25;j<=b+25;j++){
+      const u=(i+hash(i,j+13))*1.65,v=(j+hash(j,i+31))*1.65;
+      const d=(x-u)**2+(z-v)**2,h=hash(j-8,i);
+      if(d>1600||h>(d>529?.16:.58)||!west.inWest(u,v))continue;
+      const k=land.index(u,v),gap=roadside.verge(u,v),r=roadside.clearing(u,v,24);
+      if(r<13.7||land.bank[k]<3||gap< -1.1||land.deck(u,v)!=null||land.coast[k]<14)continue;
+      const wild=land.zone(u,v).id==='whisperwood',s=hash(i+357,j-4);
+      const bloom=.5+.24*Math.cos(u*.347+v*.232)+.24*Math.sin(v*.457-u*.12);
+      if(gap<-.08){
+        if(h<.24&&d<850){
+          const size=.32+s*.52;
+          add({mesh:s<.58?'Rock chips':'Road stone',x:u,y:land.ground(u,v)+.042,z:v,yaw:360*h,
+            size:[size,.36,size],fixed:true});
+        }
+        continue;
+      }
+      let mesh='Tuft';
+      if(s<.095&&gap>.53)mesh='Fern';
+      else if(s<.18&&wild||s<.039)mesh='Rock chips';
+      else if(s<.56&&!wild&&bloom>.49)mesh=bloom>.636?'Rose campion':'Daisies';
+      else if(gap<.15)mesh='Rock chips';
+      if(mesh==='Fern'&&d>327)continue;
+      const scale=(.39+h*1.22)*(mesh==='Fern'?.85:mesh==='Tuft'?1.31:1);
+      add({mesh,x:u,y:land.ground(u,v)-.016,z:v,yaw:360*hash(i-317,j+19),size:[scale,scale,scale],fixed:true});
+    }
+  }
+  // A little vapour above each copper vat and cookpot. Bind to the mesh
+  // pivot so a move in the placement editor carries the plume with it.
+  const pots=west.placed.filter(p=>p.mesh==='Copper vat'||p.mesh==='Campfire');
+  const vapour=new T.Group();
+  const vapourMat=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,uniforms:{seconds:art.time},
+    vertexShader:`
+      attribute vec3 drift;
+      varying vec3 mist;
+      uniform float seconds;
+      void main(){
+        float f=fract(seconds*drift.y+drift.x);
+        float phase=drift.z+seconds*1.22+f*2.;
+        vec3 offset=position+vec3(sin(phase)*.12+f*.212,1.24*f,.1*cos(phase));
+        vec4 view=modelViewMatrix*vec4(offset,1.);
+        mist=vec3(phase,f,smoothstep(.1,.87,-view.z)*(1.-smoothstep(16.,31.,-view.z)));
+        gl_Position=projectionMatrix*view;
+        gl_PointSize=clamp((.26+f*.41)*450./max(.08,-view.z),1.,138.);
+      }`,
+    fragmentShader:`
+      varying vec3 mist;
+      void main(){
+        vec2 p=gl_PointCoord*2.-1.;
+        p.x+=.12*sin(mist.x*2.+p.y*4.);
+        float phase=mist.y, falloff=max(0.,1.-dot(p,p));
+        float w=smoothstep(0.,.21,phase)*(1.-smoothstep(.23,.98,phase));
+        gl_FragColor=vec4(1.,.978,.893,falloff*falloff*w*mist.z*.137);
+        #include <colorspace_fragment>
+      }`
+  });
+  const specks=[],flow=[];
+  for(let i=0;i<26;i++){
+    specks.push((hash(i,4)-.5)*.46,0,(hash(2,i)-.5)*.25);
+    flow.push(i/26,.34+hash(i,7)*.113,hash(41,i)*6.28);
+  }
+  const steam=new T.BufferGeometry();
+  steam.setAttribute('position',new T.Float32BufferAttribute(specks,3));
+  steam.setAttribute('drift',new T.Float32BufferAttribute(flow,3));
+  steam.boundingSphere=new T.Sphere(new T.Vector3(0,.65,0),1.5);
+  for(const p of pots)vapour.add(new T.Points(steam,vapourMat));
+  outside.add(vapour);
+  const shadeCandidates=west.placed.concat(roadside.plants);
+  let px=Infinity,pz=Infinity,zoom=-1;
+  function show(player,distance,force=false){
+    const {x,z}=player;
+    if(!force&&Math.abs(zoom-distance)<18&&(px-x)**2+(pz-z)**2<36)return;
+    px=x;pz=z;zoom=distance;
+    const byName=new Map(),extent=Math.min(688,368+distance*.78);
+    function add(p){
+      const d=Math.hypot(p.x-x,p.z-z,distance*.36);
+      let name=p.mesh;
+      if(west.canopies.has(name)||name==='Cut bank'||name==='Mossy boulder'){
+        const s=p.size[0];
+        if(d>extent||name==='Mossy boulder'&&d>72*s)return;
+        if(d>94*s)name='^'+name;
+        else if(d>28*s&&name!=='Mossy boulder')name='~'+name;
+      }else if(west.dressing.has(name)){
+        if(d>(name==='Paving'||name==='Road stone'?57:name==='Fern'?23:34))return;
+      }else if(!name.endsWith(' · Lane')){
+        const span=art.meta.meshes[name].width;
+        if(d>Math.min(extent,46+Math.max(...span)*28))return;
+      }else if(d>225)return;
+      if(!byName.has(name))byName.set(name,[]);
+      byName.get(name).push(p);
+    }
+    for(const p of west.placed)if(Math.abs(x-p.x)<extent&&Math.abs(z-p.z)<extent)add(p);
+    for(let i=Math.floor((x-extent)/64);i<=(x+extent)/64;i++)
+      for(let j=Math.floor((z-extent)/64);j<=(z+extent)/64;j++){
+        const cells=boxes.get(key(i,j));
+        if(cells)for(const p of cells)add(p);
+      }
+    groundCover(x,z,add);
+    art.shade(x,z,shadeCandidates,force);
+    for(let i=0;i<pots.length;i++){
+      const p=pots[i],plume=vapour.children[i];
+      plume.visible=Math.hypot(x-p.x,z-p.z)<37;
+      plume.position.set(p.x,p.y+(p.mesh==='Campfire'?1.08:.98)*p.size[1],p.z);
+      plume.scale.fromArray(p.size);
+    }
+    pickable.length=0;
+    for(const mesh of cache.values())mesh.visible=false;
+    for(const [name,items] of byName){
+      let m=cache.get(name);
+      if(!m||m.instanceMatrix.count<items.length){
+        if(m){outside.remove(m);m.dispose();}
+        m=object(name,2**Math.ceil(Math.log2(items.length)));
+        m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+        cache.set(name,m);outside.add(m);
+      }
+      m.count=items.length;
+      m.visible=true;
+      for(let i=0;i<items.length;i++)m.setMatrixAt(i,matrix(items[i]));
+      m.instanceMatrix.needsUpdate=true;
+      m.computeBoundingSphere();
+      if(items.some(p=>!p.fixed)){
+        m.userData.items=items;
+        pickable.push(m);
+      }
+    }
+  }
+  return {outside,still,pickable,show};
+}

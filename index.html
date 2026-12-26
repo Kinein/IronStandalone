@@ -54,6 +54,14 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
 #hearthTools button{border:0;background:none;color:var(--gold);cursor:pointer}
 #hearthTools button:hover,#hearthTools button:focus-visible{color:#fff3ce;filter:drop-shadow(0 0 7px #ffd78a)}
 #hearthTools svg{width:24px;height:24px}
+#walkFromHall{display:flex;align-items:center;gap:8px;color:#ffe0a6;text-decoration:none;background:#261f16ab;border:1px solid #ca9f5a99;border-radius:5px;padding:7px 12px;font:15px Marcellus,Georgia,serif}
+#walkFromHall:hover,#walkFromHall:focus-visible{color:#fff3ce;border-color:#f6cb81;background:#4b3722}
+#walkFromMap{color:inherit;text-decoration:none}
+@media(max-width:680px){#walkFromHall{position:absolute;right:0;top:calc(100% + 10px);font-size:13px}}
+#westernWalk{padding:0;max-width:none;max-height:none;inset:0;width:100%;height:100%;margin:0;border:0;background:#11201f;color:#ffe0a6}
+#westernWalk::backdrop{background:#11201f}
+#westernWalk iframe{display:block;width:100%;height:100%;border:0}
+#exitWesternWalk{position:absolute;top:20px;right:20px;pointer-events:auto}
 #hearth svg,.talentView svg{display:block;flex-shrink:0}
 #hearthNav button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;width:clamp(44px,min(9vw,13vh),144px);aspect-ratio:1.45;display:grid;place-items:center;padding:0;border:0;background:none;color:white;filter:drop-shadow(0 2px 3px #080f1c)}
 #hearthNav button[hidden]{display:none}
@@ -1061,7 +1069,15 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
 <section id="hearth" hidden aria-label="Operator’s base">
   <header>
     <div><small>The Operator</small><h1 id="roomTitle" aria-live="polite"></h1></div>
-    <nav id="hearthTools" aria-label="Family"></nav>
+    <nav id="hearthTools" aria-label="Family">
+      <a id="walkFromHall" href="world.html#wagon" title="Explore Greenhollow, Silkwood and Deepwood on foot">
+        <svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 17V9c0-7 14-7 14 0v8M9 4h9q5 0 5 5v8H2v3h21v-3m0 3 4 2M5 17v-6a4 4 0 0 1 8 0v6"/>
+          <circle cx="7" cy="21" r="3.3" fill="#261f16"/><circle cx="19" cy="21" r="3.3" fill="#261f16"/>
+        </svg>
+        Walk from wagon
+      </a>
+    </nav>
   </header>
   <nav id="stationKeys" aria-label="Room interactions"></nav>
   <nav id="hearthNav" aria-label="Passages"></nav>
@@ -1073,6 +1089,9 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
     <h2 id="stationTitle"></h2><div id="stationContent"></div>
   </section>
 </section>
+<dialog id="westernWalk" aria-label="Walk the western road">
+  <button id="exitWesternWalk" class="sbtn" type="button">Return</button>
+</dialog>
 <div id="conditions"></div><div id="familyTracker"></div>
 <div id="familyBlock" hidden><p id="familyError"></p><button class="go" onclick="location.reload()">Reload game</button></div>
 <dialog id="settings" aria-labelledby="settingsTitle">
@@ -1187,7 +1206,7 @@ body.walk-view :is(#mm,#zoneText,#bottom,#log,#familyTracker,#conditions,#stam,#
     <div id="mapHead">
       <div id="atlasHeading"><h3 id="mapTitle">Aldmere</h3><span id="mapInfo">World map</span></div>
       <button class="sbtn" id="atlasWorld">‹ World map</button>
-      <a class="sbtn" href="world.html" target="_blank" rel="noopener" title="Explore the new Draft 7 landscape without characters">Explore Draft 7</a>
+      <a class="sbtn" id="walkFromMap" href="world.html#wagon" title="Explore the western road and the island without characters">Walk from wagon</a>
       <button class="sbtn" id="atlasHere">My location</button>
       <button class="sbtn" id="graveLayer" aria-pressed="false">Tombstones</button>
       <button class="sbtn" id="mailLayer" aria-pressed="false">Mailboxes</button>
@@ -17673,7 +17692,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     this.ui.actionBar.press(e);
   }onKey(e,t){
     const i=this.ui;
-    if(!heroElement("characterGate").hidden||!heroElement("familyBlock").hidden||this.settings?.open)return;
+    if(!heroElement("characterGate").hidden||!heroElement("familyBlock").hidden||this.settings?.open||this.westernWalk?.open)return;
     if(this.switcher?.flight)return;
     if(e==="KeyG"&&!this.atHome)return this.memorials.toggle();
     if(this.memorials?.replay){
@@ -17987,6 +18006,7 @@ uniform float uTime;`).replace("#include <begin_vertex>",`#include <begin_vertex
     const weights=this.sky.u.skyWeights.value;
     this.sky.u.sunDir.value.set(.65-.42*weights.z,.53-.20*weights.x+.22*weights.y,.35+.38*weights.z).normalize();woodlandLighting(this,e,resetGrove);lightWalk(this)}frame(){
     const elapsed = this.clock.getDelta();
+    if(this.westernWalk?.open)return;
     if(this.trials?.dialog.open||this.settings?.open){this.pool.pump(8);return;}
     if(!heroElement("familyBlock").hidden)return;
     if (this.switcher?.flight) {this.messages?.update();return this.switcher.frame(elapsed);}
@@ -24931,6 +24951,42 @@ function setupSettings(g){
   };
 }
 
+// Enter the same offline island as the map planner. Freeze the campaign
+// while the walking camera owns input. A fresh entry starts at the wagon.
+function setupWesternWalk(g){
+  const dialog=heroElement("westernWalk"),exit=heroElement("exitWesternWalk");
+  let frame;
+  for(const id of ["walkFromHall","walkFromMap"]){
+    const link=heroElement(id);
+    link.onclick=event=>{
+      if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
+      event.preventDefault();
+      if(dialog.open)return;
+      g.input.unlock();g.input.keys.clear();
+      g.input.jump=g.input.drop=g.input.lmb=g.input.rmb=false;
+      g.hearth.hover();
+      frame=document.createElement("iframe");
+      frame.title="Aldmere · The western road";
+      frame.src=link.href;
+      dialog.append(frame);
+      dialog.showModal();
+      frame.focus();
+    };
+  }
+  exit.onclick=()=>dialog.close();
+  window.addEventListener("message",event=>{
+    if(!frame||event.source!==frame.contentWindow)return;
+    if(event.data==="aldmere.walkReady"){exit.hidden=true;frame.focus();}
+    if(event.data==="aldmere.closeWalk")dialog.close();
+  });
+  dialog.addEventListener("close",()=>{
+    frame?.remove();frame=null;exit.hidden=false;
+    g.input.keys.clear();
+    if(!g.ui.mapOpen)g.canvas.focus();
+  });
+  return dialog;
+}
+
 function startFamily(){
   if(!setupFamilyData())return;
   const preview=new HeroPortrait(),gate=heroElement("characterGate"),form=heroElement("characterForm");
@@ -24953,6 +25009,7 @@ function startFamily(){
     gate.hidden=false;paint();heroElement("charName").focus();
   });
   g.settings=setupSettings(g);
+  g.westernWalk=setupWesternWalk(g);
   for(const [id,race] of Object.entries(races))heroElement("charRace").add(new Option(race.name,id));
   for(const [id,start] of Object.entries(Qe.starts)){
     const zone=Qe.zones.find(z=>z.id===start.zone);

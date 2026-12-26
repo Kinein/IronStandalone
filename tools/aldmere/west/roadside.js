@@ -1,0 +1,140 @@
+// Distances to actual road edges, rather than a rounded terrain cell.
+// Used for path widths, the woodland verge and the gaps around a traveller.
+function westernRoadside(map,land,west,path,random){
+  const sections=new Map(),cell=32,code=(i,j)=>i+j*4096;
+  const roads=[...map.roads,...path.tracks];
+  function width(r){return r.branch?.88:r.foot?1.18:r.minor?2.16:3.47;}
+  for(const r of roads){
+    for(let i=1;i<r.points.length;i++){
+      const [x,z]=r.points[i-1],[u,v]=r.points[i];
+      if(!west.inWest(x,z)&&!west.inWest(u,v))continue;
+      const dx=u-x,dz=v-z,sq=dx*dx+dz*dz;
+      if(sq<.001)continue;
+      const segment={x,z,dx,dz,sq,width:width(r),name:r.name};
+      for(let a=Math.floor((Math.min(x,u)-18)/cell);a<=Math.floor((Math.max(x,u)+18)/cell);a++)
+        for(let b=Math.floor((Math.min(z,v)-18)/cell);b<=Math.floor((Math.max(z,v)+18)/cell);b++){
+          const k=code(a,b);
+          if(!sections.has(k))sections.set(k,[]);
+          sections.get(k).push(segment);
+        }
+    }
+  }
+  function verge(x,z,nameOnly=false){
+    let d=99,name;
+    const local=sections.get(code(Math.floor(x/cell),Math.floor(z/cell)));
+    if(local)for(const edge of local){
+      const dx=x-edge.x,dz=z-edge.z;
+      const t=Math.max(0,Math.min(1,(dx*edge.dx+dz*edge.dz)/edge.sq));
+      const gap=Math.sqrt((dx-t*edge.dx)**2+(dz-t*edge.dz)**2)-edge.width;
+      if(gap<d){d=gap;name=edge.name;}
+    }
+    return nameOnly?(d<2.5?name:undefined):d;
+  }
+  const sites=[...west.sites.values()].filter(a=>a.id!=='bridge0');
+  function clearing(x,z,r=60){
+    let sq=r*r;
+    for(const a of sites)sq=Math.min(sq,(a.x-x)**2+(a.z-z)**2);
+    return Math.sqrt(sq);
+  }
+  const veg=west.stands.filter(p=>verge(p.x,p.z)>Math.max(1.6,p.size[0]*(p.mesh==='Cut bank'?5.02:.98)));
+  function put(mesh,x,z,yaw=0,size=1,dy=0){
+    const p={mesh,x,y:land.ground(x,z)+dy,z,yaw,west:true,fixed:true,size:[size,size,size]};
+    veg.push(p);return p;
+  }
+  // Fill the margins of the roads, leaving the surveyed pasture between
+  // groups. Each copse is deterministic from every direction of approach.
+  for(const [key] of sections){
+    const i=((key+2048)&4095)-2048,j=(key-i)/4096;
+    for(let a=i*4;a<i*4+4;a++)for(let b=j*4;b<j*4+4;b++){
+      const x=8*(a+random(a,b)),z=8*(b+random(b,a-4)),k=land.index(x,z);
+      const d=verge(x,z);
+      if(!west.inWest(x,z)||d<1.6||d>18||land.bank[k]<12||land.deck(x,z)!=null||clearing(x,z)<22)continue;
+      const green=land.zone(x,z).id==='greenhollow',deep=land.zone(x,z).id==='whisperwood';
+      const shade=.41*Math.cos(x*.023+z*.011)+.34*Math.sin(z*.036-x*.019)+.26*Math.sin(x*.107+z*.157);
+      const h=random(a-55,b+137),s=random(b-71,a+110);
+      const chance=(green?.156:deep?.69:.52)+shade*(green?.26:.48);
+      if(h<chance){
+        let key='Oak';
+        if(deep)key=s<.37?'Cedar':'Woodland oak';
+        else if(!green)key=s<.17?'Oak':'Silver birch';
+        else if(s<.19)key='Apple tree';
+        const scale=(.796+random(b-31,a)*.88)*(green?.93:deep?1.36:1.04);
+        put(key,x,z,s*360,scale,-.108*scale);
+      }else if(random(b+37,a)<.131){
+        const scale=.462+1.788*s;
+        put('Mossy boulder',x,z,h*360,scale,-.16*scale);
+      }
+    }
+  }
+  // Frame each clearing with uneven groups. Keep sight lines along the
+  // entrance lanes, and leave the meadow outside the settlement open.
+  for(const {id,x,z} of sites){
+    const zone=land.zone(x,z).id,green=zone==='greenhollow',deep=zone==='whisperwood';
+    const count=deep?58:green?24:36;
+    for(let i=0;i<count;i++){
+      const a=i*2.4+random(x,i)*.29,r=20+random(i,z)*24;
+      const u=x+Math.sin(a)*r,v=z+Math.cos(a)*r;
+      const h=random(z-37,i),s=random(i-3,x+27);
+      if(verge(u,v)<2.3||!west.inWest(u,v)||land.bank[land.index(u,v)]<8)continue;
+      if(green&&id!=='wagon'&&Math.sin(a*3.13)>.07)continue;
+      if(id==='wagon'&&u>x+8&&v>z-4)continue;
+      const name=deep?(h<.26?'Cedar':'Woodland oak'):green?(h<.35?'Apple tree':'Oak'):'Silver birch';
+      const k=(.71+.88*s)*(deep?1.41:1.03);
+      put(name,u,v,h*360,k,-.098*k);
+    }
+  }
+  // Landmark clusters break up the long hauls. Place each work yard on a
+  // level shoulder. Its open side faces the road in both travel directions.
+  const selected=new Set(),stations=[
+    [156,1,'timber'],[362,-1,'orchard'],[809,-1,'orchard'],[1109,1,'timber'],
+    [1478,-1,'rest'],[1909,1,'birch'],[2154,-1,'indigo'],[2462,1,'birch'],[2776,-1,'indigo'],
+    [3313,1,'birch'],[3611,-1,'indigo'],[4075,1,'birch'],[4385,-1,'silk'],[4732,1,'baskets'],
+    [5112,1,'baskets'],[5444,-1,'silk'],[5813,1,'indigo'],[6059,-1,'cedar'],[6410,1,'cedar'],
+    [6642,-1,'rest'],[6930,1,'cedar'],[7398,-1,'cedar'],[7643,1,'stone']
+  ];
+  for(const [mark,sign,kind] of stations){
+    for(let offset=0;offset<=68;offset+=4){
+      const a=path.point(mark+offset),b=path.point(mark+offset+1);
+      const angle=Math.atan2(b.z-a.z,b.x-a.x)+(sign<0?Math.PI:0);
+      const c=Math.cos(angle),s=Math.sin(angle);
+      const x=a.x-s*7.7,z=a.z+c*7.7;
+      if(!west.inWest(x,z)||land.bank[land.index(x,z)]<12||verge(x,z)<3.5||
+        Math.max(Math.abs(land.ground(x+3,z)-land.ground(x-3,z)),
+          Math.abs(land.ground(x,z+3)-land.ground(x,z-3)))>.91)continue;
+      const place=(mesh,u,v,turn=0,k=1)=>{
+        const px=x+c*u-s*v,pz=z+c*v+s*u;
+        if(verge(px,pz)<1.9)return;
+        const p=put(mesh,px,pz,180-angle*180/Math.PI+turn,k);
+        selected.add(p);
+      };
+      if(kind==='timber'){
+        place('Log pile',-2,.35);place('Chopping block',.66,-.24,-22);
+        place('Hay cart',3.24,.47,21);place('Oak',-4.9,1.81,30,1.28);
+      }else if(kind==='orchard'){
+        for(let i=-1;i<=1;i++){
+          place('Split rail',i*3.71,0);place('Apple tree',i*4.74,2.54,i*117,1.13);
+        }
+        place('Lost basket',-1,-1.15);place('Hay cart',7,1.36,45);
+      }else if(kind==='rest'){
+        place('Torn shelter',-1.6,1.55,11);place('Supply barrel',2.71,-.89);
+        place('Bench',1.45,-1.21,-17);place('Lantern',3.89,-1.18,30);
+      }else if(kind==='indigo'||kind==='silk'){
+        place(kind==='silk'?'Cut window':'Indigo rack',0,.52,8);
+        place('Silver birch',-2.95,.49,71,1.31);place('Lost basket',1.6,-.6);
+      }else if(kind==='cedar'||kind==='stone'){
+        for(const t of [-1,1])place('Cedar',t*3.6,.02,t*101,1.39);
+        if(kind==='stone')place('Lintel',0,1);
+        else {place('Lantern',1.81,-.43,5);place('Bench',0,0,9);}
+      }else{
+        place('Silver birch',-3,.17,31,1.17);place('Silver birch',1.9,1.28,-63,1.37);
+        place('Mossy boulder',.12,.15,26,1.72);
+        place(kind==='baskets'?'Broken basket':'Lost basket',-1.42,-.45,62);
+      }
+      break;
+    }
+  }
+  const extra=[...selected];
+  const plants=veg.filter(p=>selected.has(p)||!extra.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<6.25));
+  return {plants,verge,clearing,width};
+}
+if(typeof module!=='undefined')module.exports=westernRoadside;
