@@ -9,10 +9,10 @@ const base = JSON.parse(json);
 // Use the same surveys and label anchors as the canvas, without mounting the UI.
 const source = page.slice(page.indexOf("function worldSurvey("), page.indexOf("  const badges=[];"));
 const { current, first, plan, third, fourth, fifth, sixth, seventh, arrivals, span, label,
-  forestLabels, bellQuests, townErrands, townProgress } = Function("base", "$",
+  forestLabels, bellQuests, townErrands, townProgress, townSites, townPaths, townStep } = Function("base", "$",
   source.replace("(()=>{", "return (()=>{") +
   "return {current:sheet(0), first:sheet(1), plan:sheet(2), third:sheet(3), fourth:sheet(4), fifth:sheet(5), sixth:sheet(6), seventh:sheet(7)," +
-  "forestLabels, bellQuests, townErrands, townProgress, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
+  "forestLabels, bellQuests, townErrands, townProgress, townSites, townPaths, townStep, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
 )(base, () => null);
 
 function borders(id, map = plan) {
@@ -371,6 +371,33 @@ test("all three street activities build one meter, then the chief guards the fam
   assert.equal(value, "key");
   assert.equal(townProgress(value, "family"), "free");
   assert.equal(townProgress("free", "reset"), 0);
+});
+
+test("the child's three approaches converge on Cider Square before the cellar rescue", () => {
+  const places = Object.fromEntries(townSites.map(p => [p.id, p]));
+  assert.equal(Object.keys(places).length, townSites.length);
+  for (const {at, label} of townSites) {
+    for (const [x,y] of [at,label]) assert.ok(x > 0 && x < 1100 && y > 0 && y < 840);
+  }
+  const {home, yard, lane, sheds, square, press, gate} = places;
+  assert.ok(home.at[0] < lane.at[0] && lane.at[0] < square.at[0] && square.at[0] < press.at[0]);
+  assert.ok(yard.at[1] < lane.at[1] && sheds.at[1] > lane.at[1]);
+  assert.deepEqual(Object.keys(townPaths), [yard.id, lane.id, sheds.id]);
+  assert.equal(townSites.filter(p => /bell/i.test(p.role)).length, 1);
+  assert.match(gate.role, /bell/);
+  const progress = (value, site) => townProgress(value,site.action);
+  let value = [yard, lane, sheds].reduce(progress, 0);
+  assert.equal(value,45);
+  assert.equal(townStep(value), null);
+  assert.equal(progress(value, square), value);
+  value = [sheds, yard, lane, lane].reduce(progress, value);
+  assert.equal(townStep(value), square.id);
+  assert.equal(progress(value, press), value);
+  value = progress(value, square);
+  assert.equal(townStep(value), press.id);
+  value = progress(value, press);
+  assert.equal(townStep(value), home.id);
+  assert.equal(townStep(townProgress(value,"reset")), null);
 });
 
 test("new story defaults update stock paragraphs individually and preserve private edits", () => {
