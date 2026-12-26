@@ -448,8 +448,8 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
 @media(max-width:355px){
  #planZoom #questMap{display:none}
 }
-#openTown{background:#e8eada;border:1px solid #d5dac5;color:var(--green);font-size:13px;width:100%;margin:1px 0 11px}
-#openTown:hover,#townList button:hover{background:#dae3d4}
+#openTown,#openSilk{background:#e8eada;border:1px solid #d5dac5;color:var(--green);font-size:13px;width:100%;margin:1px 0 11px}
+#openTown:hover,#openSilk:hover,#townList button:hover{background:#dae3d4}
 #townPlan{margin:0;padding:0;width:100vw;height:100dvh;max-width:none;max-height:none;border:0;background:#899c5c;color:var(--ink);overflow:hidden}
 #townPlan[open]{display:grid;grid-template-columns:1fr clamp(325px,26vw,390px);grid-template-rows:62px minmax(0,1fr)}
 #townPlan header{grid-column:1/-1;gap:14px}
@@ -554,6 +554,39 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
  #errandList button{padding:8px 3px;font-size:13px;gap:8px}
  #errandList small{font-size:12px}
  #errandCard{padding:10px}
+}
+#silkPanel{background:#f8f6ec;box-shadow:-4px 0 18px #20332d42;z-index:2;overflow:auto;padding:20px;--silk-ink:#2a5147}
+#silkPanel h2{font:27px/1.2 var(--serif);margin:5px 0 14px;letter-spacing:-.4px}
+#silkCard{border:1px solid #d5c9ab;border-top:4px solid var(--silk-ink);background:#fffdf6;border-radius:9px;padding:15px}
+#silkStep{font-size:12px;font-weight:600;color:#805524}
+#silkTitle{font:600 21px/1.22 var(--serif);margin:6px 0 3px}
+#silkSpeaker{font-size:13px;font-weight:600;color:var(--silk-ink)}
+#silkEvent{line-height:1.55;font-size:14px;margin:12px 0}
+#silkQuote{margin:12px 0 15px;border-left:3px solid #bd9857;padding:3px 0 3px 12px;color:#604522;font:italic 16px/1.42 var(--serif)}
+#silkCard button{white-space:normal;width:100%;font-size:14px;padding:11px 8px;line-height:1.3}
+#silkAct{background:var(--green);color:white}
+#silkLights{background:#ebe9da;margin-top:6px}
+#silkTools{display:flex;justify-content:space-between;margin:6px 0 12px}
+#silkTools button{font-size:13px;padding:7px 3px;background:none;color:#405d53}
+#silkIndex h4{margin:12px 0 4px;color:#5a705e;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:1px;padding-bottom:5px}
+#silkIndex button{background:none;color:var(--ink);font-size:14px;text-align:left;justify-content:start;gap:11px;width:100%;padding:9px;white-space:normal}
+#silkIndex button:hover,#silkLights:hover{background:#ecead8}
+#silkIndex button[aria-current=step]{background:#e2e8d9}
+#silkIndex i{background:var(--badge);border-radius:50%;font:600 16px/28px var(--serif);width:28px;flex:none;text-align:center;color:#fff9dc}
+#silkIndex small{font-weight:450;font-size:12px;color:#4f6257;margin-top:3px;display:block}
+#silkAct:hover{background:#173e35}
+@media(max-width:900px){
+ #silkPanel{padding:14px}
+ #silkPanel h2{font-size:23px;margin:4px 0 9px}
+ #silkCard{padding:12px}
+ #silkIndex button{padding:8px 4px}
+}
+@media(max-width:720px){
+ #silkPanel{padding:10px 14px}
+ #silkPanel h2,#silkPanel .kicker{display:none}
+ #silkCard{padding:10px 12px}
+ #silkTitle{font-size:19px}
+ #silkEvent,#silkQuote{margin:8px 0;line-height:1.35}
 }
 </style>
 </head>
@@ -705,6 +738,7 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
       <button id="storiesTab" aria-pressed="false" data-icon="book">Stories</button>
       <button id="questsTab" aria-pressed="false">Quests</button>
     </div>
+    <button id="openSilk" data-icon="map" hidden>Silkwood quest map</button>
     <button id="openTown" data-icon="map" hidden>Brackenford town map</button>
     <div id="planMeta"></div>
     <div id="townMeta"></div>
@@ -745,9 +779,10 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
 </dialog>
 <dialog id="townPlan" aria-label="Brackenford town plan">
   <header>
-    <button id="leaveTown" data-icon="left">Greenhollow</button>
-    <i class="divider"></i><b>Brackenford</b>
+    <button id="leaveTown" data-icon="left"><span id="townBack">Greenhollow</span></button>
+    <i class="divider"></i><b id="townArea">Brackenford</b>
     <span class="spacer"></span>
+    <label hidden><input id="silkTrail" type="checkbox" checked>Route</label>
     <label><input id="townInteriors" type="checkbox">Interiors</label>
     <label><input id="townNames" type="checkbox" checked>Names</label>
     <button id="townPNG" class="line" data-icon="download" aria-label="Save town map as PNG" title="Save town map as PNG"><span class="word">Save PNG</span></button>
@@ -760,6 +795,24 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
       <button id="townFit" data-icon="focus" aria-label="Fit town" title="Fit town (F)"></button>
     </div>
   </div>
+  <aside id="silkPanel" hidden>
+    <div class="kicker" id="silkRegion"></div>
+    <h2>Will’s thread</h2>
+    <section id="silkCard" aria-live="polite">
+      <div id="silkStep"></div>
+      <h3 id="silkTitle"></h3>
+      <b id="silkSpeaker"></b>
+      <p id="silkEvent"></p>
+      <blockquote id="silkQuote"></blockquote>
+      <button id="silkAct"></button>
+      <button id="silkLights" hidden>Investigate the lights downhill</button>
+    </section>
+    <div id="silkTools">
+      <button id="silkPrev" data-icon="left">Back</button>
+      <button id="silkAgain" data-icon="undo">Restart</button>
+    </div>
+    <nav id="silkIndex" aria-label="Stops along Will’s thread"></nav>
+  </aside>
   <aside id="townPanel">
     <div class="kicker">Greenhollow · Four houses · One street</div>
     <h2 id="townHeadline">Take back Brackenford</h2>
@@ -930,10 +983,10 @@ const storyRevisions={
     "The king diverted the river to drown the monks of the Sunken Abbey. Now the palace lies under the same water. The people of Fenwick cross the reed beds on wooden walks to Blackwater.",
     "Net makers have moved into the abbey loft. Where the planks vanish among the giant mushrooms, the palace cook still lowers a basket into the flood."],
   silk:[
-    "The dyers of Silkwood recognise the thread on the rescued man’s cuff. They stretch burial silk between the birches and you hear the dead speak through it. Catch the hag stitching a hunter’s voice into the cloth. The dyer remembers her from Greenward. Follow the freed thread north to Deepwood.",
-    "A girl cuts little windows in the cloth to save the moths trapped underneath. Help her free them. The lights down by Mirefen look just like moths, but living moths fly uphill."],
+    "At the blue vat, Runa stretches the burial silk from Tom’s cuff. Will calls out. The voice dies when the thread goes slack. Kit helps you follow the moths uphill. At the last sheet the hag is stitching Will’s voice into a shroud. Cut his strand to uncover two green cedars. Runa sewed them for the wife of Orren, keeper of Greenward Lodge in Deepwood.",
+    "Kit cuts windows in the hanging cloth to free the moths. Follow the lights downhill to the edge of Mirefen and look for wings. Only the living moths fly uphill."],
   whisperwood:[
-    "In Greenward the keeper hears his dead wife calling from beneath the lodge. Follow the threads to the Root Room under Oakheart. Free the voices while keeping the sleepers alive, then face the hag. When you return to Brackenford, Tom is waiting at his own door.",
+    "At Greenward Lodge, Orren recognises the two cedars on the torn hem. He hears his dead wife calling from beneath the lodge. Follow the threads to the Root Room under Oakheart. Free the voices while keeping the sleepers alive, then face the hag. When you return to Brackenford, Tom is waiting at his own door.",
     "The keeper sets a table for seven every dusk. Help him stay in his chair when the empty place beside him calls. Afterwards he invites the expedition to fill the empty seats."],
   brightwater:[
     "The spire divides the river with a pair of bronze gates. Lakeshire held the western key and the fishers held the eastern one. Now the eastern channel runs dry while Millbrook floods.",
@@ -972,12 +1025,16 @@ const beforeHamlet={
   whisperwood:{story:"In Greenward the keeper hears his dead wife calling from beneath the lodge. Follow the threads to the Root Room under Oakheart. Free the voices while keeping the sleepers alive, then face the hag. Back at the wagon, the orchard bell rings once. Nothing in the woods answers."}
 };
 const beforeErrands={greenhollow:{story:"The expedition came to investigate stories of hags. Bare footprints lead away from the wrecked wagon. In Brackenford the translator’s child draws four houses around a well. Save the family to learn why the villagers dream of the dead calling them into the woods. When Tom answers the voice of his dead brother, he starts walking. Bring him back alive and take the thread on his cuff to Silkwood.",side:"Hunt briar boars for meat and hides. Bring the stolen pennant and the scouts’ orders back to the wagon from the nearby scout camp. At dusk, raid the main bandit camp for the three captains’ heads. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Ring the supper bell when the stew is ready and the neighbours will gather by the well."}};
+const beforeSilkRoute={
+  silk:{story:"The dyers of Silkwood recognise the thread on the rescued man’s cuff. They stretch burial silk between the birches and you hear the dead speak through it. Catch the hag stitching a hunter’s voice into the cloth. The dyer remembers her from Greenward. Follow the freed thread north to Deepwood.",side:"A girl cuts little windows in the cloth to save the moths trapped underneath. Help her free them. The lights down by Mirefen look just like moths, but living moths fly uphill."},
+  whisperwood:{story:"In Greenward the keeper hears his dead wife calling from beneath the lodge. Follow the threads to the Root Room under Oakheart. Free the voices while keeping the sleepers alive, then face the hag. When you return to Brackenford, Tom is waiting at his own door."}
+};
 const previousStories=new Map();
 function refreshStories(zones){
   for(const z of zones){
     const old=previousStories.get(z.id);
     if(!old)continue;
-    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id],sixthPlanText[z.id],seventhPlanText[z.id],beforeHamlet[z.id],beforeErrands[z.id]].filter(Boolean);
+    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id],sixthPlanText[z.id],seventhPlanText[z.id],beforeHamlet[z.id],beforeErrands[z.id],beforeSilkRoute[z.id]].filter(Boolean);
     if(stock.some(t=>z.story===t.story))z.story=storyRevisions[z.id][0];
     if(stock.some(t=>z.side===t.side))z.side=storyRevisions[z.id][1];
   }
@@ -3220,12 +3277,53 @@ function woodEdge(a,offset=0){
       den:{name:"Wolf den",at:[-5250,-1990]},
       sleeper:{name:"Orchard path",at:[-4700,-3070]},
       dyers:{name:"Dyers’ yard",at:town(silk)},
-      silk:{name:"Birch walk",at:[-4080,-2250]},
-      moths:{name:"Moth glade",at:[-3380,-2520]},
+      silk:{name:"Birch Walk",at:[-4080,-2250]},
+      moths:{name:"Moth Glade",at:[-3380,-2520]},
       lodge:{name:whisperwood.town.name,at:town(whisperwood)},
       oak:{name:"Oakheart",at:[-4160,-3970]}
     };
   }
+  // These four stops also supply the regional quest log. The lodge is the
+  // first Deepwood quest, reached by following the cedar road north.
+  const silkRoute=[
+    {site:"dyers",place:"Dyers’ yard",at:[526,650],tag:[537,760],ink:"#355667",
+      title:"The dyers’ test",giver:"Runa · Master dyer",
+      text:"Give Runa the thread from Tom’s cuff at the blue vat. She stretches it across her drying frame. Pull it tight, then let go.",
+      clue:"Will calls Tom’s name only while the thread is taut. One length of burial silk is pulling hard against its pegs. Follow it northwest to Kit at Birch Walk.",
+      beats:[
+        ["You brought the white thread from Tom’s cuff. Runa holds it against a roll of burial silk beside the blue vat.","“That’s our burial silk. Hold this end for me. Pull it tight.”","Stretch the thread"],
+        ["The frame trembles. You hear the same plea that sent Tom running into the woods.","“Tom? It’s Will! I’m hurt!”","Let go"],
+        ["The voice cuts off. All the silk hangs slack except one strip. Its pegs are bending toward the birches.","“Something’s pulling from the other end. Find my apprentice Kit. I’ll meet you up at the glade.”","Follow the cloth to Kit"]
+      ]},
+    {site:"silk",place:"Birch Walk",at:[250,471],tag:[272,351],ink:"#356047",
+      title:"Windows in the silk",giver:"Kit · Dyer’s apprentice",
+      text:"Find Kit between the white birches. Cut a window in the cloth to free the trapped moths. Watch which way they fly.",
+      clue:"The lights downhill over Mirefen have no wings. The moths fly uphill to Moth Glade. Behind them, someone stitches the cut shut.",
+      beats:[
+        ["Kit holds a pair of shears against the cloth. Live moths beat their wings on the other side.","“I cut them out yesterday. Look at the stitches. Someone closed every hole.”","Cut a window"],
+        ["The trapped moths scatter uphill. The voice on this strip goes quiet. Down by the marsh, pale lights flicker between the reeds.","“Watch the wings. They’ll show you where the cloth goes.”","Follow the moths uphill"],
+        ["A hand reaches through your window and sews it shut. The next strip jerks up the slope, one stitch at a time.","“There! Behind the last sheet. Runa’s on the other side.”","Meet Runa in Moth Glade"]
+      ]},
+    {site:"moths",place:"Moth Glade",at:[810,386],tag:[884,504],ink:"#70435d",
+      title:"The hand behind the cloth",giver:"Runa · Master dyer",
+      text:"Meet Runa behind the last drying line. Wait for three stitches, pull back the sheet and cut the strand that moves when Will speaks.",
+      clue:"A hidden hem bears two green cedars. Runa embroidered them on the shroud for the wife of Orren, keeper of Greenward Lodge in Deepwood. Take the hem north to him.",
+      beats:[
+        ["Runa crouches beside the last sheet. A needle appears from behind it. Each stitch draws the cloth a little tighter.","“Wait for the third stitch. Then pull it aside.”","Draw back the sheet"],
+        ["The hag is sewing voices into the silk. When Will calls for Tom, a single white strand jumps under her needle.","“That one. Cut it while he’s speaking!”","Cut Will’s strand"],
+        ["Will falls silent. The hag slips into the trees. The cut opens a folded hem, revealing two green cedars embroidered side by side.","“I stitched those cedars for Orren’s wife. This is her burial shroud. That hag was the woman who prepared her for burial.”","Ask where to find Orren"],
+        ["Runa gives you the marked hem. Orren keeps Greenward Lodge in Deepwood. He can tell you how his wife’s shroud came back here.","“Take the cedar road north. You’ll see the same pair of trees carved over his door.”","Take the hem to Greenward"]
+      ]},
+    {site:"lodge",place:"Greenward Lodge",at:[591,145],tag:[821,125],ink:"#24423c",
+      title:"A place at the table",giver:"Orren · Lodge keeper",
+      text:"Follow the cedar road into Deepwood. Show Orren the embroidered hem at Greenward Lodge. He sets a place for his dead wife. Lay the silk beside her plate and keep him talking when she calls.",
+      clue:"The voice comes from beneath the floor. Lift the loose board. Hundreds of white threads run under the lodge toward the roots of Oakheart.",
+      beats:[
+        ["The twin cedars over the door match the hem. Inside, Orren is setting two places for supper.","“My wife chose that pattern. Where did you get this?”","Lay the hem by her plate"],
+        ["His wife calls from beneath the floor. Orren starts to answer. You see the fabric pull toward a loose board.","“Orren, love? Come down here.”","Keep Orren talking"],
+        ["You ask him about the two cedars. While he talks, you lift the board. Hundreds of white threads run under the lodge into the roots of Oakheart.","“We planted those trees the day we married.”","Find Oakheart in Deepwood"]
+      ]}
+  ];
   const voiceQuests=[
     {site:"wagon",title:"A wheel in the ditch",giver:"Captain & provisioner",
       text:"All heroes on this expedition start beside the broken wagon. You came to investigate the strange dreams in Brackenford. Bandits took the food, slashed the canvas and made off with your colours. The provisioner needs food and shelter. The captain wants revenge.",
@@ -3257,18 +3355,7 @@ function woodEdge(a,offset=0){
     {site:"town",title:"A thread on his cuff",giver:"Mayor Anwen · Village well",
       text:"Check the orchard path where Tom heard Will. The tracks stop at the fence. A white thread on a thorn matches the one on Tom’s cuff. Take him back to Mayor Anwen at the well. She recognises the funeral silk.",
       clue:"“He was looking toward Deepwood, but nothing crossed that fence. The dyers south of the bridge make this silk. Ask them how a voice could travel along it.”"},
-    {site:"dyers",title:"The dyers’ test",giver:"Silkwood dyer",
-      text:"Match the strand to a bolt in the yard. The dyer has you name someone who died. Nothing happens until the silk is pulled taut between two birches. Then someone on the far side whispers your name.",
-      clue:"The thread still carries the voices of the people it was wound around. The same white cloth hangs all along the birch walk."},
-    {site:"silk",title:"Windows in the silk",giver:"A girl with shears",
-      text:"Help a girl cut little windows to free the moths trapped in the hanging cloth. At each cut, listen. The voice on that strip falls silent. Follow the moths that fly uphill, away from the lights over Mirefen.",
-      clue:"One strip has no moths. A hand on the other side is slowly stitching the windows shut."},
-    {site:"moths",title:"The hand behind the cloth",giver:"Silkwood dyer",
-      text:"Let the hand make three stitches, then draw the cloth aside. The hag is weaving a dead hunter’s voice into the thread. Cut his strand free. The dyer recognises her as the woman who once laid out the dead at Greenward.",
-      clue:"The hag slips into the trees. Follow the freed strand north to Deepwood. The voice on it calls Tom by name."},
-    {site:"lodge",title:"A place at the table",giver:"Greenward lodge keeper",
-      text:"Follow the cedar path to Greenward. The lodge keeper sets a place for his dead wife. Lay the thread beside her plate. Her voice calls from under the floor. Keep him talking to you so he never answers her.",
-      clue:"Lift the loose board. Hundreds of white threads run under the house towards the roots of Oakheart."},
+    ...silkRoute,
     {site:"oak",title:"A familiar voice",giver:"The Root Room",
       text:"Descend beneath Oakheart. When a familiar voice calls, cut the strand that trembles. Spare the sleepers who defend it. With the last voice free, the hag must speak in her own voice. Defeat her and break the spell.",
       clue:"Back in Brackenford you hear Tom call your name. He’s standing in his own doorway, waving you in."}
@@ -4679,6 +4766,7 @@ function woodEdge(a,offset=0){
       }
     }
     if(!questMode&&follow&&(zoom>1||cx||cy)){if(zoom===1)fitWorld();else [cx,cy]=position(z);}
+    $("openSilk").hidden=!map.sites||(id!=="silk"&&id!=="whisperwood");
     $("openTown").hidden=!map.sites||id!=="greenhollow";
     $("planStats").textContent=names[draft]+" · "+map.zones.length+" regions";
     $("planSelect").value=id;
@@ -4782,6 +4870,7 @@ function woodEdge(a,offset=0){
       if(questSite&&$("planStories").hidden){
         openQuests(voiceQuests.findIndex(q=>q.site===questSite),zoom<2.6);
         if(questSite==="town")showTown();
+        else if(silkRoute.some(q=>q.site===questSite))showSilk(questSite);
       }
       else inspect(id);
     }
@@ -4854,6 +4943,9 @@ function woodEdge(a,offset=0){
   function drawEncounter(type){
     const box=$("questPreview");
     box.replaceChildren();
+    if(voiceQuests[questIndex+1]===silkRoute[0]){
+      button(box,"Take the thread to Runa",()=>showSilk());
+    }
     if(!type)return;
     if(type==="repairs"){
       button(box,"Map all seven errands",()=>showTown("errands"));
@@ -5376,12 +5468,321 @@ function woodEdge(a,offset=0){
       }
     }
   }
+  // This is a local route sketch. The survey coordinates in westernSites
+  // remain the source of truth for the regional map.
+  const silkPaths=[
+    "M447 691 C375 674 421 606 348 606 S258 560 251 504",
+    "M307 503 C376 542 461 490 528 434 S682 460 762 404",
+    "M735 315 C694 317 638 316 607 285 S516 272 578 193"
+  ];
+  function drawSilkwood(c,terrain){
+    const ink="#333426",ivory="#fff4cc",wood="#aa6539",gold="#e1ae55",dark="#343121";
+    const line=(d,col=ink,w=2)=>stroke(c,new Path2D(d),col,w);
+    function poly(d,tint,w=2,edge=ink){
+      const p=new Path2D(d);fill(c,p,tint);if(w)stroke(c,p,edge,w);
+    }
+    function box(x,y,w,h,tint,edge=0){
+      c.fillStyle=tint;c.fillRect(x,y,w,h);
+      if(edge){c.lineWidth=edge;c.strokeStyle=ink;c.strokeRect(x,y,w,h);}
+    }
+    function place(x,y,k,fn){
+      c.save();c.translate(x,y);c.scale(k,k);fn();c.restore();
+    }
+    function cedar(x,y,k,colour){
+      place(x,y,k,()=>{
+        if(!colour){
+          oval(c,6,0,26,8,"#1b281d66");
+          box(-4,-38,8,39,"#87583a",2);
+        }
+        const leaf="M0 -85L-18 -52L-11 -54L-25 -33L-16 -35L-30 -12Q-12 -4 0 -7Q19 -4 30 -12L16 -35L25 -33L11 -54L18 -52Z";
+        poly(leaf,colour||"#204b43",colour?0:2.7,"#182e26");
+        if(!colour){
+          poly("M0 -79L-14 -55L-5 -58L-17 -38L-9 -41L-23 -17L0 -23Z","#4d7961",0);
+          line("M-16 -53L-1 -48L16 -53M-23 -34L-3 -28L21 -33","#162e29",2.4);
+          line("M-11 -58L-2 -73M-17 -38L-10 -49M-22 -18L-12 -32","#9cae6c",2.2);
+        }
+      });
+    }
+    function cloth(x,y,w,h,col=ivory){
+      place(x,y,1,()=>{
+        for(const a of [0,w]){
+          box(a-3,-h-12,6,h+18,wood,1.8);
+          box(a-5,-h-16,10,7,"#eeae58",1.4);
+        }
+        line("M0 "+(-h-5)+"q"+w/2+" 18 "+w+" 0",ink,3);
+        c.scale(w/100,h/54);
+        poly("M2 -58Q51 -40 98 -58L98 -8Q54 11 2 -8Z",col,2.1);
+        for(const a of [14,27,62,81]){
+          line("M"+a+" -47q-5 23 0 42","#665c7138",5);
+          line("M"+(a+3)+" -46q-5 21 0 39","#ffffff6e",2);
+        }
+        line("M4 -16Q45 1 96 -16","#75465c",2.6);
+      });
+    }
+    if(terrain){
+      let seed=1199;
+      const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+      const bank=c.createLinearGradient(0,40,130,805);
+      for(const [t,col] of [[0,"#25463e"],[.25,"#395c46"],[.39,"#82934c"],[.64,"#b5b95e"],[1,"#62884c"]])bank.addColorStop(t,col);
+      c.fillStyle=bank;c.fillRect(-550,-330,2200,1500);
+      for(const [x,y,w,h] of [[584,154,177,105],[250,466,156,132],[523,666,191,110],[793,373,163,122]]){
+        for(let i=8;i>0;i--)oval(c,x,y,w*(.5+i*.075),h*(.5+i*.075),y<250?"#bea76423":"#ffdc7f2e");
+      }
+      const river="M309 -400C162 -45 384 79 168 242S173 400 103 547S225 711 21 924L-180 1300";
+      const roads=[
+        ["M-600 137 Q-176 336 87 330C197 327 367 539 451 480C546 414 489 298 589 260Q727 214 807 123T1730 26",28],
+        ["M451 480C590 517 482 572 524 651S387 880 219 1221",17],
+        ["M221 498Q131 638 241 875",11],...silkPaths.map((d,i)=>[d,i===2?20:14])
+      ];
+      for(const [d,w] of roads){
+        for(const [t,col] of [[9,"#594628ad"],[5,"#b68546"],[2,"#f1cc82"],[-4,"#e3b46b"]])line(d,col,w+t);
+        c.setLineDash([6,18]);line(d,"#71472d59",2.5);c.setLineDash([]);
+      }
+      for(const [w,col] of [[68,"#35483a"],[62,"#e0c782"],[50,"#2f655e"],[44,"#63aea0"],[29,"#77c3b4"]])line(river,col,w);
+      c.setLineDash([12,32,28,21]);line(river,"#f2ffe1b3",3.6);c.setLineDash([]);
+      const paths=[...roads.map(([d,w])=>[new Path2D(d),w+49]),[new Path2D(river),103]];
+      const clearings=[[579,145,128,112],[254,467,142,101],[518,661,174,124],[802,387,118,92],[197,626,47,146]];
+      const colours=[["#50743c","#85ad50","#cada68"],["#50835f","#7bb675","#c2d880"],["#798836","#c8ba42","#f3d16b"]];
+      for(let i=0;i<12800;i++){
+        const x=rand()*1640-270,y=rand()*1110-150;
+        oval(c,x,y,rand()*3+.6,rand()*1.7+.3,i%2?"#f6df912d":"#192d2133");
+      }
+      for(let row=-7;row<32;row++){
+        for(let j=-13;j<40;j++){
+          const x=j*43+rand()*25,y=row*39+rand()*19;
+          if(clearings.some(([a,b,w,h])=>Math.hypot((x-a)/w,(y-25-b)/h)<1))continue;
+          c.save();c.resetTransform();
+          const onPath=paths.some(([p,width])=>{c.lineWidth=width;return c.isPointInStroke(p,x,y-21)||c.isPointInStroke(p,x,y-50)||c.isPointInStroke(p,x,y-76);});
+          c.restore();
+          if(onPath)continue;
+          const k=.74+rand()*.58;
+          if(y<261+Math.sin(x*.013)*50+rand()*86||rand()<.11){cedar(x,y,k);continue;}
+          const [shade,base,light]=colours[Math.floor(rand()*3)];
+          place(x,y,k,()=>{
+            oval(c,6,2,23,7,"#182d2461");
+            poly("M-6 2L-3 -56L6 -54L4 -11L8 3Z","#f5e4bd",2.2);
+            line("M-4 -9H1M5 -17H-1M-4 -24H2",ink,2.3);
+            for(const [u,v,r] of [[-13,-40,15],[11,-41,18],[-3,-55,19]]){
+              oval(c,u,v,r+2,r+2,"#2b442a");oval(c,u,v,r,r,shade);
+              oval(c,u-1,v-3,r*.87,r*.82,base);oval(c,u-5,v-8,r*.51,r*.38,light);
+            }
+            line("M-8 -61l-3 3m9 -5l-3 3","#fff0a37a",2.7);
+          });
+        }
+      }
+      // The crossing and the southern track connect to the West road.
+      place(100,332,1,()=>{
+        c.rotate(.1);
+        for(let j=-5;j<=5;j++)box(j*9-4,-23,10,46,j%2?"#c78d4b":"#d9aa62",2);
+        for(const side of [-1,1]){
+          box(-55,side*19-3,110,6,"#965734",2);
+          for(const j of [-50,0,50])box(j-4,side*19-4,8,8,"#f2c276",2);
+        }
+      });
+      // Lodge, the two carved cedars and a single lit place at the window.
+      place(589,174,1.08,()=>{
+        oval(c,3,5,85,16,"#1c2a2566");
+        box(-60,-65,120,68,"#95613a",4);
+        for(let y=-53;y<0;y+=9)line("M-60 "+y+"h120","#5d3927",2.3);
+        box(-45,-88,16,40,"#978269",3);
+        poly("M-80 -43L-53 -90H50L78 -43Z","#1b3938",4);
+        for(let j=0;j<4;j++)box(-48-j*6,-86+j*11,95+j*12,6,j%2?"#41635c":"#315751");
+        for(const dx of [-41,40]){
+          box(dx-11,-36,23,23,"#ffc45c",3);
+          line("M"+dx+" -35v21m-10 -11h21","#613720",2.4);
+        }
+        poly("M-24 2V-49L0 -74L24 -49V2Z","#e5b775",3);
+        line("M-32 -43L0 -78L32 -43",ink,7);
+        box(-12,-26,24,28,"#714024",3);oval(c,6,-13,2.2,2.2,gold);
+        cedar(-6,-31,.23,"#234939");cedar(6,-31,.23,"#234939");
+        box(-21,2,42,6,"#d1a569",2);
+      });
+      // A low, open-sided dye shed with three vats and a drying rack.
+      place(524,658,1,()=>{
+        oval(c,0,12,126,37,"#56452646");
+        box(-57,-64,108,65,"#854d34",3);
+        for(let j=-50;j<50;j+=12)box(j,-51,9,50,"#af7045",1);
+        poly("M-73 -52L-39 -96H39L65 -52Z","#75402e",3);
+        for(let j=0;j<4;j++)box(-39-j*7,-94+j*11,77+12*j,9,j%2?"#ac4e31":"#c15e36",1);
+        box(-18,-45,35,46,"#3d3628",3);line("M-59 -43H54M-45 0V-49M41 -49V0",ink,4);
+        for(const [x,y,col] of [[-84,10,"#a93d39"],[-44,30,"#384d98"],[-1,22,"#cc8721"]]){
+          oval(c,x,y+1,19,10,ink);box(x-19,y-22,38,22,wood,2.2);
+          line("M"+(x-18)+" "+(y-6)+"q18 9 36 0","#613a29",3);
+          oval(c,x,y-22,21,12,ink);oval(c,x,y-22,18,9,"#efc477");oval(c,x,y-21,16,7,col);
+          line("M"+(x-11)+" "+(y-22)+"q5 -4 12 -3","#fff9cc",1.9);
+        }
+      });
+      cloth(585,646,89,55,"#e7d4be");
+      cloth(603,699,48,38,"#9c9ad4");cloth(652,699,48,38,"#b85647");
+      for(const [x,y,k] of [[159,482,1.1],[317,466,1],[745,397,1],[875,392,1.16]]){
+        place(x,y,k,()=>{
+          poly("M-9 0L-3 -81L8 -83L5 -9L10 0Z","#fff1d2",2.4);
+          line("M-7 -8H0M6 -22H1M-5 -39H2M-4 -54H3",ink,3);
+          for(const [a,b,r] of [[-9,-80,20],[13,-89,20],[1,-100,20]]){
+            oval(c,a,b,r+2,r+2,"#314535");oval(c,a,b,r,r,"#70984b");oval(c,a-3,b-4,r*.76,r*.72,"#c0d565");
+          }
+        });
+      }
+      cloth(163,467,152,69);cloth(746,386,126,68);
+      for(const [x,y] of [[189,555],[177,600],[192,663],[220,719]]){
+        for(let i=20;i>1;i-=2)oval(c,x,y,i,i,"#8ffbee19");
+        oval(c,x,y,5,7,"#dafff4");
+      }
+      return;
+    }
+    const at=(i,n)=>silkIndex>i||(silkIndex===i&&silkBeat>=n);
+    function villager(x,y,colour,hat){
+      place(x,y,1.3,()=>{
+        oval(c,0,1,13,4,"#42362270");
+        box(-6,-8,5,9,ink);box(2,-8,5,9,ink);
+        poly("M-6 -22L-11 -7L0 -4L10 -7L6 -22Z",colour,2);
+        line("M-8 -11L6 -9",gold,2);
+        oval(c,0,-23,8,8,ink);oval(c,0,-23,6,6,"#efbf87");
+        poly("M-9 -24Q-6 -36 2 -32Q11 -30 8 -22L1 -26Z",hat,1.6);
+      });
+    }
+    villager(648,201,"#935435","#c0c5ad");
+    if(silkIndex===2) villager(736,427,"#4c4887","#fff4d8");
+    else villager(562,684,"#4c4887","#fff4d8");
+    villager(295,500,"#388a73","#ad542d");
+    line("M302 487l15 -16M303 481l15 4",ink,3);
+    if(silkIndex===0&&silkBeat===1){
+      line("M586 611H673","#523d45",7);line("M586 611H673","#fffbe7",3);
+      for(const x of [560,690])line("M"+x+" 606q-9 10 0 20","#fff8d3",4);
+    }
+    function moth(x,y,k){
+      place(x,y,k,()=>{
+        poly("M0 -3C-28 -29 -28 0 -12 1C-21 13 -4 16 0 6C5 16 21 13 12 1C27 1 27 -29 0 -3Z","#fff8df",2.4,"#5b3454");
+        for(const a of [-11,11])oval(c,a,-4,4,3,"#a16a96");
+        line("M0 -5V6M-5 -10L0 -4L5 -10","#5b3454",2.3);
+      });
+    }
+    if(!at(1,1)){
+      moth(204,440,.7);moth(250,432,.81);
+    }else{
+      box(218,419,36,32,"#4d542e",1.7);
+      if(silkIndex===1&&silkBeat===2){
+        line("M240 439L266 411",ink,3);line("M240 438L265 411",ivory,1.3);
+        oval(c,241,439,8,6,"#793446");oval(c,245,436,4,3,"#d7a47f");
+      }
+      if(at(1,2))for(let j=0;j<4;j++)line("M"+(217+j*9)+" 420l7 31",ivory,3);
+      for(const [x,y,k] of [[343,421,.7],[397,449,.52],[474,393,.84],[572,376,.62],[666,396,.7]])moth(x,y,k);
+    }
+    if(at(2,1)){
+      if(!at(2,2)){
+        poly("M774 390Q798 377 783 348L812 309L838 367L857 388Z","#55384e",3);
+        poly("M793 346L812 324L828 350L813 363Z","#28362c",2);
+        line("M802 347h5m8 0h5","#ffe799",3);
+        line("M817 367l34 -31",ivory,2.4);
+      }else{
+        box(779,326,65,57,"#fff2bf",2);
+        cedar(797,378,.49,"#22583c");cedar(826,378,.49,"#22583c");
+      }
+    }
+    moth(882,394,.65);moth(728,345,.65);
+    if(silkIndex===3&&silkBeat===2){
+      for(let j=0;j<3;j++)line("M561 "+(149+j*6)+"Q395 "+(184+j*8)+" 299 55","#ffefcd",2);
+    }
+  }
+  function paintSilkwood(){
+    const art=document.createElement("canvas");
+    art.width=4400;art.height=3000;
+    const c=art.getContext("2d");
+    c.scale(2,2);c.translate(550,330);c.lineJoin=c.lineCap="round";
+    drawSilkwood(c,true);
+    return art;
+  }
+  function renderSilk(c,scale,printing){
+    if(!townArt)townArt=paintSilkwood();
+    c.drawImage(townArt,-550,-330,2200,1500);
+    const small=!printing&&scale<.68,px=printing?1:clamp(1/scale,.84,small?1.87:1.22);
+    const names=$("townNames").checked;
+    if($("silkTrail").checked){
+      silkPaths.forEach((d,i)=>{
+        const route=new Path2D(d);
+        stroke(c,route,"#372411bf",10);c.setLineDash([12,8]);
+        stroke(c,route,i<=silkIndex?"#fff1a3":"#ffe6a5a8",5);c.setLineDash([]);
+      });
+      for(const [x,y,a] of [[356,606,3.35],[483,470,-.65],[668,313,-2.97]]){
+        c.save();c.translate(x,y);c.rotate(a);
+        const point=new Path2D("M-9 -9L12 0L-9 9L-4 0Z");
+        fill(c,point,"#ffe48a");stroke(c,point,"#5a3b22",2);c.restore();
+      }
+    }
+    drawSilkwood(c,false);
+    function caption(text,x,y,size,colour="#fff3ce"){
+      c.font="bold "+size+"px Georgia,serif";c.textBaseline="middle";c.textAlign="center";
+      c.lineWidth=size*.28;c.strokeStyle="#233826";c.strokeText(text,x,y);
+      c.fillStyle=colour;c.fillText(text,x,y);
+    }
+    if(names){
+      if(!small){
+        caption("← Brackenford",112,247,16*px);
+        caption("Cedar road",690,241,15*px);
+        caption("Mirefen ↙",248,695,15*px);
+        caption("D E E P W O O D",281,101,21*px);
+        caption("S I L K W O O D",850,666,21*px);
+      }else{
+        caption("Deepwood",261,96,17*px);
+        caption("Silkwood",869,663,17*px);
+      }
+    }
+    caption("N",1033,39,19);
+    fill(c,new Path2D("M1033 53L1019 95L1033 86Z"),"#fac76b");
+    fill(c,new Path2D("M1033 53L1047 95L1033 86Z"),"#fff2d6");
+    for(const [i,stop] of silkRoute.entries()){
+      const [x,y]=stop.at,[bx,by]=stop.tag,focus=i===silkIndex&&!printing;
+      if(focus){
+        const ring=new Path2D();ring.ellipse(x,y-12,112,75,0,0,Math.PI*2);
+        stroke(c,ring,"#422e1c",7);stroke(c,ring,"#ffe18a",4);
+      }
+      if(!printing)townHits.push({index:i,x,y,rx:118,ry:84});
+      if(!names)continue;
+      const title="bold "+(small?15:19)*px+"px Georgia,serif";
+      const subtitle="600 "+13*px+"px -apple-system,sans-serif";
+      c.font=title;const w=c.measureText(stop.place).width;c.font=subtitle;
+      const width=Math.max(w,small?0:c.measureText(stop.giver).width)+(small?41:64)*px;
+      const height=(small?34:58)*px;
+      const left=clamp(bx-width/2,8,1092-width);
+      const leader=new Path2D();
+      leader.moveTo(i===3?x+70:x,i===3?y:y+(by<y?-75:53));leader.lineTo(bx,by);
+      stroke(c,leader,"#352c18",4);stroke(c,leader,"#ffefb9",2);
+      const tag=new Path2D();tag.roundRect(left,by-height/2,width,height,9*px);
+      c.save();c.shadowColor="#2921177d";c.shadowBlur=6;c.shadowOffsetY=4;
+      fill(c,tag,focus?"#ffedb9":"#fff7dd");c.restore();
+      stroke(c,tag,focus?"#905923":stop.ink,2.7);
+      c.textAlign="left";c.textBaseline="middle";c.fillStyle="#222f21";c.font=title;
+      c.fillText(stop.place,left+(small?32:50)*px,by-(small?0:10*px));
+      if(!small){c.font=subtitle;c.fillStyle=stop.ink;c.fillText(stop.giver,left+50*px,by+12*px);}
+      const r=(small?11:16)*px,tx=left+(small?16:25)*px;
+      oval(c,tx,by,r,r,stop.ink);
+      c.font="bold "+1.2*r+"px Georgia,serif";c.fillStyle="#fff6d8";c.textAlign="center";c.fillText(i+1,tx,by+px);
+      if(!printing)townHits.push({index:i,x:left+width/2,y:by,rx:width/2,ry:height/2});
+    }
+    const quote=silkLost?"No wings. Only wisps.":silkIndex===0&&silkBeat===1?"“Tom? It’s Will! I’m hurt!”":
+      silkIndex===2&&silkBeat===1?"“Tom? Help me!”":silkIndex===2&&silkBeat>=2?"Two green cedars":
+      silkIndex===3&&silkBeat===1?"“Orren, love?”":silkIndex===3&&silkBeat===2?"↖ Oakheart":null;
+    if(quote){
+      const [x,y]=silkLost?[229,633]:[[590,523],[0,0],[833,239],[531,51]][silkIndex];
+      c.font="bold "+(small?15:18)*px+"px Georgia,serif";c.textBaseline="middle";c.textAlign="center";
+      const w=c.measureText(quote).width+px*28,rect=new Path2D();
+      rect.roundRect(x-w/2,y-20*px,w,40*px,16*px);
+      fill(c,rect,"#332439");stroke(c,rect,"#ffdf95",2.4);
+      c.fillStyle="#fff2cb";c.fillText(quote,x,y);
+    }
+    if(printing){
+      const title=new Path2D();title.roundRect(15,766,281,58,8);
+      fill(c,title,"#19362ff2");stroke(c,title,"#ebcf91",2);
+      caption("Silkwood · Will’s thread",156,794,22);
+    }
+  }
   function renderTown(c,w,h,printing=false){
     const scale=Math.min(w/1100,h/840)*(printing?1:townZoom);
     const x=printing?550:townX,y=printing?420:townY;
     if(!printing){townScale=scale;townHits.length=0;}
     c.save();c.translate(w/2,h/2);c.scale(scale,scale);c.translate(-x,-y);
     c.lineJoin=c.lineCap="round";
+    if(townScene==="silk"){renderSilk(c,scale,printing);c.restore();return;}
     c.fillStyle="#42644a";c.fillRect(-4000,-4000,8000,8000);
     if(!townArt)townArt=paintBrackenford();
     c.drawImage(townArt,-550,-330,2200,1500);
@@ -5564,6 +5965,75 @@ function woodEdge(a,offset=0){
     b.insertAdjacentHTML("beforeend",icon("right"));
     b.onclick=()=>showErrand(q);$("errandList").append(b);
   }
+  let silkIndex=0,silkBeat=0,silkLost=false;
+  function showSilkStop(index,beat=0,lost=false){
+    silkIndex=index;silkBeat=beat;silkLost=lost;
+    const stop=silkRoute[index];
+    const [event,quote,action]=lost?
+      ["The lights hover over still water on the path to Mirefen. There’s no cloth here. You can still see the moths climbing toward the glade.","“See? No wings.”","Return to Kit"]:
+      stop.beats[beat];
+    $("silkRegion").textContent="A familiar voice · "+(index===3?"Deepwood":"Silkwood");
+    $("silkPanel").style.setProperty("--silk-ink",stop.ink);
+    $("silkStep").textContent=(index+1)+" of 4 · "+stop.place;
+    $("silkTitle").textContent=stop.title;
+    $("silkSpeaker").textContent=stop.giver;
+    $("silkEvent").textContent=event;
+    $("silkQuote").textContent=quote;
+    $("silkAct").textContent=action;
+    $("silkLights").hidden=lost||index!==1||beat!==1;
+    $("silkPrev").disabled=!index&&!beat;
+    for(const [i,b] of $("silkIndex").querySelectorAll("button").entries()){
+      b.setAttribute("aria-current",i===index?"step":"false");
+    }
+    $("silkPanel").scrollTop=0;fitTown();
+  }
+  $("silkPrev").onclick=()=>{
+    if(silkLost)return showSilkStop(silkIndex,silkBeat);
+    if(silkBeat)showSilkStop(silkIndex,silkBeat-1);
+    else if(silkIndex)showSilkStop(silkIndex-1,silkRoute[silkIndex-1].beats.length-1);
+  };
+  $("silkAct").onclick=()=>{
+    if(silkLost)showSilkStop(silkIndex,silkBeat);
+    else if(silkBeat+1<silkRoute[silkIndex].beats.length)showSilkStop(silkIndex,silkBeat+1);
+    else if(silkIndex+1<silkRoute.length)showSilkStop(silkIndex+1);
+    else{townDialog.close();openQuests(voiceQuests.findIndex(q=>q.site==="oak"));}
+  };
+  $("silkAgain").onclick=()=>showSilkStop(0);
+  $("silkLights").onclick=()=>showSilkStop(1,1,true);
+  $("silkTrail").onchange=queueTown;
+  for(const [i,q] of silkRoute.entries()){
+    if(i===0||i===3){
+      const group=document.createElement("h4");group.textContent=i===0?"Silkwood":"Deepwood";
+      $("silkIndex").append(group);
+    }
+    const b=document.createElement("button"),n=document.createElement("i");
+    const copy=document.createElement("span"),role=document.createElement("small");
+    b.dataset.site=q.site;n.textContent=i+1;n.style.setProperty("--badge",q.ink);
+    role.textContent=q.giver;copy.append(q.place,role);b.append(n,copy);
+    b.onclick=()=>showSilkStop(i);$("silkIndex").append(b);
+  }
+  function setLocalMap(silk){
+    townArt=null;
+    $("silkPanel").hidden=$("silkTrail").parentElement.hidden=!silk;
+    $("townPanel").hidden=$("townInteriors").parentElement.hidden=silk;
+    const title=silk?"Silkwood":"Brackenford";
+    $("townArea").textContent=title;
+    $("townBack").textContent=silk?"World plan":"Greenhollow";
+    townDialog.setAttribute("aria-label",title+" quest map");
+    townCanvas.setAttribute("aria-label",title+". Select a stop on the map or in the list. Drag to pan and scroll to zoom.");
+    $("townPNG").title="Save "+title+" as PNG";
+    $("townPNG").setAttribute("aria-label",$("townPNG").title);
+    if(!townDialog.open)townDialog.showModal();
+    townCanvas.focus({preventScroll:true});
+  }
+  function showSilk(site="dyers"){
+    finishInput();townScene="silk";setLocalMap(true);
+    showSilkStop(Math.max(0,silkRoute.findIndex(q=>q.site===site)));
+  }
+  $("openSilk").onclick=()=>{
+    const q=questMode&&voiceQuests[questIndex];
+    showSilk(silkRoute.includes(q)?q.site:selected==="whisperwood"?"lodge":"dyers");
+  };
   function townMode(mode,q=null){
     townScene=mode;
     $("errandBoard").hidden=mode!=="errands";
@@ -5598,7 +6068,11 @@ function woodEdge(a,offset=0){
     if(townScene==="call"){
       describe("Main story · After the wolf den","His brother’s voice",rescueScenes[rescue][0]);
       rescueChoices(tasks);
-      offer("Replay the call",()=>chooseRescue("call"));
+      if(rescue==="home"){
+        offer("Take the thread to Runa",()=>showSilk());
+        const replay=document.createElement("button");replay.textContent="Replay the call";
+        replay.onclick=()=>chooseRescue("call");tasks.append(replay);
+      }else offer("Replay the call",()=>chooseRescue("call"));
     }else{
       describe(site.role,site.name,site.text);
       if(!target&&site.tasks){
@@ -5655,13 +6129,16 @@ function woodEdge(a,offset=0){
   }
   for(const b of $("townModes").children)b.onclick=()=>townMode(b.dataset.scene);
   function showTown(mode="raid",q=null){
-    finishInput();townDialog.showModal();townCanvas.focus({preventScroll:true});townMode(mode,q);
+    finishInput();setLocalMap(false);townMode(mode,q);
   }
   $("openTown").onclick=()=>{
     const preview=questMode&&voiceQuests[questIndex].preview;
     showTown(preview==="rescue"?"call":preview==="repairs"?"errands":"raid");
   };
-  $("leaveTown").onclick=()=>townDialog.close();
+  $("leaveTown").onclick=()=>{
+    townDialog.close();
+    if(townScene==="silk")openQuests(voiceQuests.indexOf(silkRoute[silkIndex]));
+  };
   townDialog.onclose=()=>{townDrag=null;townArt=null;};
   $("townReset").onclick=()=>advanceTown("reset");
   $("townInteriors").onchange=$("townNames").onchange=queueTown;
@@ -5694,7 +6171,8 @@ function woodEdge(a,offset=0){
     if(townDrag?.id!==e.pointerId)return;
     const hit=townHit(e);
     if(hit&&!townDrag.moved){
-      if(townScene==="errands"){
+      if(townScene==="silk")showSilkStop(hit.index);
+      else if(townScene==="errands"){
         if(errand?.steps[hit.index][0]==="bell"&&!watchReady)$("ringBell").click();
         else if(errand)selectStop(hit.index);
         else showErrand(townErrands[hit.index]);
@@ -5708,7 +6186,8 @@ function woodEdge(a,offset=0){
     const image=document.createElement("canvas");
     image.width=2200;image.height=1680;
     renderTown(image.getContext("2d"),image.width,image.height,true);
-    image.toBlob(blob=>download(blob,"brackenford.png"));
+    const filename=townScene==="silk"?"silkwood.png":"brackenford.png";
+    image.toBlob(blob=>download(blob,filename));
   };
   function showStories(on){
     finishInput();
@@ -5774,7 +6253,11 @@ function woodEdge(a,offset=0){
   $("closePlan").onclick=()=>dialog.close();
   dialog.onclose=()=>{finishInput();drag=hover=null;artwork.length=0;inspector();};
   new ResizeObserver(redraw).observe(canvas);
-  if(["#plan","#brackenford","#errands"].includes(location.hash))open();
+  if(["#plan","#brackenford","#errands","#silkwood"].includes(location.hash))open();
+  if(location.hash==="#silkwood"){
+    openQuests(voiceQuests.indexOf(silkRoute[0]));
+    showSilk();
+  }
   if(location.hash==="#errands"){
     openQuests(voiceQuests.findIndex(q=>q.preview==="repairs"));
     showTown("errands");
