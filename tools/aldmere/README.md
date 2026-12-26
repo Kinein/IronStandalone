@@ -17,6 +17,7 @@ The editor covers authored exterior pieces. Procedural vegetation, terrain, road
 ## Rebuild
 
 - [Concepts](concepts/README.md) contains the two environment boards.
+- [The western route](west/README.md) contains a separate Blender scenery library, 13 story views and a placement survey of Greenhollow, Silkwood and Deepwood. The playable draft still uses the original blockout.
 - [Aldmere.blend](Aldmere.blend) is a gallery of 53 individual objects at metre scale, Z up, fronts towards −Y. Use Blender’s Append command to reuse individual objects. Gallery spacing has no effect on placement in the world.
 - [kit.py](kit.py) generates that gallery and [kit.json](kit.json), the matching indexed geometry with face pigments. Edit the generator for reproducible changes. Running it overwrites both generated files. Save manual Blender changes separately.
 - [build.cjs](build.cjs) reads the planner’s resolved Draft 7 through the same survey entry point as the planner tests. It packages Three.js 0.170.0, the survey, geometry and runtime into the offline HTML. The existing HTML supplies the pinned engine on an offline rebuild. For a fresh build without the HTML, install the pinned dependency with `npm install --prefix tools/aldmere --ignore-scripts`.
