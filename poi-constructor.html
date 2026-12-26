@@ -523,6 +523,38 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
  #townPlan header{gap:6px}
  #townPlan header label,#leaveTown{font-size:11.5px}
 }
+#errandBoard{font-size:14px;line-height:1.45}
+#errandHint{margin:0 0 12px;color:#516155}
+#errandList{border-top:1px solid var(--line);margin-top:12px}
+#errandList button,#errandSteps button{width:100%;height:auto;justify-content:start;text-align:left;white-space:normal;line-height:1.38;background:none;gap:11px;padding:10px 6px;font-size:14px}
+#errandList button{border-bottom:1px solid var(--line);border-radius:0}
+#errandList button:hover,#errandSteps button:hover,#errandList button[aria-pressed=true]{background:#e5e9d8}
+#errandList button[aria-pressed=true]{box-shadow:inset 3px 0 var(--green)}
+#errandBoard i{background:var(--pin);border-radius:50%;font:600 16px/28px var(--serif);width:28px;flex:none;text-align:center;color:#fffbeb}
+#errandList small{font-size:12px;font-weight:450;display:block;color:#546357;margin-top:3px}
+#errandList svg{margin-left:auto;flex:none;color:#5a705e}
+#mayorNote{padding:10px 13px;background:#f4eacc;border-left:3px solid #b88736;margin:15px 0 4px;font-size:13px}
+#mayorNote b{display:block;color:#73501f;margin-bottom:4px}
+#allErrands{padding:5px 0;background:none;color:var(--green);font-size:13px}
+#errandCard{background:#fffdf6;border:1px solid #d8cbb1;padding:13px;border-radius:9px;margin:9px 0}
+#errandBy{color:#805524;font-weight:600;font-size:12px}
+#errandName{font:600 21px/1.2 var(--serif);margin:5px 0}
+#errandText{margin:5px 0 10px}
+#errandSteps{list-style:none;padding:0;margin:0}
+#errandSteps li{border-top:1px solid #ebe4d3}
+#errandSteps button{align-items:flex-start;font-weight:400;font-size:13px;gap:8px;padding:9px 4px}
+#errandSteps button[aria-pressed=true]{background:#f6edce}
+#errandSteps b{display:block;margin-bottom:3px;color:#254639}
+#errandSteps i{font-size:14px;line-height:23px;width:23px}
+#ringBell,#showCamp{width:100%;background:var(--green);color:white;font-size:13px;white-space:normal;margin-top:8px}
+#watchResult{margin:10px 0 0;color:#305343;font-size:13px}
+#questPreview details p{margin:5px 0 8px}
+#questPreview details button{margin-bottom:8px}
+@media(max-width:900px){
+ #errandList button{padding:8px 3px;font-size:13px;gap:8px}
+ #errandList small{font-size:12px}
+ #errandCard{padding:10px}
+}
 </style>
 </head>
 <body>
@@ -721,7 +753,7 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
     <button id="townPNG" class="line" data-icon="download" aria-label="Save town map as PNG" title="Save town map as PNG"><span class="word">Save PNG</span></button>
   </header>
   <div id="townStage">
-    <canvas id="townMap" tabindex="0" aria-label="Brackenford. Select a building or its label, drag to pan, scroll to zoom, or use the location list."></canvas>
+    <canvas id="townMap" tabindex="0" aria-label="Brackenford. Select a building, quest giver or route stop. Drag to pan, scroll to zoom, or use the list."></canvas>
     <div id="townZoom" class="floating">
       <button id="townMinus" data-icon="minus" aria-label="Zoom out"></button>
       <button id="townPlus" data-icon="plus" aria-label="Zoom in"></button>
@@ -733,9 +765,24 @@ input[type=color]{height:28px;width:31px;border:1px solid #233d353a;border-radiu
     <h2 id="townHeadline">Take back Brackenford</h2>
     <div id="townModes" aria-label="Story previews">
       <button data-scene="raid">Raid</button>
-      <button data-scene="supper">Supper</button>
+      <button data-scene="errands">Errands</button>
       <button data-scene="call">The call</button>
     </div>
+    <section id="errandBoard" hidden>
+      <button id="allErrands" data-icon="left">All seven errands</button>
+      <div id="errandCard" hidden>
+        <div id="errandBy"></div>
+        <h3 id="errandName"></h3>
+        <p id="errandText"></p>
+        <ol id="errandSteps" aria-label="Quest route"></ol>
+        <button id="ringBell" hidden></button>
+        <p id="watchResult" role="status" hidden>The west track and the orchard road each have two defenders. Return to Mayor Anwen at the well.</p>
+        <button id="showCamp" hidden>Find the wagon on the regional map</button>
+      </div>
+      <p id="errandHint">Choose a villager to see the pickup, stops and hand-in. All seven errands are optional after the wolf den.</p>
+      <nav id="errandList" aria-label="Optional village quests"></nav>
+      <div id="mayorNote"><b>Mayor Anwen · Village well</b>Bring her the hunters’ badges. Give Will’s badge to Tom here to continue the main story.</div>
+    </section>
     <div id="townMeter">
       <div><b id="townPercent"></b><button id="townReset" data-icon="undo">Reset</button></div>
       <progress id="townBar" aria-label="Brackenford liberated" max="100"></progress>
@@ -838,8 +885,8 @@ const storyRevisions={
     "Every prisoner has escaped from Winterlock. You are one of them. The wind sweeps snow across the tracks on the plateau. Daylight is fading. The prison road leads down to Pinehollow. Other footprints turn west toward Russet Fell.",
     "At the broken gate a prisoner is handing out coats from the guardroom. Someone has torn a page from the register and pinned it to a post on the road to Wolfpine."],
   greenhollow:[
-    "The expedition came to investigate stories of hags. Bare footprints lead away from the wrecked wagon. In Brackenford the translator’s child draws four houses around a well. Save the family to learn why the villagers dream of the dead calling them into the woods. When Tom answers the voice of his dead brother, he starts walking. Bring him back alive and take the thread on his cuff to Silkwood.",
-    "Hunt briar boars for meat and hides. Bring the stolen pennant and the scouts’ orders back to the wagon from the nearby scout camp. At dusk, raid the main bandit camp for the three captains’ heads. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Ring the supper bell when the stew is ready and the neighbours will gather by the well."],
+    "The expedition came to investigate stories of hags. Bare footprints lead away from the wrecked wagon. In Brackenford the translator’s child draws four houses around a well. Save the family to learn why the villagers dream of the dead calling them into the woods. Tom follows his dead brother’s voice toward Deepwood. Bring him back alive. The trail ends at the orchard, where a strand of white silk points you to the dyers of Silkwood.",
+    "Hunt briar boars for meat and hides. Bring the stolen pennant and the scouts’ orders back to the wagon from the nearby scout camp. At dusk, raid the main bandit camp for the three captains’ heads. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Meet Mayor Anwen at the well for a drill. Ring the town bell once to call the neighbours to their posts."],
   longstrand:[
     "The river from Rainveil meets the beach at Longstrand City. Pirates wait beyond the headland for laden boats. Someone on the quay knows exactly when each one will sail.",
     "The pilots at Dunewatch mark the shifting sandbar with poles. At low tide the fishers find a second line of poles leading straight into the pirates’ cove."],
@@ -924,12 +971,13 @@ const beforeHamlet={
   greenhollow:{story:"The expedition came to investigate stories of hags. At the wrecked wagon north of Brackenford, you hear the orchard bell answer itself from the woods. A bandit captain carries a letter no one in camp can read. The translator’s child is home alone. Free the town and rescue the family to learn why bandits and villagers share the same dream at every full moon. The mayor’s hunters lie dead in a wolf den. Save the next man the hag calls and take the thread on his cuff to Silkwood.",side:"Hunt briar boars for meat and hides. Bring the stolen pennant and the scouts’ orders back to the wagon from the nearby scout camp. At dusk, raid the main bandit camp for the three captains’ heads. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Help take the clapper out of the orchard bell. That night the forest rings first."},
   whisperwood:{story:"In Greenward the keeper hears his dead wife calling from beneath the lodge. Follow the threads to the Root Room under Oakheart. Free the voices while keeping the sleepers alive, then face the hag. Back at the wagon, the orchard bell rings once. Nothing in the woods answers."}
 };
+const beforeErrands={greenhollow:{story:"The expedition came to investigate stories of hags. Bare footprints lead away from the wrecked wagon. In Brackenford the translator’s child draws four houses around a well. Save the family to learn why the villagers dream of the dead calling them into the woods. When Tom answers the voice of his dead brother, he starts walking. Bring him back alive and take the thread on his cuff to Silkwood.",side:"Hunt briar boars for meat and hides. Bring the stolen pennant and the scouts’ orders back to the wagon from the nearby scout camp. At dusk, raid the main bandit camp for the three captains’ heads. Rebuild a roof, find the baker’s flour, round up the goats, mend the well, repair the wagon and visit the hunters’ families. Ring the supper bell when the stew is ready and the neighbours will gather by the well."}};
 const previousStories=new Map();
 function refreshStories(zones){
   for(const z of zones){
     const old=previousStories.get(z.id);
     if(!old)continue;
-    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id],sixthPlanText[z.id],seventhPlanText[z.id],beforeHamlet[z.id]].filter(Boolean);
+    const stock=[old,previousPlanText[z.id],fifthPlanText[z.id],sixthPlanText[z.id],seventhPlanText[z.id],beforeHamlet[z.id],beforeErrands[z.id]].filter(Boolean);
     if(stock.some(t=>z.story===t.story))z.story=storyRevisions[z.id][0];
     if(stock.some(t=>z.side===t.side))z.side=storyRevisions[z.id][1];
   }
@@ -3197,18 +3245,18 @@ function woodEdge(a,offset=0){
     {site:"town",title:"Take back Brackenford",giver:"The translator’s child",preview:"town",
       text:"Follow the lane or slip around the back fences. Free captives, fight raiders and ruin their supplies inside the four houses and in the yards. Corner the chief by the well and use his key to rescue the translator’s family beneath the cider press."},
     {site:"town",title:"In another hand",giver:"Translator",
-      text:"At the kitchen table, the translator reads the letter aloud. His child knows the last line. Every full moon the villagers dream of the same hag. Each hears someone different calling from the trees. Ask the mayor about the missing hunters.",
+      text:"At the kitchen table, the translator reads the letter aloud. His child knows the last line. Every full moon the villagers dream of the same hag. Each hears someone different calling from the trees. Ask Mayor Anwen at the well about the missing hunters.",
       clue:"“I saw the hag again. She opened her mouth and I heard my mother say, ‘Come home.’ I answered her. I woke up barefoot in the woods. My mother’s been dead twelve years.”"},
-    {site:"den",title:"The missing party",giver:"Mayor of Brackenford",
+    {site:"den",title:"The missing party",giver:"Mayor Anwen · Village well",
       text:"The mayor sends you after the hunters who went to kill the witch. Follow their marks to a hollow in the south. Clear the wolves and bring down the pack’s elite leader. Search the den and return the hunters’ badges to the mayor.",
       clue:"There is no witch here. You find the hunters’ bodies, their boots neatly paired outside the den. Each man went in barefoot."},
     {site:"town",title:"After the raid",giver:"People of Brackenford",preview:"repairs",
-      text:"Help the four households recover while the mayor visits the families of the dead. These seven errands are optional. When you’re ready, return the last hunter’s badge to his brother Tom."},
-    {site:"sleeper",title:"Bring him home",giver:"Mayor of Brackenford",preview:"rescue",
+      text:"Mayor Anwen takes the hunters’ badges at the well. She sets Will’s aside for his brother Tom. Help the neighbours with any of these seven errands, or give Tom the badge now to continue the main story."},
+    {site:"sleeper",title:"Bring him home",giver:"Mayor Anwen · Village well",preview:"rescue",
       text:"You found Will dead in the wolf den. Now you and his brother Tom hear Will calling from the trees. Stop Tom before he reaches Deepwood. If you kill him, the rescue fails."},
-    {site:"town",title:"A thread on his cuff",giver:"Mayor of Brackenford",
-      text:"Walk him back to the mayor. Tom remembers a white sleeve brushing his hand. The mayor recognises the thread caught on his cuff. That morning she tied the same silk around his brother’s badge for the funeral.",
-      clue:"The voice came from Deepwood. First take the thread south across the bridge to the dyers of Silkwood. Find out how the witch borrowed it."},
+    {site:"town",title:"A thread on his cuff",giver:"Mayor Anwen · Village well",
+      text:"Check the orchard path where Tom heard Will. The tracks stop at the fence. A white thread on a thorn matches the one on Tom’s cuff. Take him back to Mayor Anwen at the well. She recognises the funeral silk.",
+      clue:"“He was looking toward Deepwood, but nothing crossed that fence. The dyers south of the bridge make this silk. Ask them how a voice could travel along it.”"},
     {site:"dyers",title:"The dyers’ test",giver:"Silkwood dyer",
       text:"Match the strand to a bolt in the yard. The dyer has you name someone who died. Nothing happens until the silk is pulled taut between two birches. Then someone on the far side whispers your name.",
       clue:"The thread still carries the voices of the people it was wound around. The same white cloth hangs all along the birch walk."},
@@ -3225,14 +3273,79 @@ function woodEdge(a,offset=0){
       text:"Descend beneath Oakheart. When a familiar voice calls, cut the strand that trembles. Spare the sleepers who defend it. With the last voice free, the hag must speak in her own voice. Defeat her and break the spell.",
       clue:"Back in Brackenford you hear Tom call your name. He’s standing in his own doorway, waving you in."}
   ];
+  // Each stop anchors to the same village drawing in both views. The last
+  // stop is the hand-in, including routes that return to their starting point.
+  const stops={
+    workshop:{name:"Workshop step",at:[695,345],label:[699,117]},
+    timber:{name:"Woodpile",at:[808,288],label:[946,205]},
+    door:{name:"Translator’s step",at:[366,358],label:[352,119]},
+    beam:{name:"Kitchen roof",at:[344,253],label:[318,131]},
+    stash:{name:"Fence gap",at:[223,246],label:[114,178]},
+    table:{name:"Kitchen table",at:[353,269],label:[575,169]},
+    pen:{name:"Goat pen",at:[385,650],label:[319,742]},
+    trees:{name:"Apple trees",at:[828,585],label:[868,712]},
+    garden:{name:"Garden gate",at:[274,490],label:[145,511]},
+    well:{name:"Village well",at:[526,391],label:[593,289]},
+    cart:{name:"Handcart",at:[235,370],label:[124,294]},
+    wheel:{name:"Workshop",at:[684,265],label:[686,125]},
+    road:{name:"To wagon camp",at:[61,373],label:[161,591]},
+    press:{name:"Press house",at:[715,644],label:[728,741]},
+    mayor:{name:"Beside the well",at:[581,399],label:[533,282]},
+    bell:{name:"Town bell",at:[922,463],label:[947,582]}
+  };
+  const mayor="Mayor Anwen";
   const townErrands=[
-    ["A roof by rain","Fetch timber from the woodpile behind the workshop. Fit the last beam over the translator’s kitchen."],
-    ["The flour map","Slip through the fence for the baker’s flour. Knead the dough with the child at the translator’s table."],
-    ["Loose stock","Mend the pen beside the farmhouse, then coax the escaped goats back with windfalls. The goatherd gives the cook fresh milk."],
-    ["Water for the lane","Recover the bucket from the well, splice its rope and draw water for the four households."],
-    ["The last cart","Help the wheelwright fit a wheel from a wrecked cart to the expedition wagon. Ride with her on the first supply run."],
-    ["Names on the doors","Match the hunters’ badges to the family marks on three doors. Leave a sprig of apple blossom at each."],
-    ["Supper by the well","The cook has a pot of stew ready. Ring the village bell to call the four households to supper by the well."]
+    {id:"roof",name:"A roof by rain",giver:"Nell",role:"Carpenter",
+      text:"The bandits broke a rafter. Rain will ruin the translator’s books.",
+      steps:[
+        ["workshop","Meet Nell at the woodcutter’s front step."],
+        ["timber","Pick a straight beam from the logs behind the workshop."],
+        ["beam","Fit it above the translator’s kitchen. Show Nell the repaired roof here."]
+      ],via:[[[759,346],[801,332]],[[781,327],[656,427],[554,431],[432,421],[361,347]]]},
+    {id:"flour",name:"The flour map",giver:"Bea",role:"Baker",
+      text:"The child remembers where the last sack went. Follow the little map drawn in flour.",
+      steps:[
+        ["door","Find Bea at the translator’s front door."],
+        ["stash","Slip behind the west fence and pull the flour sack out of the hedge."],
+        ["table","Bring it inside. Knead dough with the child and give it to Bea at the kitchen table."]
+      ],via:[[[286,342],[252,310]],[[256,311],[297,345],[363,346]]]},
+    {id:"goats",name:"Loose stock",giver:"Pip",role:"Goatherd",
+      text:"Two goats got out during the raid. They’ll follow anyone with an apple.",
+      steps:[
+        ["pen","Meet Pip behind the farmhouse. Latch the broken gate."],
+        ["trees","Pick up windfalls beside the cider press and coax the two goats out."],
+        ["pen","Lead both goats along the back path and close the pen. Speak to Pip."]
+      ],via:[[[454,667],[567,665],[726,670],[806,638]]]},
+    {id:"water",name:"Water for the lane",giver:"Mara",role:"Cook",
+      text:"The bucket fell down the well. Mara has a hook and knows a knot that will hold.",
+      steps:[
+        ["garden","Take Mara’s hook and rope at the farmhouse garden gate."],
+        ["well","Hook the bucket, splice the rope and draw the first pail."],
+        ["garden","Bring the water to Mara at the garden gate."]
+      ],via:[[[345,423],[454,410]]]},
+    {id:"wagon",name:"The last cart",giver:"Edda",role:"Wheelwright",region:"wagon",
+      text:"The expedition wagon needs a wheel. Edda can repair the one on the wrecked handcart.",
+      steps:[
+        ["cart","Help Edda lift a wheel off the handcart beside the translator’s house."],
+        ["wheel","Set the spokes on the bench inside the woodcutter’s workshop."],
+        ["road","Take the west track to the expedition camp. Fit the wheel and report to Edda at the wagon."]
+      ],via:[[[284,395],[418,375],[474,319],[572,322],[657,361],[691,353]],[[685,404],[568,428],[402,434],[250,423],[113,392]]]},
+    {id:"badges",name:"Names on the doors",giver:"Tilda",role:"Hunter’s widow",
+      text:"Three families are waiting for news. Match the carvings on the badges to their doors. Will’s badge stays with you for Tom.",
+      steps:[
+        ["press","Take three sprigs of apple blossom from Tilda outside the press house."],
+        ["workshop","Leave a sprig at the door marked with an axe."],
+        ["door","Match the quill on the second badge to the translator’s door."],
+        ["garden","Leave the last blossom at the farmhouse gate marked with a sheaf of wheat."],
+        ["press","Return to Tilda at the press house."]
+      ],via:[[[595,632],[578,473],[643,398]],[[591,316],[471,318]],[[345,415],[311,461]],[[311,455],[417,465],[480,506],[567,628],[609,637]]]},
+    {id:"alarm",name:"To your posts",giver:mayor,role:"Town watch",
+      text:"“Last time they came, nobody knew where to stand. Let’s practise before the bandits try again.”",
+      steps:[
+        ["mayor","Meet Mayor Anwen at the well for a practice drill."],
+        ["bell","Ring the town bell once. Two neighbours guard the west track and two take the orchard road."],
+        ["mayor","Report both posts covered to the mayor at the well."]
+      ],via:[[[687,406],[786,393],[866,413]]]}
   ];
   // All four homes share the same shell. Each visit mixes indoor and outdoor
   // objectives. The well and bell are props, not additional buildings.
@@ -3265,8 +3378,8 @@ function woodEdge(a,offset=0){
       ]},
     {id:"well",short:"Well",name:"Village well",role:"Bandit chief",at:[526,391],label:[537,489],colour:"#8c352c",
       text:"The lane widens just enough for a fight. Draw the chief around the well to dodge his axe. He holds the key to the cellar in the press house."},
-    {id:"gate",short:"Bell",name:"Supper bell",role:"Optional errand",at:[922,463],label:[957,556],colour:"#655028",
-      text:"The cook has a pot of stew ready. After the rescue, ring the bell to bring the four households to the well for supper."}
+    {id:"gate",short:"Bell",name:"Town bell",role:"Watch drill",at:[922,463],label:[957,556],colour:"#655028",
+      text:"After the rescue, Mayor Anwen runs a practice drill. Meet her at the well. Ring the bell once to call the neighbours to guard both ends of the lane."}
   ];
   const townTasks=townSites.flatMap(site=>site.tasks||[]);
   const townPoints={fight:10,spoil:15,rescue:20};
@@ -3292,7 +3405,9 @@ function woodEdge(a,offset=0){
     pursuit:["Tom swings at you. “Get out of the way! He needs me!” Keep him alive.",["Stagger him","stagger"],["Strike to kill","failed"]],
     stagger:["He drops to one knee at 30% health. Give him five seconds to recover.",["Hold fire for 5s","saved"],["Strike again","failed"]],
     failed:["Failed · Tom died. Retry from the orchard path.",["Retry","pursuit"]],
-    saved:["Tom looks down at his bare feet. “I heard him. I swear it was him.” Walk him back to the mayor at the well."]
+    saved:["Tom looks down at his bare feet. “I heard him. I swear it was him. He was going toward Deepwood.”",["Check the orchard path","trail"]],
+    trail:["The only footprints are Tom’s. They stop at the fence. A thorn holds a strand of white silk, just like the one on his cuff.",["Take Tom back to the mayor","home"]],
+    home:["At the well, Mayor Anwen recognises the silk wrapped around Will’s badge. Take the thread south to the dyers of Silkwood."]
   };
 
   // Road junctions use the same metre coordinates as the terrain and settlements.
@@ -4384,7 +4499,8 @@ function woodEdge(a,offset=0){
     c.restore();
   }
   function drawSites(c,map,pixel,printing,closeUp){
-    const active=questMode&&voiceQuests[questIndex].site,compact=pixel>6.25;
+    const campRoute=questMode&&voiceQuests[questIndex].preview==="repairs"&&$("questPreview").querySelector('[data-errand="wagon"][open]');
+    const active=campRoute?"wagon":questMode&&voiceQuests[questIndex].site,compact=pixel>6.25;
     for(const [site,{at:[x,y],name}] of Object.entries(map.sites)){
       const town=["town","dyers","lodge"].includes(site);
       if(!closeUp&&site!=="wagon")continue;
@@ -4740,10 +4856,18 @@ function woodEdge(a,offset=0){
     box.replaceChildren();
     if(!type)return;
     if(type==="repairs"){
-      for(const [name,objective] of townErrands){
+      button(box,"Map all seven errands",()=>showTown("errands"));
+      for(const q of townErrands){
         const d=document.createElement("details"),s=document.createElement("summary"),p=document.createElement("p");
-        s.textContent=name;p.textContent=objective;d.append(s,p);
-        if(name==="Supper by the well")button(d,"Preview supper",()=>showTown("supper"));
+        if(q.region)d.ontoggle=redraw;
+        d.dataset.errand=q.id;s.textContent=q.name+" · "+q.giver;
+        p.textContent=q.text;d.append(s,p);
+        const steps=document.createElement("ol");
+        for(const [,action] of q.steps){
+          const li=document.createElement("li");li.textContent=action;steps.append(li);
+        }
+        d.append(steps);
+        button(d,"Show route in Brackenford",()=>showTown("errands",q));
         box.append(d);
       }
       return;
@@ -4974,14 +5098,8 @@ function woodEdge(a,offset=0){
         box(x,267+i*9,40,9,"#996134",1.4);
         oval(c,x+39,272+i*9,5,4,"#f5cb83");
       }
-      for(const x of [307,353])place(x,645,1,()=>{
-        line("M-8 -3V6M7 -3V6",ink,3);
-        oval(c,0,-6,16,10,ink);oval(c,-1,-7,14,8,"#eee1c6");
-        oval(c,12,-13,7,8,ink);oval(c,13,-12,6,6,"#bd9566");
-        line("M9 -19l-4 -6M15 -19l4 -6",ink,2.4);
-      });
       for(const [x,y] of [[271,333],[252,331],[462,303],[621,608],[604,597],[756,319]])barrel(x,y);
-      // The stone well and the old supper bell are the only freestanding fixtures.
+      // The stone well and the town bell are the only freestanding fixtures.
       place(521,392,1,()=>{
         oval(c,5,10,35,14,shadow);box(-27,-10,54,24,"#a39582",2);
         for(let j=0;j<2;j++)for(let i=0;i<3;i++)box(-26+18*i,j*10-8,17,9,"#c9b498",1);
@@ -5038,6 +5156,13 @@ function woodEdge(a,offset=0){
         }
       });
     }
+    const loose=townScene==="errands"&&errand?.id==="goats";
+      for(const [x,y] of loose?[[844,553],[811,624]]:[[307,645],[353,645]])place(x,y,1,()=>{
+        line("M-8 -3V6M7 -3V6",ink,3);
+        oval(c,0,-6,16,10,ink);oval(c,-1,-7,14,8,"#eee1c6");
+        oval(c,12,-13,7,8,ink);oval(c,13,-12,6,6,"#bd9566");
+        line("M9 -19l-4 -6M15 -19l4 -6",ink,2.4);
+      });
     const peace=townScene!=="raid"||liberation.has("family");
     const present=id=>!peace&&!liberation.has(id)&&!liberation.has("chief");
     for(const site of townSites){
@@ -5064,33 +5189,56 @@ function woodEdge(a,offset=0){
       else banner(582,406);
     }
     if(peace){
-      for(const [x,y] of supperServed&&townScene==="supper"?
-        [[464,386],[496,417],[556,419],[589,382],[567,340],[480,350]]:
-        [[407,357],[762,329],[317,624],[615,608]])figure(x,y,false);
+      // Anwen keeps the same position for the drill and the main story.
+      place(...stops.mayor.at,1.65,()=>{
+        figure(0,0,false);
+        poly("M-5 -12L-9 1L8 1L5 -12Z","#75405a",1.2);
+        line("M-5 -11L6 -2","#f9d473",2.8);box(-5,-21,10,3,"#fbd367",1);
+      });
+      if(townScene==="errands"){
+        for(const [i,q] of townErrands.entries()){
+          if(q.id==="alarm"||(watchReady&&q.id!=="flour"&&q.id!=="water"))continue;
+          place(...stops[q.steps[0][0]].at,1.42,()=>{
+            figure(0,0,false);
+            poly("M-4 -12L-7 0H7L4 -12Z",pinColours[i],1.3);
+            box(-7,-20,14,4,pinColours[i],1);
+          });
+        }
+        if(watchReady){
+          for(const [x,y] of [[106,383],[140,410],[970,400],[1003,447]]){
+            place(x,y,1.6,()=>{
+              figure(0,0,false);line("M8 0V-26",ink,2.2);
+              poly("M8 -29L6 -23H10Z","#fef2be",1);
+              poly("M-12 -12H-2L-3 -4L-7 0L-11 -4Z","#436e64",1.3);
+              line("M-7 -11V-3","#ffd768",1.6);
+            });
+          }
+          line("M885 442q-12 13 0 27M961 442q12 13 0 27M876 435q-18 18 0 40M970 435q18 18 0 40","#fff5bc",4);
+        }
+      }else{
+        for(const [x,y] of [[407,357],[762,329],[317,624],[615,608]])figure(x,y,false);
+      }
     }
-    if(townScene==="supper"&&supperServed){
-      box(436,404,47,19,wood,2);oval(c,458,405,13,9,ink);oval(c,458,403,11,6,"#d78d38");
-      line("M885 442q-12 13 0 27M961 442q12 13 0 27","#fff5bc",4);
-    }
-    // The last patrol, the supper errand and Tom's rescue can be reviewed
-    // independently. Only the raid changes the shared liberation meter.
     if(townScene==="call"){
-      const [x,y]=rescue==="call"?[571,392]:rescue==="answer"?[719,398]:rescue==="saved"?[608,410]:[830,395];
+      const [x,y]=rescue==="call"||rescue==="home"?[616,405]:rescue==="answer"?[719,398]:[830,395];
       if(rescue!=="failed")place(x,y,1.5,()=>figure(0,0,false));
-      if(rescue!=="call"){
-        for(let i=0;i<2;i++)box(561+11*i,408,8,12,ink,1);
+      if(rescue!=="call"&&rescue!=="home"){
+        for(let i=0;i<2;i++)box(608+11*i,420,8,12,ink,1);
         const end=rescue==="answer"?x-12:818;
-        for(let i=0,px=590;px<end;i++,px+=16){
+        for(let i=0,px=635;px<end;i++,px+=16){
           const py=404-12*Math.sin((px-590)/104)+(i%2?4:-4);
           oval(c,px,py,2.4,2.4,"#774629");oval(c,px+5,py,3.8,3,"#774629");
         }
       }
+      if(rescue==="trail")line("M960 453q18 -17 22 4t21 -12","#fffdf1",5);
       const captions={
         call:[931,359,"“Tom? It’s Will! I’m hurt!”"],
         answer:[x,y-54,"“Will! I’m coming!”"],
         pursuit:[x,y-54,"“He needs me!”"],
         stagger:[x,y-54,"Tom drops to one knee"],
         saved:[x,y-54,"“I heard him. I swear it.”"],
+        trail:[933,377,"A strand of white silk"],
+        home:[581,338,"“Take it to Silkwood.”"],
         failed:[x,y-54,"Tom has fallen"]
       };
       const [cx,cy,words]=captions[rescue];
@@ -5129,9 +5277,105 @@ function woodEdge(a,offset=0){
     if(townDialog.open)selectTownSite(action==="reset"?"home":townStep(liberation)||townFocus.id);
   }
   const townDialog=$("townPlan"),townCanvas=$("townMap"),townButtons=new Map();
-  let townScene="raid",supperServed=false;
+  let townScene="raid";
   let townArt,townFocus=townSites[0],townScale=1,townZoom=1,townX=550,townY=420,townDrag,townFrame;
   const townHits=[];
+  function drawErrands(c,scale,printing){
+    const small=!printing&&scale<.69;
+    const px=printing?1:clamp(1/scale,.84,small?1.95:1.22);
+    const names=$("townNames").checked;
+    const tags=[];
+    // Use one clickable label for a shared start and finish.
+    if(errand){
+      for(const [i,[key]] of errand.steps.entries()){
+        const next=errand.steps[i+1];
+        if(next&&errand.via[i]){
+          const path=new Path2D();
+          path.moveTo(...stops[key].at);
+          for(const pt of errand.via[i])path.lineTo(...pt);
+          path.lineTo(...stops[next[0]].at);
+          stroke(c,path,"#462b1bd6",8);
+          c.setLineDash([9,7]);stroke(c,path,"#ffe37b",4);c.setLineDash([]);
+        }
+        const same=tags.find(t=>t.key===key);
+        if(same){
+          same.n+="·"+(i+1);
+          if(selectedStop===i)same.index=i;
+        }else{
+          tags.push({key,index:i,n:String(i+1),title:key==="mayor"?mayor:stops[key].name,colour:stepColour(i)});
+        }
+      }
+    }else{
+      for(const [i,q] of townErrands.entries()){
+        const key=q.steps[0][0];
+        tags.push({key,index:i,n:String(i+1),title:q.giver,sub:q.role,colour:pinColours[i]});
+      }
+    }
+    const hit=(tag,x,y,rx,ry)=>{
+      if(!printing)townHits.push({index:tag.index,x,y,rx,ry});
+    };
+    for(const tag of tags){
+      const {at:[x,y],label:[lx,ly]}=stops[tag.key];
+      const active=errand&&tag.index===selectedStop;
+      const r=active?30:23;
+      const ring=new Path2D();ring.arc(x,y-13,r,0,Math.PI*2);
+      if(active)stroke(c,ring,"#ffdf63a6",14);
+      stroke(c,ring,"#49351c",5);stroke(c,ring,active?"#ffcf36":"#ffeea0",2.8);
+      hit(tag,x,y-13,Math.max(28,15/scale),Math.max(28,15/scale));
+      if(names){
+        const angle=Math.atan2(ly-y+13,lx-x);
+        const line=new Path2D();
+        line.moveTo(x+Math.cos(angle)*r,y-13+Math.sin(angle)*r);line.lineTo(lx,ly);
+        stroke(c,line,"#382c1e",4);stroke(c,line,"#fff1c5",2);
+      }
+    }
+    for(const tag of tags){
+      const {at,label}=stops[tag.key];
+      const active=errand&&tag.index===selectedStop;
+      const [x,y]=names?label:[at[0],at[1]-45];
+      const n=tag.n,wide=n.length>1;
+      const title="bold "+(small?14:18)*px+"px Georgia,serif";
+      const r=(small?11:15)*px,nw=r*(wide?3.2:2);
+      c.font=title;
+      const tw=names?c.measureText(tag.title).width:0;
+      const subtitle="600 "+13*px+"px -apple-system,sans-serif";
+      c.font=subtitle;
+      const sub=names&&!small&&tag.sub;
+      const width=nw+(names?Math.max(tw,sub?c.measureText(sub).width:0)+(small?22:31)*px:0);
+      const h=(sub?55:small?32:44)*px;
+      const left=clamp(x-width/2,8,1092-width);
+      if(names){
+        const plaque=new Path2D();
+        plaque.roundRect(left,y-h/2,width,h,8*px);
+        c.save();c.shadowColor="#2b271a70";c.shadowBlur=6;c.shadowOffsetY=3;
+        fill(c,plaque,active||tag.key==="mayor"?"#ffe9a7":"#fff8df");c.restore();
+        stroke(c,plaque,active?"#8b4e14":tag.colour,2.4);
+        c.textBaseline="middle";c.textAlign="left";c.fillStyle="#262e25";c.font=title;
+        c.fillText(tag.title,left+nw+(small?13:18)*px,y-(sub?9*px:0));
+        if(sub){
+          c.fillStyle=tag.colour;c.font=subtitle;
+          c.fillText(sub,left+nw+18*px,y+11*px);
+        }
+      }
+      const dot=new Path2D(),dx=left+(names?(small?6:9)*px:0);
+      dot.roundRect(dx,y-r,nw,r*2,r);
+      fill(c,dot,tag.colour);stroke(c,dot,"#fff5cd",1.3);
+      c.fillStyle="#fffbe7";c.textAlign="center";c.textBaseline="middle";
+      c.font="bold "+r*1.22+"px Georgia,serif";c.fillText(n,dx+nw/2,y+px*.5);
+      hit(tag,left+width/2,y,width/2,h/2);
+    }
+    if(watchReady&&names){
+      for(const [x,y,text] of [[134,283,"West watch"],[949,307,"Orchard watch"]]){
+        const plaque=new Path2D();
+        c.font="bold "+(small?14:17)*px+"px Georgia,serif";
+        const w=c.measureText(text).width+px*24;
+        const left=clamp(x-w/2,8,1092-w);
+        plaque.roundRect(left,y-18*px,w,36*px,8);
+        fill(c,plaque,"#214c40");stroke(c,plaque,"#ffedab",2);
+        c.fillStyle="#fff7d4";c.textAlign="center";c.textBaseline="middle";c.fillText(text,left+w/2,y);
+      }
+    }
+  }
   function renderTown(c,w,h,printing=false){
     const scale=Math.min(w/1100,h/840)*(printing?1:townZoom);
     const x=printing?550:townX,y=printing?420:townY;
@@ -5144,10 +5388,13 @@ function woodEdge(a,offset=0){
     drawVillage(c,false);
     if(printing){
       const plaque=new Path2D();
-      plaque.roundRect(16,769,222,55,8);
+      const title=townScene==="errands"?"Brackenford  ·  "+(errand?.name||"Quest givers"):"Brackenford";
+      c.font="bold 25px Georgia,serif";
+      const width=c.measureText(title).width+44;
+      plaque.roundRect(16,769,width,55,8);
       fill(c,plaque,"#19362ff2");stroke(c,plaque,"#ebcf91",2);
       c.fillStyle="#ffedc8";c.font="bold 25px Georgia,serif";c.textAlign="center";c.textBaseline="middle";
-      c.fillText("Brackenford",127,797);
+      c.fillText(title,16+width/2,797);
     }
     const small=!printing&&scale<.69;
     const px=printing?1:clamp(1/scale,.88,1.22);
@@ -5156,7 +5403,7 @@ function woodEdge(a,offset=0){
       c.strokeStyle="#2e301ef2";c.lineWidth=size*.28;c.strokeText(text,x,y);
       c.fillStyle="#fff3cd";c.fillText(text,x,y);
     }
-    if($("townNames").checked&&!small){
+    if($("townNames").checked&&!small&&townScene!=="errands"){
       caption("← Wagon camp",103,457,15*px);
       if(townScene!=="call")caption("Orchard path ↘",985,345,15*px);
     }
@@ -5169,11 +5416,11 @@ function woodEdge(a,offset=0){
       fill(c,new Path2D("M0 -25L-8 0H0Z"),"#ffeab3");
     }
     caption("N",0,-41,18);c.restore();
+    if(townScene==="errands"){drawErrands(c,scale,printing);c.restore();return;}
     if(townScene==="call"){c.restore();return;}
     for(const [index,site] of townSites.entries()){
-      if(townScene==="supper"&&site.id!=="gate"&&site.id!=="well")continue;
       const [a,b]=site.at,[bx,by]=site.label,focus=!printing&&site===townFocus;
-      const role=site.id==="well"&&(townScene==="supper"||liberation.has("chief"))?"Gathering place":site.role;
+      const role=site.id==="well"&&liberation.has("family")?mayor:site.role;
       const number=index+1;
       const r=small?clamp(9/scale,16,30):16*px;
       const edge=b+(by<b?-1:1)*(site.tasks?58:32);
@@ -5252,11 +5499,79 @@ function woodEdge(a,offset=0){
     const y=townY+(e.offsetY-townCanvas.clientHeight/2)/townScale;
     return townHits.find(hit=>Math.abs(hit.x-x)<=hit.rx&&Math.abs(hit.y-y)<=hit.ry);
   }
-  function townMode(mode){
+  // Map pins, route cards and the regional quest log all refer to the same stops.
+  const pinColours=["#87522e","#285449","#5a6829","#864132","#3a5368","#704058","#855c15"];
+  let errand=null,selectedStop=null,watchReady=false;
+  function stepColour(i){
+    return i===0?"#235345":i===errand.steps.length-1?"#506827":"#953f2b";
+  }
+  function selectStop(index){
+    selectedStop=index;
+    for(const [i,b] of $("errandSteps").querySelectorAll("button").entries()){
+      b.setAttribute("aria-pressed",i===index);
+    }
+    if(townZoom>1)[townX,townY]=stops[errand.steps[index][0]].at;
+    queueTown();
+  }
+  function showErrand(q){
+    errand=q;selectedStop=null;watchReady=false;
+    $("allErrands").hidden=$("errandCard").hidden=!q;
+    $("errandHint").hidden=!!q;
+    $("watchResult").hidden=true;
+    for(const b of $("errandList").children)b.setAttribute("aria-pressed",b.dataset.errand===q?.id);
+    if(q){
+      $("errandBy").textContent=q.giver+" · "+q.role;
+      $("errandName").textContent=q.name;
+      $("errandText").textContent=q.text;
+      $("ringBell").hidden=q.id!=="alarm";
+      $("ringBell").textContent="Ring the bell once";
+      $("showCamp").hidden=!q.region;
+      $("errandSteps").replaceChildren();
+      for(const [i,[stop,action]] of q.steps.entries()){
+        const li=document.createElement("li"),b=document.createElement("button"),n=document.createElement("i");
+        const copy=document.createElement("span"),title=document.createElement("b");
+        n.style.setProperty("--pin",stepColour(i));n.textContent=i+1;
+        const type=i===0?"Pick up":i===q.steps.length-1?"Finish":"Go to";
+        title.textContent=type+" · "+stops[stop].name;
+        copy.append(title,action);b.append(n,copy);b.onclick=()=>selectStop(i);
+        b.setAttribute("aria-pressed",false);
+        li.append(b);$("errandSteps").append(li);
+      }
+    }
+    $("townPanel").scrollTop=0;fitTown();
+  }
+  $("allErrands").onclick=()=>showErrand(null);
+  $("ringBell").onclick=()=>{
+    watchReady=!watchReady;
+    $("ringBell").textContent=watchReady?"Reset the drill":"Ring the bell once";
+    $("watchResult").hidden=!watchReady;
+    fitTown();selectStop(watchReady?2:1);
+  };
+  $("showCamp").onclick=()=>{
+    townDialog.close();
+    openQuests(voiceQuests.findIndex(q=>q.preview==="repairs"));
+    const d=$("questPreview").querySelector('[data-errand="wagon"]');
+    d.open=true;d.scrollIntoView({block:"nearest"});
+    const {wagon,town}=sheet(draft).sites;
+    cx=(wagon.at[0]+town.at[0])/2;cy=(wagon.at[1]+town.at[1])/2;
+    zoom*=1.6;redraw();
+  };
+  for(const [i,q] of townErrands.entries()){
+    const b=document.createElement("button"),n=document.createElement("i"),copy=document.createElement("span"),from=document.createElement("small");
+    b.dataset.errand=q.id;n.textContent=i+1;n.style.setProperty("--pin",pinColours[i]);
+    from.textContent=q.giver+" · "+stops[q.steps[0][0]].name;
+    copy.append(q.name,from);b.append(n,copy);
+    b.insertAdjacentHTML("beforeend",icon("right"));
+    b.onclick=()=>showErrand(q);$("errandList").append(b);
+  }
+  function townMode(mode,q=null){
     townScene=mode;
+    $("errandBoard").hidden=mode!=="errands";
+    $("townFocus").hidden=mode==="errands";
     for(const b of $("townModes").children)b.setAttribute("aria-pressed",b.dataset.scene===mode);
     $("townMeter").hidden=$("townList").hidden=mode!=="raid";
-    $("townHeadline").textContent=mode==="raid"?"Take back Brackenford":mode==="call"?"Bring him home":"Supper by the well";
+    $("townHeadline").textContent=mode==="raid"?"Take back Brackenford":mode==="call"?"Bring him home":"Brackenford errands";
+    if(mode==="errands")return showErrand(q);
     fitTown();
     selectTownSite(mode==="raid"?townStep(liberation)||"home":"gate");
   }
@@ -5280,13 +5595,8 @@ function woodEdge(a,offset=0){
     function offer(label,fn){
       button.textContent=label;button.onclick=fn;button.hidden=false;
     }
-    if(townScene==="supper"){
-      describe("Optional errand · After the rescue","The supper bell",supperServed?
-        "The families gather around the well. The cook hands the first bowl to the translator’s child.":
-        "The cook has a pot of stew ready. Ring the bell by the orchard so everyone knows supper is ready.");
-      offer(supperServed?"Replay errand":"Ring for supper",()=>{supperServed=!supperServed;selectTownSite("gate");});
-    }else if(townScene==="call"){
-      describe("After the wolf den · Story preview","His brother’s voice",rescueScenes[rescue][0]);
+    if(townScene==="call"){
+      describe("Main story · After the wolf den","His brother’s voice",rescueScenes[rescue][0]);
       rescueChoices(tasks);
       offer("Replay the call",()=>chooseRescue("call"));
     }else{
@@ -5302,7 +5612,10 @@ function woodEdge(a,offset=0){
           job.append(title,points);job.onclick=()=>advanceTown(t.id);tasks.append(job);
         }
       }else if(id==="gate"){
-        offer("Preview supper errand",()=>townMode("supper"));
+        offer("Preview watch drill",()=>townMode("errands",townErrands.find(q=>q.id==="alarm")));
+      }else if(target==="home"&&id==="well"){
+        describe("Village well",mayor,"Anwen waits here for news of the missing hunters. Come back after the wolf den for her watch drill.");
+        offer("See all seven errands",()=>townMode("errands"));
       }else if(target==="well"&&id==="well"){
         offer("Defeat the chief",()=>advanceTown("chief"));
       }else if(target==="press"&&id==="press"){
@@ -5318,6 +5631,7 @@ function woodEdge(a,offset=0){
     }
     for(const s of townSites){
       const b=townButtons.get(s.id);
+      if(s.id==="well")b.querySelector("small").textContent=liberation.has("family")?mayor:s.role;
       b.setAttribute("aria-pressed",s.id===id);
       b.lastChild.textContent=target===s.id?"Next":s.id==="well"?(target?"Defeated":"Locked"):
         target||!s.tasks?"":s.tasks.filter(t=>liberation.has(t.id)).length+" / "+s.tasks.length;
@@ -5340,10 +5654,13 @@ function woodEdge(a,offset=0){
     townButtons.set(site.id,b);$("townList").append(b);
   }
   for(const b of $("townModes").children)b.onclick=()=>townMode(b.dataset.scene);
-  function showTown(mode="raid"){
-    finishInput();townDialog.showModal();townCanvas.focus({preventScroll:true});townMode(mode);
+  function showTown(mode="raid",q=null){
+    finishInput();townDialog.showModal();townCanvas.focus({preventScroll:true});townMode(mode,q);
   }
-  $("openTown").onclick=()=>showTown(questMode&&voiceQuests[questIndex].preview==="rescue"?"call":"raid");
+  $("openTown").onclick=()=>{
+    const preview=questMode&&voiceQuests[questIndex].preview;
+    showTown(preview==="rescue"?"call":preview==="repairs"?"errands":"raid");
+  };
   $("leaveTown").onclick=()=>townDialog.close();
   townDialog.onclose=()=>{townDrag=null;townArt=null;};
   $("townReset").onclick=()=>advanceTown("reset");
@@ -5376,7 +5693,13 @@ function woodEdge(a,offset=0){
   townCanvas.onpointerup=e=>{
     if(townDrag?.id!==e.pointerId)return;
     const hit=townHit(e);
-    if(hit&&!townDrag.moved)selectTownSite(townScene==="supper"?"gate":hit.id);
+    if(hit&&!townDrag.moved){
+      if(townScene==="errands"){
+        if(errand?.steps[hit.index][0]==="bell"&&!watchReady)$("ringBell").click();
+        else if(errand)selectStop(hit.index);
+        else showErrand(townErrands[hit.index]);
+      }else selectTownSite(hit.id);
+    }
     townDrag=null;townCanvas.style.cursor=hit?"pointer":"grab";
   };
   townCanvas.onlostpointercapture=e=>{if(townDrag?.id===e.pointerId)townDrag=null;};
@@ -5451,7 +5774,11 @@ function woodEdge(a,offset=0){
   $("closePlan").onclick=()=>dialog.close();
   dialog.onclose=()=>{finishInput();drag=hover=null;artwork.length=0;inspector();};
   new ResizeObserver(redraw).observe(canvas);
-  if(location.hash==="#plan"||location.hash==="#brackenford")open();
+  if(["#plan","#brackenford","#errands"].includes(location.hash))open();
+  if(location.hash==="#errands"){
+    openQuests(voiceQuests.findIndex(q=>q.preview==="repairs"));
+    showTown("errands");
+  }
   if(location.hash==="#brackenford"){
     openQuests(voiceQuests.findIndex(q=>q.preview==="town"));
     showTown();

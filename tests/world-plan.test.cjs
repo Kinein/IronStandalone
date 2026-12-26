@@ -9,10 +9,10 @@ const base = JSON.parse(json);
 // Use the same surveys and label anchors as the canvas, without mounting the UI.
 const source = page.slice(page.indexOf("function worldSurvey("), page.indexOf("  const badges=[];"));
 const { current, first, plan, third, fourth, fifth, sixth, seventh, arrivals, span, label,
-  forestLabels, voiceQuests, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep } = Function("base", "$",
+  forestLabels, voiceQuests, stops, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep } = Function("base", "$",
   source.replace("(()=>{", "return (()=>{") +
   "return {current:sheet(0), first:sheet(1), plan:sheet(2), third:sheet(3), fourth:sheet(4), fifth:sheet(5), sixth:sheet(6), seventh:sheet(7)," +
-  "forestLabels, voiceQuests, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
+  "forestLabels, voiceQuests, stops, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
 )(base, () => null);
 
 function borders(id, map = plan) {
@@ -355,7 +355,7 @@ test("the letter, liberation and nonlethal rescue lead through Silkwood to Deepw
   const regions = voiceQuests.map(q => at(...sites[q.site].at).id);
   assert.deepEqual(regions.filter((id,i) => id !== regions[i-1]), ["greenhollow","silk","whisperwood"]);
   assert.deepEqual(voiceQuests.filter(q => q.preview).map(q => q.preview), ["town","repairs","rescue"]);
-  assert.equal(new Set(townErrands.map(([name]) => name)).size, 7);
+  assert.equal(new Set(townErrands.map(q => q.name)).size, 7);
   assert.match(voiceQuests.at(-1).giver, /Root Room/);
 });
 
@@ -393,9 +393,38 @@ test("each task contributes once and different combinations open the same well f
   }
 });
 
-test("the optional supper bell is separate from Will's voice and Tom's rescue", () => {
-  assert.equal(townErrands.filter(e => /bell/i.test(e.join(" "))).length,1);
-  assert.match(townErrands.find(e => /bell/i.test(e.join(" ")))[1],/supper/);
+test("each of the seven optional errands has a mapped pickup, destination and hand-in", () => {
+  const starts = new Set();
+  for (const {id, giver, role, steps, via, region} of townErrands) {
+    assert.ok(giver && role && steps.length >= 3, id);
+    const start = steps[0][0];
+    starts.add(start);
+    for (const [i, [key, instruction]] of steps.entries()) {
+      const stop = stops[key];
+      assert.ok(stop.name && instruction, id);
+      for (const [x,y] of [stop.at, stop.label, ...(via[i] || [])]) {
+        assert.ok(x > 0 && x < 1100 && y > 0 && y < 840, id);
+      }
+      if (i < steps.length - 1 && !via[i]) assert.equal(steps[i+1][0], start);
+    }
+    if (region) {
+      assert.equal(steps.at(-1)[0], "road");
+      assert.ok(seventh.sites[region].at[0] < seventh.sites.town.at[0]);
+    }
+  }
+  assert.equal(starts.size, 7);
+  assert.deepEqual(townErrands.filter(q => q.region).map(q => q.region), ["wagon"]);
+  assert.match(townErrands.find(q => q.id === "badges").text, /Will.*Tom/);
+});
+
+test("one alarm drill starts and finishes by the mayor, independent of Tom’s main quest", () => {
+  const alarm = townErrands.filter(q => q.steps.some(([key]) => key === "bell"));
+  assert.equal(alarm.length, 1);
+  assert.equal(alarm[0].giver, "Mayor Anwen");
+  assert.deepEqual(alarm[0].steps.map(([key]) => key), ["mayor", "bell", "mayor"]);
+  assert.match(alarm[0].steps[1][1], /once.*west track.*orchard road/);
+  assert.ok(Math.hypot(stops.mayor.at[0] - stops.well.at[0], stops.mayor.at[1] - stops.well.at[1]) < 80);
+  assert.deepEqual(stops.bell.at, townSites.find(s => s.id === "gate").at);
   assert.doesNotMatch(JSON.stringify([voiceQuests,rescueScenes]), /bell|chime/i);
   assert.match(rescueScenes.call[0],/Will dead.*Will’s voice/);
   assert.equal(rescueScenes.call[1][1],"answer");
@@ -403,13 +432,17 @@ test("the optional supper bell is separate from Will's voice and Tom's rescue", 
   assert.equal(rescueScenes.answer[1][1],"pursuit");
   assert.equal(rescueScenes.pursuit[2][1],"failed");
   assert.equal(rescueScenes.stagger[1][1],"saved");
+  assert.equal(rescueScenes.saved[1][1],"trail");
+  assert.match(rescueScenes.trail[0], /footprints.*fence.*silk/);
+  assert.equal(rescueScenes.trail[1][1],"home");
+  assert.match(rescueScenes.home[0], /Anwen.*Silkwood/);
 });
 
 test("new story defaults update stock paragraphs individually and preserve private edits", () => {
   const script = page.split("<script>")[1].split("</script>")[0];
-  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText, seventhPlanText, beforeHamlet } = Function("document",
+  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText, seventhPlanText, beforeHamlet, beforeErrands } = Function("document",
     script.slice(script.indexOf('"use strict"'), script.indexOf('const key="aldmere.constructor')) +
-    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText,seventhPlanText,beforeHamlet};"
+    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText,seventhPlanText,beforeHamlet,beforeErrands};"
   )({getElementById: () => ({textContent: json}), querySelectorAll: () => []});
   const { zones } = firstDraft();
   const zone = id => zones.find(z => z.id === id);
@@ -431,7 +464,12 @@ test("new story defaults update stock paragraphs individually and preserve priva
   assert.match(zone("silk").story, /burial silk.*Deepwood/);
   assert.match(zone("whisperwood").story, /Root Room/);
   assert.doesNotMatch(zone("greenhollow").story + zone("whisperwood").story,/bell/i);
-  assert.match(zone("greenhollow").side, /supper bell/);
+  assert.match(zone("greenhollow").side, /drill.*town bell once/);
+  const oldErrands = [{id:"greenhollow",...beforeErrands.greenhollow}, {id:"greenhollow",...beforeErrands.greenhollow,side:"My errand"}];
+  refreshStories(oldErrands);
+  assert.equal(oldErrands[0].side, zone("greenhollow").side);
+  assert.equal(oldErrands[0].story, zone("greenhollow").story);
+  assert.equal(oldErrands[1].side, "My errand");
   const oldTown = [{id:"greenhollow", ...beforeHamlet.greenhollow}, {id:"whisperwood", ...beforeHamlet.whisperwood, side:"Private"}];
   refreshStories(oldTown);
   assert.equal(oldTown[0].story, zone("greenhollow").story);
