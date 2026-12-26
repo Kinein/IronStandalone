@@ -9,10 +9,10 @@ const base = JSON.parse(json);
 // Use the same surveys and label anchors as the canvas, without mounting the UI.
 const source = page.slice(page.indexOf("function worldSurvey("), page.indexOf("  const badges=[];"));
 const { current, first, plan, third, fourth, fifth, sixth, seventh, arrivals, span, label,
-  forestLabels, voiceQuests, silkRoute, stops, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep } = Function("base", "$",
+  forestLabels, voiceQuests, silkRoute, caveQuests, caveRooms, spiderRooms, belowScenes, belowChoices, belowProgress, newRun, stops, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep } = Function("base", "$",
   source.replace("(()=>{", "return (()=>{") +
   "return {current:sheet(0), first:sheet(1), plan:sheet(2), third:sheet(3), fourth:sheet(4), fifth:sheet(5), sixth:sheet(6), seventh:sheet(7)," +
-  "forestLabels, voiceQuests, silkRoute, stops, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
+  "forestLabels, voiceQuests, silkRoute, caveQuests, caveRooms, spiderRooms, belowScenes, belowChoices, belowProgress, newRun, stops, townErrands, townProgress, townSites, townTasks, townScore, rescueScenes, townStep, arrivals, span, label(z,on){draft=on;return position(z);}};})();"
 )(base, () => null);
 
 function borders(id, map = plan) {
@@ -361,15 +361,15 @@ test("the letter, liberation and nonlethal rescue lead through Silkwood to Deepw
 
 test("Will’s thread follows the survey through Silkwood to the first Deepwood quest", () => {
   const keys = silkRoute.map(q => q.site);
-  assert.deepEqual(keys, ["dyers","silk","moths","lodge"]);
+  assert.deepEqual(keys, ["dyers","silk","spiders","moths","lodge"]);
   const start = voiceQuests.indexOf(silkRoute[0]);
   assert.equal(voiceQuests[start-1].title, "A thread on his cuff");
-  assert.deepEqual(voiceQuests.slice(start,start+4), silkRoute);
-  assert.equal(voiceQuests[start+4].site, "oak");
+  assert.deepEqual(voiceQuests.slice(start,start+silkRoute.length), silkRoute);
+  assert.equal(voiceQuests[start+silkRoute.length].site, "oak");
   const {sites,at} = seventh;
-  assert.deepEqual(keys.map(key => at(...sites[key].at).id), ["silk","silk","silk","whisperwood"]);
+  assert.deepEqual(keys.map(key => at(...sites[key].at).id), ["silk","silk","silk","silk","whisperwood"]);
   for (const [i,q] of silkRoute.entries()) {
-    assert.ok(q.beats.length >= 3);
+    assert.ok(q.beats.length >= (q.site==="spiders"?2:3));
     for(const beat of q.beats)assert.ok(beat.length===3 && beat.every(t=>t.length));
     for(const [x,y] of [q.at,q.tag])assert.ok(x>0 && y>0 && x<1100 && y<840);
     if(i===0)continue;
@@ -381,17 +381,73 @@ test("Will’s thread follows the survey through Silkwood to the first Deepwood 
 });
 
 test("players hear the lure, see the repair and identify the lodge before going north", () => {
-  const [frame,birches,glade,lodge]=silkRoute;
+  const [frame,birches,spiders,glade,lodge]=silkRoute;
   assert.match(frame.giver,/Runa/);
   assert.match(frame.beats[1][1],/Tom.*Will/);
   assert.match(frame.beats[2][0],/voice cuts off/i);
   assert.match(birches.giver,/Kit/);
   assert.match(birches.clue,/Mirefen.*moths fly uphill.*stitches/);
+  assert.match(spiders.text,/Mila, Tern and Olin.*Pale Widow/);
+  assert.match(spiders.clue,/Mila.*Moth Glade/);
   assert.match(glade.beats[1][0],/hag.*Will.*strand/);
   assert.match(glade.beats[2][0],/hem.*two green cedars/);
   assert.match(glade.beats[3][0],/Orren.*Greenward Lodge.*Deepwood/);
   assert.match(lodge.beats[0][0],/cedars.*match the hem/);
   assert.match(lodge.clue,/Oakheart/);
+});
+
+test("two optional jobs share Hollowbank, with different entrances, choices and returns", () => {
+  const {sites,at}=seventh;
+  assert.deepEqual(voiceQuests.filter(q=>q.side),caveQuests);
+  assert.deepEqual(caveQuests.map(q=>q.site),["dry","spring"]);
+  assert.match(caveQuests[0].giver,/Provisioner.*Wagon/);
+  assert.match(caveQuests[1].giver,/Nell.*Woodcutter/);
+  for (const q of caveQuests) assert.equal(at(...sites[q.site].at).id,"greenhollow");
+  assert.ok(sites.dry.at[1]>sites.boars.at[1] && sites.spring.at[0]>sites.den.at[0]);
+  for (const branch of ["fight","divert"]) {
+    const run=["guards",branch,"carry","delivered"].reduce(belowProgress,newRun("dry"));
+    assert.equal(run.stage,"delivered");
+  }
+  for(const sequence of [["jam","wash","brace","lift","escort","reunited"],["jam","brace","lift","escort","reunited"]]){
+    assert.equal(sequence.reduce(belowProgress,newRun("spring")).stage,"reunited");
+  }
+  assert.equal(belowProgress(newRun("dry"),"reunited").stage,"dry");
+});
+
+test("every underground scene points to a room and valid actions", () => {
+  const rooms=[...caveRooms,...spiderRooms];
+  assert.equal(new Set(rooms.map(r=>r.key)).size,rooms.length);
+  for(const room of rooms){
+    for(const [x,y] of [room.at,room.label]) assert.ok(x>0 && x<1100 && y>0 && y<840);
+  }
+  for(const [stage,[key]] of Object.entries(belowScenes)){
+    assert.ok(rooms.some(r=>r.key===key),stage);
+    for(const [label,target] of belowChoices(newRun(stage))){
+      assert.ok(label && (target==="free"||belowScenes[target]),target);
+    }
+  }
+});
+
+test("all six rescue orders unlock the Pale Widow and a failed charge keeps everyone safe", () => {
+  const jobs=["loft","brood","pit"];
+  for(const first of jobs)for(const second of jobs.filter(k=>k!==first)){
+    const order=[first,second,jobs.find(k=>k!==first && k!==second)];
+    let run=(first==="loft"?["lure","choose"]:["choose"]).reduce(belowProgress,newRun("spiders"));
+    for (const key of order){
+      assert.equal(run.stage,"choose");
+      assert.equal(belowProgress(run,"won"),run);
+      assert.equal(belowProgress(run,"widow"),run);
+      assert.equal(belowChoices(run).length,3-run.saved.length);
+      const seq=key==="pit"?["pit","winch"]:key==="brood"?["brood","clear"]:first==="loft"?["loft","guard"]:["loft"];
+      run=[...seq,"free"].reduce(belowProgress,run);
+      assert.equal(belowProgress(run,key),run);
+    }
+    assert.equal(run.stage,"widow");
+    assert.equal(belowProgress(run,"won"),run);
+    run=["snared","widow","charge","snared","widow","charge","ground","won"].reduce(belowProgress,run);
+    assert.deepEqual(run,{stage:"won",saved:order});
+    assert.deepEqual(belowChoices(run),[]);
+  }
 });
 
 test("four cottages mix encounters inside the houses and out in their yards", () => {
@@ -475,9 +531,9 @@ test("one alarm drill starts and finishes by the mayor, independent of Tom’s m
 
 test("new story defaults update stock paragraphs individually and preserve private edits", () => {
   const script = page.split("<script>")[1].split("</script>")[0];
-  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText, seventhPlanText, beforeHamlet, beforeErrands, beforeSilkRoute } = Function("document",
+  const { firstDraft, previousStories, refreshStories, vesperDraftThree, previousPlanText, fifthPlanText, sixthPlanText, seventhPlanText, beforeHamlet, beforeErrands, beforeSilkRoute, beforeCaves } = Function("document",
     script.slice(script.indexOf('"use strict"'), script.indexOf('const key="aldmere.constructor')) +
-    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText,seventhPlanText,beforeHamlet,beforeErrands,beforeSilkRoute};"
+    "return {firstDraft,previousStories,refreshStories,vesperDraftThree,previousPlanText,fifthPlanText,sixthPlanText,seventhPlanText,beforeHamlet,beforeErrands,beforeSilkRoute,beforeCaves};"
   )({getElementById: () => ({textContent: json}), querySelectorAll: () => []});
   const { zones } = firstDraft();
   const zone = id => zones.find(z => z.id === id);
@@ -497,6 +553,14 @@ test("new story defaults update stock paragraphs individually and preserve priva
   assert.equal(campNotes.story, "My opening");
   assert.match(campNotes.side, /scout camp.*main bandit camp/);
   assert.match(zone("silk").story, /burial silk.*two green cedars.*Deepwood/);
+  assert.match(zone("silk").story,/spider den.*Pale Widow/);
+  assert.match(zone("greenhollow").side,/Hollowbank Caves/);
+  const oldCaves=[{id:"greenhollow",...beforeCaves.greenhollow,story:"Private"},{id:"silk",...beforeCaves.silk,side:"Private"}];
+  refreshStories(oldCaves);
+  assert.equal(oldCaves[0].side,zone("greenhollow").side);
+  assert.equal(oldCaves[0].story,"Private");
+  assert.equal(oldCaves[1].story,zone("silk").story);
+  assert.equal(oldCaves[1].side,"Private");
   const oldSilk=[{id:"silk",...beforeSilkRoute.silk}, {id:"silk",story:"Custom",side:beforeSilkRoute.silk.side},
     {id:"whisperwood",...beforeSilkRoute.whisperwood,side:"Private"}];
   refreshStories(oldSilk);
