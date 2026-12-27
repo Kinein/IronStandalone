@@ -38,7 +38,7 @@ test('the game opens the same self-contained, scenery-only walk from the hall an
   assert.match(game,/if\(this\.westernWalk\?\.open\)return/);
   assert.match(game,/event\.source!==frame\.contentWindow/);
   assert.ok(!page.includes('@@'));
-  for(const name of ['paint','terrain','path','walk','roadside','scenery','underground']){
+  for(const name of ['paint','terrain','path','walk','roadside','meadow','scenery','underground']){
     assert.ok(page.includes(readFileSync(file('tools/aldmere/west/'+name+'.js'),'utf8')),name);
   }
   assert.equal(meta.format,1);
@@ -99,6 +99,43 @@ test('only the three story regions replace the old scenery, preserving save indi
       assert.ok(!bodies.blocked(x,z),p.mesh+' at '+d);
       if(d<2)assert.ok(ground(x,z)>p.y,p.mesh);
     }
+  }
+});
+
+test('a three-second sprint reaches another tree in most directions across open country',()=>{
+  // Test from each tree, looking ahead in eight directions. Count a tree
+  // within 30 degrees, excluding nearby companions from the same clump.
+  const reach=4.7*3*3,cosine=Math.cos(Math.PI/6);
+  const trees=west.placed.concat(roadside.plants).filter(p=>west.canopies.has(p.mesh));
+  const bins=new Map(),key=(x,z)=>Math.floor(x/reach)+4096*Math.floor(z/reach);
+  for(const p of trees){
+    const k=key(p.x,p.z);
+    if(!bins.has(k))bins.set(k,[]);
+    bins.get(k).push(p);
+  }
+  for(const id of ['greenhollow','whisperwood']){
+    function open(x,z){
+      const k=land.index(x,z);
+      return land.zone(x,z)?.id===id&&land.coast[k]>=42&&land.bank[k]>=13&&roadside.clearing(x,z)>=25&&
+        Math.hypot(land.ground(x+4,z)-land.ground(x-4,z),land.ground(x,z+4)-land.ground(x,z-4))<2.8;
+    }
+    let runs=0,within=0;
+    for(const {x,z} of trees){
+      if(!open(x,z))continue;
+      const k=key(x,z),near=[];
+      for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const q of bins.get(k+i+4096*j)||[]){
+        const dx=q.x-x,dz=q.z-z,d=Math.hypot(dx,dz);
+        if(d>=6&&d<=reach)near.push({dx,dz,d});
+      }
+      for(let a=0;a<8;a++){
+        const u=Math.cos(a*Math.PI/4),v=Math.sin(a*Math.PI/4);
+        if(!open(x+u*reach,z+v*reach)||!open(x+u*reach*.5,z+v*reach*.5))continue;
+        runs++;
+        if(near.some(p=>p.dx*u+p.dz*v>=cosine*p.d))within++;
+      }
+    }
+    assert.ok(runs>10000);
+    assert.ok(within/runs>(id==='greenhollow'?.92:.98),id+' '+within+'/'+runs);
   }
 });
 

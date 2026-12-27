@@ -2,6 +2,8 @@
 // share the same roots and collision. Only replace buffers when they grow.
 function westernScenery(T,land,art,west,roadside,hash){
   const outside=new T.Group(),pickable=[],cache=new Map(),dummy=new T.Object3D();
+  const meadow=westernMeadow(T,land,roadside,art,hash);
+  outside.add(meadow.group);
   const deg=Math.PI/180,boxes=new Map(),key=(i,j)=>i+j*4096;
   for(const p of roadside.plants){
     const id=key(Math.floor(p.x/64),Math.floor(p.z/64));
@@ -37,13 +39,14 @@ function westernScenery(T,land,art,west,roadside,hash){
     return group;
   }
   function groundCover(x,z,add){
-    // Use fixed 1.65 metre cells. Distant clusters use a sparser subset.
+    // Reserve the detailed Blender plants for groups of flowers and ferns.
+    // The continuous layer between them is drawn by westernMeadow.
     if(!west.inWest(x,z)&&![-40,40].some(u=>[-40,40].some(v=>west.inWest(x+u,z+v))))return;
     const a=Math.floor(x/1.65),b=Math.floor(z/1.65);
     for(let i=a-25;i<=a+25;i++)for(let j=b-25;j<=b+25;j++){
       const u=(i+hash(i,j+13))*1.65,v=(j+hash(j,i+31))*1.65;
       const d=(x-u)**2+(z-v)**2,h=hash(j-8,i);
-      if(d>1600||h>(d>529?.16:.58)||!west.inWest(u,v))continue;
+      if(d>1156||h>.56||!west.inWest(u,v))continue;
       const k=land.index(u,v),gap=roadside.verge(u,v),r=roadside.clearing(u,v,24);
       if(r<13.7||land.bank[k]<3||gap< -1.1||land.deck(u,v)!=null||land.coast[k]<14)continue;
       const wild=land.zone(u,v).id==='whisperwood',s=hash(i+357,j-4);
@@ -56,13 +59,12 @@ function westernScenery(T,land,art,west,roadside,hash){
         }
         continue;
       }
-      let mesh='Tuft';
-      if(s<.095&&gap>.53)mesh='Fern';
-      else if(s<.18&&wild||s<.039)mesh='Rock chips';
-      else if(s<.56&&!wild&&bloom>.49)mesh=bloom>.636?'Rose campion':'Daisies';
-      else if(gap<.15)mesh='Rock chips';
-      if(mesh==='Fern'&&d>327)continue;
-      const scale=(.39+h*1.22)*(mesh==='Fern'?.85:mesh==='Tuft'?1.31:1);
+      let mesh;
+      if(gap<.15||s<.055)mesh='Rock chips';
+      else if(gap>.65&&bloom>(wild?.63:.81)&&d<529&&h<.33)mesh='Fern';
+      else if(!wild&&bloom<.22&&h<.39)mesh=roadside.swath(u,v)>.55?'Daisies':'Rose campion';
+      else continue;
+      const scale=(.64+h*1.26)*(mesh==='Fern'?.89:mesh==='Rock chips'?.83:1.13);
       add({mesh,x:u,y:land.ground(u,v)-.016,z:v,yaw:360*hash(i-317,j+19),size:[scale,scale,scale],fixed:true});
     }
   }
@@ -107,7 +109,6 @@ function westernScenery(T,land,art,west,roadside,hash){
   steam.boundingSphere=new T.Sphere(new T.Vector3(0,.65,0),1.5);
   for(const p of pots)vapour.add(new T.Points(steam,vapourMat));
   outside.add(vapour);
-  const shadeCandidates=west.placed.concat(roadside.plants);
   let px=Infinity,pz=Infinity,zoom=-1;
   function show(player,distance,force=false){
     const {x,z}=player;
@@ -117,7 +118,10 @@ function westernScenery(T,land,art,west,roadside,hash){
     function add(p){
       const d=Math.hypot(p.x-x,p.z-z,distance*.36);
       let name=p.mesh;
-      if(west.canopies.has(name)||name==='Cut bank'||name==='Mossy boulder'){
+      if(p.shrub){
+        if(d>106)return;
+        if(d<28)name='~'+name.slice(1);
+      }else if(west.canopies.has(name)||name==='Cut bank'||name==='Mossy boulder'){
         const s=p.size[0];
         if(d>extent||name==='Mossy boulder'&&d>72*s)return;
         if(d>94*s)name='^'+name;
@@ -131,14 +135,18 @@ function westernScenery(T,land,art,west,roadside,hash){
       if(!byName.has(name))byName.set(name,[]);
       byName.get(name).push(p);
     }
+    const close=west.placed.slice();
     for(const p of west.placed)if(Math.abs(x-p.x)<extent&&Math.abs(z-p.z)<extent)add(p);
     for(let i=Math.floor((x-extent)/64);i<=(x+extent)/64;i++)
       for(let j=Math.floor((z-extent)/64);j<=(z+extent)/64;j++){
         const cells=boxes.get(key(i,j));
-        if(cells)for(const p of cells)add(p);
+        if(!cells)continue;
+        for(const p of cells)add(p);
+        if(Math.abs(i*64+32-x)<98&&Math.abs(j*64+32-z)<98)close.push(...cells);
       }
-    groundCover(x,z,add);
-    art.shade(x,z,shadeCandidates,force);
+    meadow.show(x,z,distance);
+    if(distance<60)groundCover(x,z,add);
+    art.shade(x,z,close,force);
     for(let i=0;i<pots.length;i++){
       const p=pots[i],plume=vapour.children[i];
       plume.visible=Math.hypot(x-p.x,z-p.z)<37;

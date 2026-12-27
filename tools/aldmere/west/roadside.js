@@ -135,6 +135,120 @@ function westernRoadside(map,land,west,path,random){
   }
   const extra=[...selected];
   const plants=veg.filter(p=>selected.has(p)||!extra.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<6.25));
-  return {plants,verge,clearing,width};
+  fillWoodland(map,land,west,plants,verge,clearing,random);
+  // One pattern for the distant ground pigment and the height and colour
+  // of the grass up close. The bends run across the rolling fields.
+  function swath(x,z){
+    return .5+.27*Math.sin(.085*x+.158*z+1.4*Math.sin(.076*z-.029*x))+
+      .16*Math.sin(.071*x-.092*z)+.07*Math.cos(.37*x+.43*z);
+  }
+  return {plants,verge,clearing,width,swath};
+}
+
+// Grow into holes between the surveyed stands. A three-second run is 42 m.
+// Keep the middle of a gap within about half that distance of a tree, with
+// more space in the hay meadows and smaller openings under cedars.
+function fillWoodland(map,land,west,plants,verge,clearing,hash){
+  const bins=new Map(),key=(x,z)=>Math.floor(x/28)+4096*Math.floor(z/28);
+  function index(p){
+    const k=key(p.x,p.z);
+    if(!bins.has(k))bins.set(k,[]);
+    bins.get(k).push(p);
+  }
+  for(const p of plants)index(p);
+  for(const p of west.placed)if(west.canopies.has(p.mesh))index(p);
+  function room(x,z,gap){
+    const k=key(x,z);
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+      const local=bins.get(k+i+4096*j);
+      if(!local)continue;
+      for(const p of local){
+        const d=west.canopies.has(p.mesh)?gap:p.mesh==='Cut bank'?4*p.size[0]:2.6;
+        if((p.x-x)**2+(p.z-z)**2<d*d)return false;
+      }
+    }
+    return true;
+  }
+  function dry(x,z){
+    const k=land.index(x,z);
+    return west.inWest(x,z)&&land.coast[k]>=28&&land.bank[k]>=12&&land.deck(x,z)==null&&
+      verge(x,z)>2.6&&clearing(x,z,22)>=22&&land.ground(x,z)>land.sea(x,z)&&
+      Math.hypot(land.ground(x+2,z)-land.ground(x-2,z),land.ground(x,z+2)-land.ground(x,z-2))<2.35;
+  }
+  function place(mesh,x,z,yaw,s,sink){
+    const p={mesh,x,z,y:land.ground(x,z)-sink*s,yaw,size:[s,s,s],fixed:true,west:true};
+    plants.push(p);index(p);
+    return p;
+  }
+  // Visit the four quarters of each map cell on separate passes so new
+  // groves don't line up with either the roads or the survey grid.
+  const cells=[],step=map.step;
+  for(let x=-map.half;x<map.half;x+=step)for(let z=-map.half;z<map.half;z+=step){
+    if(west.inWest(x,z))cells.push([x,z]);
+  }
+  for(let pass=0;pass<4;pass++)for(const [a,b] of cells){
+    const q=(pass+Math.floor(4*hash(a,b)))%4,i=a+pass,j=b-pass;
+    const x=a+((q&1)+hash(i+53,j))*.5*step,z=b+((q>>1)+hash(j-93,i))*.5*step;
+    const id=land.zone(x,z).id,green=id==='greenhollow',deep=id==='whisperwood';
+    const meadow=.5+.28*Math.sin(x*.035+z*.012)+.22*Math.cos(z*.048-x*.021);
+    const spacing=green?14+10*meadow:deep?10+6*meadow:16+6*meadow;
+    if(!room(x,z,spacing)||!dry(x,z))continue;
+    const h=hash(i-73,j),s=hash(j+93,i);
+    const species=green?(h<.24?'Apple tree':'Oak'):deep?(h<.43?'Cedar':'Woodland oak'):'Silver birch';
+    const scale=(.84+.59*s)*(deep?1.21:1);
+    place(species,x,z,360*hash(i,j+12),scale,.16);
+    // Younger companions prefer sheltered pockets. Leave field trees alone.
+    if(hash(j-124,i)<.58-meadow*.55){
+      const angle=6.283*hash(i+37,j),r=5.2+hash(j,i)*4;
+      const u=x+r*Math.cos(angle),v=z+r*Math.sin(angle);
+      if(land.zone(u,v)?.id===id&&room(u,v,5)&&dry(u,v))
+        place(deep?'Cedar':green?'Apple tree':species,u,v,360*s,.67+h*.39,.17);
+    }
+  }
+  // Short seams of exposed stone in the grass, with a broken run of split
+  // rail on some gentle contours in the farm country around Brackenford.
+  for(const [a,b] of cells){
+    const x=a+hash(a+43,b)*step,z=b+hash(b,a-37)*step;
+    const green=land.zone(x,z).id==='greenhollow';
+    if(hash(b+614,a)>(green?.32:.23)||!room(x,z,3)||!dry(x,z))continue;
+    const angle=hash(b-31,a)*Math.PI,c=Math.cos(angle),s=Math.sin(angle);
+    const big=.97+hash(a+73,b)*1.37;
+    const outcrop=place('Mossy boulder',x,z,-angle*180/Math.PI,big,.19);
+    outcrop.size[1]*=.85+.51*hash(a-71,b);
+    outcrop.roll=hash(b,a-77)*27-13.5;
+    for(const sign of [-1,1]){
+      const t=hash(a+sign,b-83),r=big*(.68+.74*t);
+      const u=x+sign*c*r+s*t,v=z+sign*s*r-c*t;
+      if(dry(u,v))place('Mossy boulder',u,v,360*t,big*(.28+.31*t),.24);
+    }
+    if(!green||hash(a,b+347)>.18)continue;
+    const dx=land.ground(x+2,z)-land.ground(x-2,z),dz=land.ground(x,z+2)-land.ground(x,z-2);
+    const turn=Math.atan2(-dx,dz),cx=Math.cos(turn),sz=Math.sin(turn);
+    for(let n=0;n<3;n++){
+      const d=big+1.95+n*3.81,u=x+cx*d,v=z+sz*d;
+      if(!dry(u,v)||!room(u,v,2.6)||verge(u,v)<4.5||
+        Math.abs(land.ground(u+cx*2,v+sz*2)-land.ground(u-cx*2,v-sz*2))>.18)break;
+      place('Split rail',u,v,-turn*180/Math.PI,1,.073);
+    }
+  }
+  // Reuse the simplified oak crowns as low brush, burying the trunk.
+  // These have no collision. They grow in groups at the foot of a larger
+  // tree or outcrop and leave long views across the middle of a meadow.
+  const sources=plants.length;
+  for(let n=0;n<sources;n++){
+    const p=plants[n],rock=p.mesh==='Mossy boulder';
+    if(rock?p.size[0]<1.3:!west.canopies.has(p.mesh))continue;
+    const a=Math.floor(p.x*4),b=Math.floor(p.z*4),deep=land.zone(p.x,p.z)?.id==='whisperwood';
+    if(hash(a,b+918)>(rock?.54:deep?.42:.26))continue;
+    const theta=hash(a-238,b)*6.283,r=rock?p.size[0]+.45:2.7;
+    const count=1+Math.floor(3*hash(b+861,a));
+    for(let q=0;q<count;q++){
+      const x=p.x+Math.cos(theta+q*.69)*r,z=p.z+Math.sin(theta+q*.69)*r;
+      if(!dry(x,z))continue;
+      const h=hash(a+q,b-812),s=(.18+.16*h)*(1-.15*q);
+      plants.push({mesh:deep?'^Woodland oak':'^Oak',x,y:land.ground(x,z)-2.14*s,z,
+        yaw:360*hash(b+q,a-513),size:[s,s*.61,s*.91],fixed:true,west:true,shrub:true});
+    }
+  }
 }
 if(typeof module!=='undefined')module.exports=westernRoadside;

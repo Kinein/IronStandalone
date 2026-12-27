@@ -118,6 +118,11 @@ function empty(group){
 const landColors=Object.fromEntries(Object.entries(habitats).map(([id,h])=>[id,new T.Color('#'+h[2])]));
 const beach=new T.Color(0xf1d594),stone=new T.Color(0x897a68),snow=new T.Color(0xe4eff5),scree=new T.Color(0x655756);
 const waterDeep=new T.Color(0x197e95),waterBright=new T.Color(0x6cd9c8);
+const meadowColors={
+  greenhollow:[new T.Color(0x769743),new T.Color(0xb9b560)],
+  silk:[new T.Color(0x61894b),new T.Color(0x90ae59)],
+  whisperwood:[new T.Color(0x344f40),new T.Color(0x62764a)]
+};
 const tiles=new Map(),tileSize=200;
 function tileAt(x,z){
   const tile=new T.Group(),pos=[],rgb=[],wp=[],wc=[],faces=[],wet=[];
@@ -133,9 +138,8 @@ function tileAt(x,z){
     if(y>290&&reg?.id==='cinder')c.lerp(scree,.7);
     if(y>375&&reg?.id==='frostpeak')c.lerp(snow,.78);
     if(land.road[k]<7)c.lerp(beach,.24);
-    if(reg?.id==='whisperwood')c.set(0x456442);
-    if(reg?.id==='silk')c.set(0x79a24e);
-    if(reg?.id==='greenhollow')c.set(0x9cad44);
+    const tones=meadowColors[reg?.id];
+    if(tones)c.lerpColors(tones[0],tones[1],country.swath(u,v));
     c.multiplyScalar(.72+variation);
     pos.push(u,y,v);rgb.push(c.r,c.g,c.b);
     wp.push(u,w,v);
