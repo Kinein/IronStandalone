@@ -30,6 +30,47 @@ The 13 studies use their own lighting, local terrain and prop arrangements. The 
 | 8 | Spring Mouth, lower sluice | 17 | West road bridge |
 | 9 | Wolf den | | |
 
+## Field kit
+
+Open [Field-Kit.blend](Field-Kit.blend) and choose **Asset Browser → Current File**. Each of the 20 objects has its own mesh, metre-scale origin, preview, region and description. **File → Append → Field-Kit.blend → Object** also works. The game places linked instances independently of the gallery display coordinates.
+
+| Region or purpose | Pieces |
+| --- | --- |
+| Pasture and riverbank | Pasture oak, River birch, Bank willow |
+| Woods and exposed slopes | Terrace cedar, Bent pine, Hollow snag, Nurse log |
+| Outcrops | Sun shelf, Split slate, Lichen tor, Moss slab, River stones, Rock shelter |
+| Gathering | Sunlace, Dyer bells, Mooncaps, Copper vein |
+| Cache and orchard | Trail coffer, Empty coffer, Windfalls |
+
+The Blender file uses Z up and −Y forward. The game uses Y up, X east and Z south. Align **Copper vein** to **Split slate** at the same origin, scale and rotation. Swap **Trail coffer** and **Empty coffer** at the same pivot to change the lid position. These parts can be reused without reconstructing the outcrop or the rest of the cache.
+
+The [western concept](../concepts/West.png) sets the palette. Silhouette and surface studies drew on the Woodland Trust’s [English oak](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/english-oak) and [silver birch](https://www.woodlandtrust.org.uk/trees-woods-and-wildlife/british-trees/a-z-of-british-trees/silver-birch), the RHS [cedar](https://www.rhs.org.uk/plants/96662/cedrus-libani-subsp-libani/details) and the National Park Service [schist outcrop](https://home.nps.gov/places/schist.htm). Geometry and paint are built locally.
+
+### Change a field site
+
+- Use [field-layout.js](field-layout.js) for the survey. Each row is `[id, type, distance, offset, turn, variant]`. Distances are metres along the named walking line. The final two values are optional. Negative offsets place the set to the left when walking forward. The opening faces the trail before applying the extra turn in degrees. Keep IDs stable for map links and saved edits.
+- Use [field-sites.js](field-sites.js) for the pieces inside each set. In local coordinates, positive X is right and positive Z is toward the approach. `place` adds a mesh, `wear` describes an ellipse of trodden soil, `find` sets up an interaction and `sign` reserves an empty encounter. The variant picks the arrangement. A site uses the local tree palette and riverbank treatment.
+- [roadside.js](roadside.js) groups species by elevation, water and open space. A placement reserves its own footprint, clears vegetation temporarily and keeps its approach open. Field wear, prints and the remaining ground cover all follow the placement.
+- The [in-game editor](../README.md#arrange-scenery) exports changed placements, including stable field IDs and variants. A removed original has `removed: true`. The same layout can be imported in another browser. The existing numbered house and prop records remain usable.
+- **Sockets** exports one record per playable site with its interaction position, zone, approach, yaw in degrees, and rewards or species. The 12 empty clearings have 34 spawn positions. Each has an elevation, heading and 0.72 m clear radius. The client never spawns actors from this data.
+
+### Rebuild the field kit
+
+The [tree](field_trees.py), [stone](field_stone.py) and [find](field_finds.py) generators use the existing western mesh helpers and Field Walks brush atlas. [field_kit.py](field_kit.py) generates an independent gallery. Use a fresh output name for each study. Run from the repository root in Zsh or Bash with Blender 5.3.
+
+```sh
+tool=tools/aldmere/west
+name=study
+out=local-specs/aldmere-game/field-kit/$name
+blender=("${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1)
+"${blender[@]}" --python "$tool/field_kit.py" -- build "$name"
+"${blender[@]}" "$out/Study.blend" --python "$tool/field_kit.py" -- icons "$name"
+"${blender[@]}" "$out/Study.blend" --python "$tool/field_kit.py" -- finish "$name"
+"${blender[@]}" "$out/Field-Kit.blend" --python "$tool/field_kit.py" -- verify "$name"
+```
+
+The check reopens the library and validates ground origins, the fitted copper, manifold edges, normals, UVs, packed textures and previews. After reviewing the result, promote it to `tools/aldmere/west/Field-Kit.blend`. The [game export](../README.md#rebuild) reads both libraries and checks their hashes. Edits to the JavaScript placements alone need only `node tools/aldmere/build.cjs`.
+
 ## Rearrange the kit
 
 - In the **Asset Browser**, select **Current File**. The thumbnails show the actual geometry. Each asset has a region tag, a description and a `socket` property explaining its origin. To reuse an object in another file, use **File → Append → Western-Route.blend → Object** and select the named original.

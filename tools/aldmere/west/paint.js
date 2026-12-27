@@ -1,3 +1,70 @@
+// A trail occupies six metres of the floor. Paint the impressions into the
+// ground material, so the rims follow slopes and never float above the mud.
+function westernTracks(T){
+  const sheet=document.createElement('canvas'),g=sheet.getContext('2d');
+  sheet.width=1536;sheet.height=512;
+  g.fillStyle='#808080';g.fillRect(0,0,sheet.width,sheet.height);
+  const hoof=new Path2D('M .013 -.108 Q .115 -.029 .083 .055 Q .066 .095 .015 .066 Z');
+  const sole=new Path2D('M -.082 -.013 C -.16 -.244 .105 -.253 .098 -.089 L .079 .037 L -.061 .032 Z');
+  const heel=new Path2D('M -.061 .065 L .075 .07 L .067 .147 Q .019 .193 -.066 .141 Z');
+  function oval(path,x,z,u,v,a=0){
+    path.moveTo(x+Math.cos(a)*u,z+Math.sin(a)*u);
+    path.ellipse(x,z,u,v,a,0,Math.PI*2);path.closePath();
+  }
+  const paw=new Path2D('M -.086 .071 Q -.084 .046 -.021 -.004 Q .014 -.027 .07 .052 Q .095 .105 .037 .096 Q .007 .08 -.025 .098 Q -.094 .116 -.086 .071');
+  for(const s of [-1,1]){
+    oval(paw,s*.038,-.064,.026,.046,-s*.13);
+    oval(paw,s*.098,-.019,.024,.036,-s*.41);
+  }
+  function impress(path){
+    g.save();
+    g.translate(.008,.015);
+    g.strokeStyle='#c1ae95';g.lineWidth=.027;g.stroke(path);
+    g.restore();
+    g.strokeStyle='#5e5147';g.lineWidth=.019;g.stroke(path);
+    g.fillStyle='#211c16';g.fill(path);
+  }
+  function step(i,x,z,turn,k,weight){
+    g.save();g.translate(256+i*512,256);g.scale(512/6,512/6);
+    g.translate(x,z);g.rotate(turn);g.scale(k,k);g.globalAlpha=weight;
+    if(i===0){
+      for(const mirror of [-1,1]){
+        g.save();g.scale(mirror,1);impress(hoof);
+        const spur=new Path2D();oval(spur,.09,.12,.021,.015,-.6);
+        impress(spur);g.restore();
+      }
+    }else if(i===1)impress(paw);
+    else {impress(sole);impress(heel);}
+    g.restore();
+  }
+  // An uneven pair of hooves veers into the apple spill. A lighter trail
+  // circles the wolf scrape. Boot heels lead out from behind the supplies.
+  for(const p of [
+    [.19,2.52,-.04,.89,.41],[-.18,2.04,-.05,1,.75],[.11,1.67,-.29,1.07,.91],
+    [-.43,1.19,-.68,1.12,.88],[-.55,.76,-1.06,1.03,.96],[-1.11,.96,-1.38,1.13,.77],
+    [-1.46,.46,-1.59,1.04,.6]
+  ])step(0,...p);
+  for(let i=0;i<8;i++){
+    const t=-1.24+i*.367,r=i%2?1.69:1.41;
+    step(1,r*Math.sin(t),r*Math.cos(t)-.35,Math.PI*.5-t,i%2?1.06:1.14,.91-.026*(i-3)**2);
+  }
+  for(let i=0;i<6;i++){
+    const s=i%2?-1:1;
+    step(2,s*.185-.82+i*.213,i*.595-.67,2.81+s*.155,i%2?1.07:1,.89-.069*(i-2)**2);
+  }
+  const sheetMap=new T.CanvasTexture(sheet);
+  sheetMap.flipY=false;sheetMap.anisotropy=4;
+  const transform=new T.Vector4(),slot={value:-1};
+  function show(site){
+    slot.value=['boar','wolf','bandit'].indexOf(site?.node.species);
+    if(slot.value===0&&site.variant%2===0)slot.value=3;
+    if(slot.value<0)return;
+    const a=site.yaw*Math.PI/180;
+    transform.set(site.x,site.z,Math.cos(a),Math.sin(a));
+  }
+  return {show,uniforms:{tracks:{value:sheetMap},trace:{value:transform},slot}};
+}
+
 // Decode the Blender kit once. Each model retains its local coordinates,
 // per-face pigment, UV seams and material class, including the thin silk.
 async function westernPaint(T,renderer,packed,groundSource,cloudSource){
@@ -26,7 +93,9 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     const paint=new Uint8Array(packed,start+m.c,m.t*(m.uniform?3:9));
     const variety=m.mat==null?null:new Uint8Array(packed,start+m.mat,m.t);
     const pos=new Float32Array(9*m.t),rgb=new Float32Array(9*m.t),surface=new Uint8Array(3*m.t);
-    const tree=/^[~^]?(Oak|Apple tree|Silver birch|Woodland oak|Cedar|Elder)$/.test(name);
+    const tree=!!meta.field[name.replace(/^[~^]/,'')]?.radius||
+      /^[~^]?(Oak|Apple tree|Silver birch|Woodland oak|Cedar|Elder)$/.test(name);
+    const pale=tree&&name.endsWith('birch'),pine=tree&&/(?:cedar|pine)$/i.test(name);
     for(let i=0;i<faces.length;i++){
       const v=faces[i]*3,base=3*i,f=(i/3)|0,c=m.uniform?f*3:base;
       for(let j=0;j<3;j++){
@@ -36,7 +105,9 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
       if(variety)surface[i]=variety[f];
       // Cool the shadows at the bottom of each crown. Preserve the warm
       // green of new growth on top and the silver bark of the birches.
-      if(tree&&rgb[base+1]>rgb[base]*.87&&rgb[base+2]<rgb[base+1]*.77){
+      if(pale&&rgb[base]>.231&&rgb[base+2]>rgb[base]*.45&&rgb[base+1]<rgb[base]*1.18){
+        surface[i]=8;
+      }else if(tree&&rgb[base+1]>rgb[base]*.87&&rgb[base+2]<rgb[base+1]*(pine?1.13:.77)){
         surface[i]=9;
         const height=(pos[base+1]-m.lo[1])/m.width[1];
         rgb[base]*=.39+.46*height;
@@ -74,20 +145,24 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
   shadows.width=shadows.height=768;
   const shadow=new T.CanvasTexture(shadows),centre=new T.Vector2(1e6,1e6);
   shadow.flipY=false;
+  const wear=document.createElement('canvas'),press=wear.getContext('2d');
+  wear.width=wear.height=512;
+  const bare=new T.CanvasTexture(wear);
+  bare.flipY=false;
   const disk=document.createElement('canvas'),ink=disk.getContext('2d');
   disk.width=disk.height=96;
   const paintShadow=ink.createRadialGradient(48,48,0,48,48,48);
   for(const [offset,value] of [[0,1],[.3,.8],[.66,.25],[1,0]])paintShadow.addColorStop(offset,'rgba(0,0,0,'+value+')');
   ink.fillStyle=paintShadow;ink.fillRect(0,0,96,96);
-  function shade(x,z,items,force){
+  function shade(x,z,items,force,marks){
     if(!force&&Math.abs(centre.x-x)<23&&Math.abs(centre.y-z)<23)return;
     centre.set(x,z);
     pens.setTransform(1,0,0,1,0,0);
     pens.globalAlpha=1;pens.fillStyle='#fff';pens.fillRect(0,0,768,768);
     for(const p of items){
-      if(Math.abs(x-p.x)>65||Math.abs(z-p.z)>65||p.mesh.includes(' · ')||p.mesh==='Bridge span')continue;
+      if(p.covered||Math.abs(x-p.x)>65||Math.abs(z-p.z)>65||p.mesh.includes(' · ')||p.mesh==='Bridge span')continue;
       const {width:w,lo}=meta.meshes[p.mesh];
-      const tree=w[1]>5&&/oak|birch|Cedar|Elder|Apple tree/i.test(p.mesh);
+      const tree=meta.field[p.mesh]?.radius||w[1]>5&&/oak|birch|Cedar|Elder|Apple tree/i.test(p.mesh);
       if(w[1]<.28||p.mesh==='Footprints')continue;
       pens.setTransform(6,0,0,6,384+(p.x-x)*6,384+(p.z-z)*6);
       pens.rotate(-p.yaw*Math.PI/180);
@@ -101,6 +176,16 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
       }
     }
     shadow.needsUpdate=true;
+    press.setTransform(1,0,0,1,0,0);
+    press.globalAlpha=1;press.fillStyle='#fff';press.fillRect(0,0,512,512);
+    for(const m of marks){
+      if(Math.abs(x-m.x)>70||Math.abs(z-m.z)>70)continue;
+      press.setTransform(4,0,0,4,256+(m.x-x)*4,256+(m.z-z)*4);
+      press.rotate(-m.yaw*Math.PI/180);
+      press.globalAlpha=m.strength;
+      press.drawImage(disk,-m.w,-m.d,2*m.w,2*m.d);
+    }
+    bare.needsUpdate=true;
   }
   const paint=new T.MeshLambertMaterial({vertexColors:true,map:brush});
   const distant=new T.MeshLambertMaterial({vertexColors:true});
@@ -182,7 +267,7 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
     return tex;
   }
-  const gravel=roadBed();
+  const gravel=roadBed(),imprints=westernTracks(T);
   function groundPaint(kind){
     const onRoad=kind==='road',lane=kind==='lane';
     const mat=new T.MeshLambertMaterial({vertexColors:true,side:onRoad?T.DoubleSide:T.FrontSide,
@@ -190,6 +275,7 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     mat.customProgramCacheKey=()=>kind;
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{turf:{value:ground},woods,west,contact:{value:shadow},centre:{value:centre}});
+      if(!onRoad&&!lane)Object.assign(shader.uniforms,{bare:{value:bare}},imprints.uniforms);
       if(onRoad||lane)shader.uniforms.gravel={value:gravel};
       const profile=onRoad?'varying vec4 ribbon;':lane?'varying float laneRim;':'';
       shader.vertexShader=profile+'varying vec3 field;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -203,7 +289,9 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
       if(onRoad)shader.vertexShader='attribute vec4 roadProfile;\n'+shader.vertexShader;
       if(lane)shader.vertexShader='attribute float rim;\n'+shader.vertexShader;
       shader.fragmentShader=profile+`
-        uniform sampler2D turf,contact,gravel;
+        uniform sampler2D turf,contact,gravel,bare,tracks;
+        uniform vec4 trace;
+        uniform float slot;
         uniform vec2 centre;
         uniform float woods,west;
         varying vec3 field;
@@ -246,6 +334,22 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
             diffuseColor.rgb*=mix(vec3(1.),.531+tint*1.55+.047*dapple,west);
             diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.48,.72,.68),vec3(1.18,1.,.86),
               smoothstep(.16,.91,dry*.56+splotch(uv*.047)*.53)),west);
+            vec2 groundUV=(uv-centre)/128.;
+            float use=1.-texture2D(bare,groundUV+.5).r;
+            float worn=smoothstep(.12,.79,use*(.39+1.23*splotch(uv*2.7)+.4*splotch(uv*8.)));
+            vec3 trampled=mix(vec3(.182,.089,.036),vec3(.077,.058,.039),woods);
+            diffuseColor.rgb=mix(diffuseColor.rgb,trampled*(.54+soil*2.25),
+              worn*(1.-smoothstep(.31,.48,max(abs(groundUV.x),abs(groundUV.y)))));
+            if(slot>=0.){
+              vec2 p=uv-trace.xy;
+              vec2 local=mat2(trace.z,trace.w,-trace.w,trace.z)*p/6.;
+              if(max(abs(local.x),abs(local.y))<.493){
+                if(slot==3.)local.x=-local.x;
+                vec2 printUV=vec2((local.x+.5+mod(slot,3.))/3.,local.y+.5);
+                vec3 imprint=texture2D(tracks,printUV).rgb-vec3(.502);
+                diffuseColor.rgb*=1.+1.97*imprint;
+              }
+            }
           `}
           ${lane?`
             float margin=laneRim+.66*(grain-.5)+.46*(scuff-.5);
@@ -297,5 +401,5 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
   function material(key){
     return key.endsWith(' · Lane')?lane:meta.meshes[key].uv==null?distant:paint;
   }
-  return {meta,material,load,floor,road,river,woods,west,time,clouds,shade,shale};
+  return {meta,material,load,floor,road,river,woods,west,time,clouds,shade,shale,imprints};
 }

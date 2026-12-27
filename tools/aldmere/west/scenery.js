@@ -1,8 +1,8 @@
 // Instance one copy of each Blender mesh. Near, middle and distant woods
 // share the same roots and collision. Only replace buffers when they grow.
-function westernScenery(T,land,art,west,roadside,hash){
+function westernScenery(T,land,art,west,roadside,hash,fields){
   const outside=new T.Group(),pickable=[],cache=new Map(),dummy=new T.Object3D();
-  const meadow=westernMeadow(T,land,roadside,art,hash);
+  const meadow=westernMeadow(T,land,roadside,art,hash,fields);
   const foliage=westernFoliage(T,art,hash);
   outside.add(meadow.group);
   const deg=Math.PI/180,boxes=new Map(),key=(i,j)=>i+j*4096;
@@ -72,7 +72,7 @@ function westernScenery(T,land,art,west,roadside,hash){
     for(let i=a-25;i<=a+25;i++)for(let j=b-25;j<=b+25;j++){
       const u=(i+hash(i,j+13))*1.65,v=(j+hash(j,i+31))*1.65;
       const d=(x-u)**2+(z-v)**2,h=hash(j-8,i);
-      if(d>1156||h>.56||!west.inWest(u,v))continue;
+      if(d>1156||h>.56||!west.inWest(u,v)||fields.cover(u,v)>.12)continue;
       const k=land.index(u,v),gap=roadside.verge(u,v),r=roadside.clearing(u,v,24);
       if(r<13.7||land.bank[k]<3||gap< -1.1||land.deck(u,v)!=null||land.coast[k]<14)continue;
       const wild=land.zone(u,v).id==='whisperwood',s=hash(i+357,j-4);
@@ -135,6 +135,7 @@ function westernScenery(T,land,art,west,roadside,hash){
     px=x;pz=z;zoom=distance;
     const byName=new Map(),extent=Math.min(688,368+distance*.78);
     function add(p){
+      if(p.covered)return;
       const d=Math.hypot(p.x-x,p.z-z,distance*.36);
       let name=p.mesh;
       if(p.shrub){
@@ -144,7 +145,7 @@ function westernScenery(T,land,art,west,roadside,hash){
         const s=p.size[0];
         if(d>extent||name==='Mossy boulder'&&d>72*s)return;
         if(d>94*s)name='^'+name;
-        else if(d>28*s&&name!=='Mossy boulder')name='~'+name;
+        else if(d>(p.field?43:art.meta.field[name]?22:28)*s&&name!=='Mossy boulder')name='~'+name;
       }else if(west.dressing.has(name)){
         if(d>(name==='Paving'||name==='Road stone'?57:name==='Fern'?23:34))return;
       }else if(!name.endsWith(' · Lane')){
@@ -159,8 +160,8 @@ function westernScenery(T,land,art,west,roadside,hash){
         byName.get(leaves).push(p);
       }
     }
-    const close=west.placed.slice();
-    for(const p of west.placed)if(Math.abs(x-p.x)<extent&&Math.abs(z-p.z)<extent)add(p);
+    const close=west.placed.concat(fields.parts);
+    for(const p of close)if(Math.abs(x-p.x)<extent&&Math.abs(z-p.z)<extent)add(p);
     for(let i=Math.floor((x-extent)/64);i<=(x+extent)/64;i++)
       for(let j=Math.floor((z-extent)/64);j<=(z+extent)/64;j++){
         const cells=boxes.get(key(i,j));
@@ -168,9 +169,10 @@ function westernScenery(T,land,art,west,roadside,hash){
         for(const p of cells)add(p);
         if(Math.abs(i*64+32-x)<98&&Math.abs(j*64+32-z)<98)close.push(...cells);
       }
-    meadow.show(x,z,distance);
+    meadow.show(x,z,distance,force);
     if(distance<60)groundCover(x,z,add);
-    art.shade(x,z,close,force);
+    art.shade(x,z,close,force,fields.worn);
+    art.imprints.show(fields.nearest(x,z,12));
     for(let i=0;i<pots.length;i++){
       const p=pots[i],plume=vapour.children[i];
       plume.visible=Math.hypot(x-p.x,z-p.z)<37;
@@ -198,5 +200,5 @@ function westernScenery(T,land,art,west,roadside,hash){
       }
     }
   }
-  return {outside,still,pickable,show};
+  return {outside,still,pickable,show,matrix};
 }

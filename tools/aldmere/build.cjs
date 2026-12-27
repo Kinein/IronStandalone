@@ -33,12 +33,15 @@ function build(repack=false) {
   const info=JSON.parse(west.toString('utf8',4,4+west.readUInt32LE(0)));
   if(info.format!==1 || info.source!==createHash('sha256').update(fs.readFileSync(file('west/Western-Route.blend'))).digest('hex'))
     throw Error('Western survey changed. Run west/export.py and rebuild with --west.');
+  if(info.fieldSource!==createHash('sha256').update(fs.readFileSync(file('west/Field-Kit.blend'))).digest('hex'))
+    throw Error('Field kit changed. Run west/export.py and rebuild with --west.');
   const jpeg=name=>fs.readFileSync(file('../fieldwalks/concepts/'+name+'.jpg')).toString('base64');
   const data = JSON.stringify({map:survey(),kit:JSON.parse(read('kit.json'))},
     (key,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);
   const parts = {'THREE': '/*three@'+version+'*/"'+engine+'"', LICENSE:read('THREE-LICENSE.txt'),
     WEST:'/*western@1*/"'+encode(west)+'"',GROUND:jpeg('causeway'),CLOUDS:jpeg('clouds-study'),
     ROAD:read('west/path.js'),WESTERN:read('west/terrain.js'),WALK:read('west/walk.js'),ROADSIDE:read('west/roadside.js'),
+    FIELD_LAYOUT:read('west/field-layout.js'),FIELD_SITES:read('west/field-sites.js'),PLACEMENT:read('west/placement.js'),
     MEADOW:read('west/meadow.js'),FOLIAGE:read('west/foliage.js'),SCENERY:read('west/scenery.js'),
     PAINT:read('west/paint.js'),BELOW:read('west/underground.js'),TRAVELLER:read('west/traveller.js'),
     DATA: encode(data), LAND:read('land.js'), PLACES:read('places.js'), VIEW:read('view.js')};

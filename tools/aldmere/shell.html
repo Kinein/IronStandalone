@@ -20,15 +20,32 @@ small{display:block;color:#ffda8d;font-size:10px;text-transform:uppercase;letter
 #where{margin-top:5px;color:#dcdfce;font-size:12px}
 #tools{margin-left:auto}#tools button{min-height:44px}
 #prompt{left:50%;bottom:88px;transform:translateX(-50%);color:#ffe5a0}
-#prompt:empty{display:none}
+#prompt:empty,#notice:empty,#pack:empty{display:none}
+#notice{position:fixed;top:17%;left:50%;transform:translateX(-50%);pointer-events:none;
+  padding:10px 16px;max-width:min(90vw,540px);color:#ffe7ab;text-align:center;border-radius:6px}
+#pack{color:#ebd39b;font-size:12px;line-height:1.55}
+#fieldLayer{font-size:13px;font-weight:500}
 #instructions{padding:10px 16px;font-size:12px}b{color:#ffda8d}
-#edit{top:88px;right:22px;max-width:300px;padding:15px}
-#edit .row{margin-top:12px;flex-wrap:wrap}#edit button{padding:7px 10px}
+#edit{top:78px;right:22px;width:272px;padding:15px;pointer-events:auto;
+  font-size:12px;max-height:calc(100vh - 166px);overflow:auto;border-color:#efce9159}
+#edit .row{margin-top:10px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+#edit button{font-size:12px;padding:8px 3px;border-radius:5px;font-weight:550;box-shadow:none}
+#edit button:disabled{opacity:.42;pointer-events:none}
+#edit small{margin-bottom:8px}
+#edit #library{font-size:13px;border-radius:5px;background:#224039;border-color:#d1bd8766;color:#ffdf9f}
+#edit #piece{font-size:16px;margin:12px 0 4px;font-family:Georgia,serif;color:#ffedc7}
+#edit #placeHelp{color:#d4decd;line-height:1.55}
+#edit #placeHelp.warn{color:#ffb099}
+#edit #arrange{width:100%;margin-top:9px;color:#ffe2a6}
+#edit #layoutFiles{display:grid;grid-template-columns:1fr 1fr 1fr;padding-top:10px;border-top:1px solid #fff4d82a}
+#edit #layoutFiles button{color:#ffde9f}
+#edit #placeNote{margin-top:8px;font-size:11px;color:#c1ccb9}
+#edit #stopPlace{padding:3px 8px;float:right;margin-top:-3px}
 #loading{position:fixed;inset:0;display:grid;place-content:center;background:#142b29;letter-spacing:2px}
 dialog{max-width:min(94vw,870px);color:inherit;padding:18px}dialog::backdrop{background:#08191cb3;backdrop-filter:blur(4px)}
 #grid{display:grid;grid-template-columns:1fr 235px;gap:18px;align-items:center;margin-top:12px}
 #atlas{width:min(55vw,66vh,548px);max-width:100%;cursor:crosshair;border-radius:6px;display:block}
-#panel{display:grid;gap:12px}select{width:100%;max-width:100%;padding:10px;background:#1a3531}
+#panel{display:grid;min-width:0;gap:12px}#panel small{margin:0}select{width:100%;max-width:100%;padding:10px;background:#1a3531}
 #desc{font-size:13px;color:#dfdfcd;min-height:6em}
 #go{background:#f4cb82;color:#182a26;border-color:#f4cb82}#close{margin-left:auto}
 #compass{position:fixed;left:22px;bottom:20px;pointer-events:none;width:62px;height:62px;border-radius:50%;display:grid;place-items:center}
@@ -36,7 +53,8 @@ dialog{max-width:min(94vw,870px);color:inherit;padding:18px}dialog::backdrop{bac
 @media (pointer:coarse),(max-width:800px){
 #touch{display:grid}#instructions,#compass{display:none}header{top:10px;right:10px}#info{left:10px;top:10px;padding:10px 12px}
 h1{font-size:21px}#tools{flex-direction:column-reverse;align-items:end;gap:4px}#tools button{min-height:36px;padding:6px 12px}
-#edit{top:138px;right:10px;width:210px;font-size:12px}footer{left:auto;right:10px;transform:none}
+#edit{top:89px;left:10px;right:auto;width:min(243px,64vw);padding:11px;font-size:12px;max-height:calc(100dvh - 218px)}
+#edit button{font-size:11px}footer{left:auto;right:10px;transform:none}
 #prompt{bottom:134px;white-space:nowrap}#where{font-size:11px}}
 @media(max-width:680px){
 #grid{display:block}#panel{margin-top:10px;gap:7px}#desc{min-height:0}dialog{width:min(94vw,475px)}#atlas{width:min(100%,41vh);margin:auto}#panel small{display:none}}
@@ -69,7 +87,7 @@ footer{bottom:22px;left:96px;transform:none}
 #restoreHint{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);color:#fff4d8;
   padding:8px 12px;background:#10221fde;border-radius:6px;pointer-events:none}
 body:not(.clear) #restoreHint{display:none}
-body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){display:none}
+body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt,#notice){display:none}
 #touch button[data-key=ShiftLeft]{font-size:10px}
 #touch button{background:#0b211bbb}
 #scope{font-size:12px;padding:7px 12px}
@@ -88,6 +106,13 @@ body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){
   #bearing{width:17px}
   #prompt{bottom:142px}
   #touch{left:10px}
+}
+@media(max-width:700px) and (min-height:501px){
+  dialog{width:min(94vw,466px);padding:12px}
+  #grid{grid-template-columns:1fr;gap:10px}
+  #panel{gap:7px}#panel a,#panel button,#panel select{padding:7px;font-size:13px}
+  #atlas{width:min(100%,45dvh);margin:auto}#desc{min-height:0;font-size:12px}
+  #atlasTitle{font-size:19px}#close{padding:5px 10px}
 }
 @media(max-height:500px){
   #info{top:8px;left:10px}
@@ -110,10 +135,24 @@ body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){
   <select id="traveller" aria-label="Travelling character" title="Choose your character or press V to switch views" hidden></select>
   <button id="mode" aria-pressed="false" hidden>Place</button><button id="camera" title="Walk or fly · F">Fly</button><button id="map">Map · M</button><button id="quiet" title="Hide controls · Double-click to restore">Hide · H</button><button id="leave" hidden>Return</button></div></header>
 <div id="restoreHint" hidden>Double-click or press H to show controls</div>
-<div id="edit" class="glass" hidden><small>Scene placement</small><p id="piece">Pick a placed model</p>
-<p>Click the ground to move it. Use [ and ] to rotate. Esc deselects.</p>
-<div class="row"><button id="turn">Rotate</button><button id="undo">Undo</button><button id="reset">Restore</button><button id="export">Export</button></div></div>
+<div id="edit" class="glass" hidden>
+  <button id="stopPlace" title="Cancel or deselect · Esc" hidden>Cancel</button><small>Scene placement</small>
+  <select id="library" aria-label="Add scenery"><option value="">Add scenery…</option></select>
+  <p id="piece"></p><p id="placeHelp"></p>
+  <div class="row">
+    <button id="move">Move</button><button id="turn" title="Turn 15° · [ or ]">Rotate</button><button id="copy">Copy</button>
+    <button id="undo">Undo</button><button id="reset" title="Return this model to its original position">Restore</button><button id="remove">Remove</button>
+  </div>
+  <button id="arrange" hidden>Try another arrangement</button>
+  <div class="row" id="layoutFiles">
+    <button id="export" title="Save changes as a reusable layout">Export</button><button id="import" title="Load a layout from this editor">Import</button>
+    <button id="sockets" title="Save all field interactions and spawn positions">Sockets</button>
+  </div>
+  <input id="layoutFile" type="file" accept=".json,application/json" hidden>
+  <p id="placeNote"></p>
+</div>
 <button id="prompt"></button>
+<div id="notice" class="glass" role="status"></div>
 <div id="compass" class="glass"><svg width="48" height="48" viewBox="-24 -24 48 48"><path d="M0 -10 L6 11 L0 7 L-6 11Z" fill="#ffda8d"/><text y="-12" text-anchor="middle" fill="#fff4d8" font-size="10">N</text></svg></div>
 <div id="touch"><i></i><button data-key="KeyW" aria-label="Forward">↑</button><button data-key="ShiftLeft">Run</button><button data-key="KeyA" aria-label="Left">←</button><button data-key="KeyS" aria-label="Back">↓</button><button data-key="KeyD" aria-label="Right">→</button></div>
 <footer><span id="instructions"><b>WASD</b> move　<b>Shift</b> run　<b>Drag</b> look　<b>F</b> walk / fly　<b>H</b> hide controls</span></footer>
@@ -124,8 +163,16 @@ body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){
 </aside>
 <dialog id="travel"><div class="row"><h2 id="atlasTitle">Western route</h2><button id="scope">Whole island</button><button id="close" aria-label="Close atlas">✕</button></div>
 <div id="grid"><canvas id="atlas" width="780" height="780" aria-label="Click a location to travel"></canvas>
-<div id="panel"><div><small id="districts"></small><select id="target" aria-label="Travel destination"></select></div>
-<p id="desc"></p><button id="go">Travel</button><a href="poi-constructor.html#plan" target="_blank" rel="noopener">Open world plan ↗</a></div></div></dialog>
+<div id="panel"><small id="districts"></small>
+<select id="fieldLayer" aria-label="Show field sites">
+  <option value="">Field sites · Hidden</option><option value="gather">Show gathering spots</option>
+  <option value="mine">Show copper seams</option><option value="chest">Show hidden coffers</option>
+  <option value="tracks">Show encounter clearings</option>
+</select>
+<select id="target" aria-label="Travel destination"></select>
+<p id="desc"></p><button id="go">Travel</button>
+<div id="pack"></div>
+<a href="poi-constructor.html#plan" target="_blank" rel="noopener">Open world plan ↗</a></div></div></dialog>
 <div id="loading"><small>Aldmere</small><strong>The western road</strong><i></i><span id="status">Preparing the landscape…</span></div>
 <!--
 @@LICENSE@@
@@ -142,6 +189,9 @@ const decode=data=>unpack(data).text();
 @@WESTERN@@
 @@ROAD@@
 @@ROADSIDE@@
+@@FIELD_LAYOUT@@
+@@FIELD_SITES@@
+@@PLACEMENT@@
 @@MEADOW@@
 @@FOLIAGE@@
 @@TRAVELLER@@

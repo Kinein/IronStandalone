@@ -15,27 +15,47 @@ The gold line on the map runs about 7.8 km. Follow the wagon track east to [Brac
 | **V** or the character menu | In the game, toggle first person or choose a saved character. Scroll to adjust the chase camera. |
 | **R** or **Follow** | Walk along the route to the next stop. Press again to pause or continue. Steering with WASD immediately takes over. When away from the route, follow the pointer back to the road. |
 | **M** | View the route, dashed side trails and your heading. Pick a destination or click a point on the map to travel. **Whole island** shows all 38 regions. |
-| **E** or the action prompt | Enter a cave, operate the sluice, descend between the roots or return outside. |
+| **E** or the action prompt | Gather, mine, open a coffer, inspect tracks, enter a cave, operate the sluice, descend between the roots or return outside. |
 | **H** | Hide or show controls. Double click the view to bring them back. |
 | **F** | Switch between walking and flying. Scroll to change the orbit distance. |
 | **Esc** | Close the map, restore a hidden interface, stop following, leave the editor or return to the game. |
 
 You can walk the whole outdoor route without travelling through the atlas. Cave entrances connect to separate interiors. [Dry Mouth](../../world.html#dry) leads past the ore cart along the high trestle to the medicine cache. From [Spring Mouth](../../world.html#spring), drain the sluice and follow the descending steps to the rockfall in the same gorge. The [spider den](../../world.html#spiders) has five linked chambers on one level and an optional exit to Moth Glade. At Oakheart turn left around the stones to find the Root Room. Quest previews remain in [the planner](../../poi-constructor.html#caves).
 
-## Move a piece
+## Finds along the trail
 
-Switch to **Fly**, choose **Place** and click an outdoor model. Click open land to move it. **[** and **]** rotate by 15 degrees. **Undo** reverts the most recent edit. **Restore** returns the selected piece to its authored location. Changes persist in the browser under `aldmere.environment.placements.1` when local storage is available. **Export** saves a JSON list of changed transforms including mesh, site, piece index and world coordinates. A building carries its linked furnishings, lights and collision footprint. Its doors stay open as it turns.
+The main route has 32 small sites. The seven branches hold another 17. To find the first three from the wagon, follow the cart track and watch the verges.
 
-Ground cover, terrain, roads, bridge spans and cave sets stay fixed. Moving a prop into the guide’s path can block a walk. Restore it or walk around it. To relocate an entire site, update its survey pivot, the matching planner position and its approach paths. The original piece indices remain reserved so local edits elsewhere on the island keep their references.
+| Distance along the track | What to look for |
+| --- | --- |
+| 67 m, left | [Sunlace](../../world.html#field-first-oak) at the foot of the wide oak by a split rail |
+| 256 m, right | [Copper](../../world.html#field-cart-cut) breaking through grey stone |
+| 483 m, left | A basket in the grass and a narrow turn into the [orchard cache](../../world.html#field-orchard-stash) |
+
+Pause **Follow** or steer off the track. Walk up to the find and press **E** or click the prompt. Flowers, mushrooms and exposed ore disappear when gathered. A searched coffer stays open. Prints in the soil and silk on the birches mark empty encounter clearings. You can examine these signs. No creatures appear.
+
+Press **M** to see the items collected during this walk. Leaving the walk or reloading resets them. They never enter your campaign inventory. Field sites stay hidden on the map until you choose a layer. Each layer has clickable diamonds and a list ordered by your distance from each site. A muted diamond or a check mark means you have already used it. **Visit site** puts you a few steps outside its entrance.
+
+## Arrange scenery
+
+1. Switch to **Fly** with **F** and choose **Place**. Drag to orbit and scroll to zoom. Click a model to select it or choose **Add scenery** for nine field sets and thirteen individual trees, stumps and rock formations.
+2. **Move** or **Copy** previews a field set on the ground. The arrow shows the front. The small gold ring marks the interaction, and mint rings show the space reserved for future spawns. A red outline explains why a site cannot go there. Click the ground to place it. **[** and **]** turn it by 15 degrees. **Esc** cancels a preview or clears the selection.
+3. **Try another arrangement** keeps the location and changes the composition. **Restore** returns a surveyed model or set to its original placement. **Remove** takes a field set or an added piece out of the layout. To bring back a removed original, choose it under **Restore removed sets** in the scenery list. **Undo** also reverses an import.
+4. Edits save in this browser under `aldmere.environment.placements.1`. **Export** downloads `aldmere-placements.json`. **Import** replaces the current layout with a saved one. **Sockets** downloads the current interaction and spawn positions for game development. That second file is a report.
+
+Clicking any part of a field set selects the whole composition. The plants, worn soil, tracks, collision, entrance and gameplay positions move together. Surrounding undergrowth returns when a set moves away. A building carries its linked furnishings and collision footprint. You can also move an existing model by selecting it and clicking open land.
+
+The procedural ground cover, terrain, roads, bridge spans and cave sets stay fixed. New field sets leave the roads clear. Manually relocated buildings can block the guide’s path. To relocate a complete story location in the source, update its survey pivot, planner position and approach paths together.
 
 ## Rebuild
 
 - [Concepts](concepts/README.md) contains the two environment boards.
-- [The western route](west/README.md) contains 84 source models, 13 story views and the placement survey. [export.py](west/export.py) reads the saved file, keeps the local pivots, samples collision at traveller height and generates simpler versions of distant vegetation and rock. The brush texture, vertex pigments, UVs and finish classes are packed with the geometry.
+- [The western route](west/README.md) contains 84 source models, 13 story views and the placement survey. The [field kit](west/Field-Kit.blend) adds 20 reusable models. [export.py](west/export.py) reads both files, keeps the local pivots, samples collision at traveller height and generates simpler versions of distant vegetation and rock. The brush texture, vertex pigments, UVs and finish classes are packed with the geometry.
 - [Aldmere.blend](Aldmere.blend) is a gallery of 53 individual objects at metre scale, Z up, fronts towards −Y. Use Blender’s Append command to reuse individual objects. Gallery spacing has no effect on placement in the world.
 - [kit.py](kit.py) generates that gallery and [kit.json](kit.json), the matching indexed geometry with face pigments. Edit the generator for reproducible changes. Running it overwrites both generated files. Save manual Blender changes separately.
 - [build.cjs](build.cjs) reads the planner’s resolved Draft 7 through the same survey entry point as the planner tests. It packages Three.js 0.170.0, the survey, geometry and runtime into the offline HTML, along with the existing Field Walks ground and sky studies. The existing HTML supplies the pinned engine and western geometry on an offline rebuild. For a fresh build without the HTML, install the pinned dependency with `npm install --prefix tools/aldmere --ignore-scripts` and run the Blender export below.
 - [land.js](land.js) interpolates survey coordinates in metres, X east and Z south, on a 10 m terrain grid. Y is elevation. [places.js](places.js) supplies the original pivots. [terrain.js](west/terrain.js) aligns the western placements, masks and thresholds. [path.js](west/path.js) defines the route, side trails and stops. [walk.js](west/walk.js) follows them using the same collision checks as free movement.
+- [field-layout.js](west/field-layout.js) places each field set along a named trail. [field-sites.js](west/field-sites.js) describes the arrangements, clearances and interactions. [placement.js](west/placement.js) manages editor previews, local changes and import.
 - [roadside.js](west/roadside.js) fills gaps between the surveyed trees with small groves, mossy outcrops, brush and occasional split rails. The spacing allows for a three-second run of about 42 m on open ground. [meadow.js](west/meadow.js) streams grass around the walking camera. Grass and terrain share the same colour bands so you can see the fields from a distance.
 - [paint.js](west/paint.js) and [scenery.js](west/scenery.js) handle the road surfaces, meshes and detail levels. [foliage.js](west/foliage.js) adds leaves to the authored tree crowns. [underground.js](west/underground.js) connects the interior sets. [traveller.js](west/traveller.js) renders the selected character and handles the chase camera. [view.js](view.js) handles streaming terrain, lighting, the first-person camera, atlas, controls and placement.
 
@@ -46,7 +66,7 @@ node tools/aldmere/build.cjs
 node --test tests/aldmere.test.cjs tests/western-walk.test.cjs tests/world-plan.test.cjs tests/poi-constructor.test.cjs
 ```
 
-After editing the western models or exporter, run the following with Blender 5.3, then run the tests above. The intermediate `local-specs/aldmere-game/Western-Route.bin` stays local. The builder checks the embedded source hash against the saved Blender file.
+After editing the western models or exporter, run the following with Blender 5.3, then run the tests above. The intermediate `local-specs/aldmere-game/Western-Route.bin` stays local. The builder checks the embedded source hashes against both saved Blender files.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 5 tools/aldmere/west/Western-Route.blend --python-exit-code 1 --python tools/aldmere/west/export.py

@@ -7,6 +7,7 @@ function makeWest(map,land,anchors,pieces,library){
   const inWest=(x,z)=>regions.has(land.zone(x,z)?.id);
   const sites=new Map(),interiors=new Map(),stands=[],modelSet=new Set(library.models);
   const canopies=new Map([['Silver birch',.193],['Woodland oak',.49],['Oak',.49],['Cedar',.284],['Apple tree',.308]]);
+  for(const [name,info] of Object.entries(library.field))if(info.radius)canopies.set(name,info.radius);
   const dressing=new Set(['Tuft','Daisies','Rose campion','Fern','Rock chips','Paving','Road stone','Footprints']);
   const masks=new Map(Object.entries(library.masks).map(([name,[x,z,unit,w,h,bits]])=>
     [name,{x,z,unit,w,h,bits:Uint8Array.from(atob(bits),c=>c.charCodeAt(0))}]));
@@ -93,12 +94,13 @@ function makeWest(map,land,anchors,pieces,library){
 
   // Collision is independent of render distance and silhouette swaps. Look up
   // the traveller-height contour in mesh space, including rotated thresholds.
-  function collider(list){
+  function collider(list,fields){
     const bins=new Map(),stride=4096,cell=12,code=(x,z)=>Math.floor(x/cell)+stride*Math.floor(z/cell);
     const at=(x,z)=>bins.get(code(x,z))||[];
     function refresh(){
       bins.clear();
-      for(const p of list){
+      for(const p of fields?list.concat(fields.parts):list){
+        if(p.covered)continue;
         const {mesh,x,z,size,yaw}=p;
         let r=canopies.get(mesh);
         if(mesh==='Mossy boulder'&&size[1]>.8)r=.768;

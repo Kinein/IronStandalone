@@ -7,8 +7,9 @@ $('status').textContent='Unpacking the western woods…';
 const art=await westernPaint(T,renderer,await westData,groundSource,cloudSource);
 const west=makeWest(map,land,anchors,pieces,art.meta),route=westernPath(map,west);
 const country=westernRoadside(map,land,west,route,hash);
-const bodies=west.collider(west.placed.concat(country.plants));
-const scenery=westernScenery(T,land,art,west,country,hash);
+const fields=westernFields(land,west,westernLayout(route),country);
+const bodies=west.collider(west.placed.concat(country.plants),fields);
+const scenery=westernScenery(T,land,art,west,country,hash,fields);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(62,1,.08,3400);
@@ -86,7 +87,7 @@ const outside=new T.Group(),inside=underground.inside,buildings=new T.Group(),fl
 scene.add(outside,inside);outside.add(buildings,flora,scenery.outside);
 const player={x:0,z:0,yaw:0,pitch:.42,dist:36};
 const rad=Math.PI/180;
-let cave=false,walking=false,editing=false,dirty=true,selected=null,near=[],pickable=[],action=null;
+let cave=false,walking=false,editing=false,dirty=true,near=[],pickable=[],action=null;
 let area=null;
 const guide=walkGuide(route,player,valid);
 const runner=westernRunner(T,scene,player,surface,valid,()=>{dirty=true;});
@@ -292,17 +293,24 @@ const entries=destinations.flatMap(([,places])=>places);
 map.bridges.forEach((b,i)=>towns.set('bridge'+i,{id:'bridge'+i,x:b.x,z:b.y,r:63}));
 const aliases={brackenford:'greenhollow',town:'greenhollow',dyers:'silk',silkwood:'silk',winterlock:'stonegrave',
   deepwood:'whisperwood',lodge:'whisperwood',oakheart:'oak',emberfang:'cinder',caves:'hollowbank'};
-let returnPoint=null;
+let returnPoint=null,noticeTimer;
+function notice(text){
+  clearTimeout(noticeTimer);
+  $('notice').textContent=text;
+  if(text)noticeTimer=setTimeout(()=>{$('notice').textContent='';},2900);
+}
 function travel(id,write=true,position=null){
-  id=aliases[id]||id;
-  if(!entries.some(a=>a.id===id))id='wagon';
+  notice('');
+  id=Object.hasOwn(aliases,id)?aliases[id]:String(id||'');
+  const field=id.startsWith('field-')&&fields.sites.get(id.slice(6));
+  if(!field&&!entries.some(a=>a.id===id))id='wagon';
   guide.stop();
   returnPoint=null;
   if(editing)editMode();
   cave=['hollowbank','sluice','webs','roots'].includes(id)?id:false;
   area=underground.open(cave);
   inside.visible=!!cave;outside.visible=!cave;
-  const start=west.spawn(id);
+  const start=field?{...field.approach,yaw:field.yaw*rad,pitch:.16,dist:17}:west.spawn(id);
   walking=!!(area||start);dirty=true;
   const g=towns.get(id);
   if(area){
@@ -330,7 +338,7 @@ function travel(id,write=true,position=null){
   }
   if(!cave){streamTiles();streamScenery(true);scenery.show(player,walking?0:player.dist,true);}
   runner.reset();cameraHeight=null;
-  $('target').value=id;
+  $('target').value=field?field.zone:id;
   if(write)history.replaceState(null,'','#'+id);
 }
 function descend(id){
@@ -437,13 +445,14 @@ function atmosphere(id,x,z,now){
 }
 function updateLabels(now){
   const {x,z}=player,reg=land.zone(x,z);
+  const field=!cave&&fields.nearest(x,z);
   const a=cave?null:anchors.find(g=>Math.hypot(g.x-x,g.z-z)<g.r+16);
   const theme=cave?'cave':(reg?.id||'sea');
   atmosphere(theme,x,z,now);
   const bridge=!area&&land.deck(x,z)!=null&&Math.hypot(x-map.bridges[0].x,z-map.bridges[0].y)<87;
   $('region').textContent=cave?(cave==='webs'?'Silkwood':cave==='roots'?'Deepwood':'Greenhollow'):'Aldmere   /   '+(reg?.name||'Open sea');
   $('name').textContent=cave?(cave==='webs'?'Spider den':cave==='roots'?'Root Room':'Hollowbank Caves'):
-    bridge?'West road bridge':a?.name||country.verge(x,z,true)||reg?.biome||'Outer waters';
+    bridge?'West road bridge':a?.name||field?.label||country.verge(x,z,true)||reg?.biome||'Outer waters';
   $('where').textContent=cave?area.label(x,z):walking?'':Math.abs(Math.round(x))+(x<0?' W　':' E　')+Math.abs(Math.round(z))+(z<0?' N　':' S　')+Math.round(surface(x,z))+' m';
   $('camera').textContent=walking?'Fly':'Walk';
   $('mode').hidden=!!cave||walking;
@@ -470,6 +479,13 @@ function updateLabels(now){
     offer('Enter '+(a.id==='spiders'?'spider den':'Hollowbank'),()=>descend({dry:'hollowbank',spring:'sluice',spiders:'webs'}[a.id]));
   else if(walking&&a?.id==='oak'&&Math.hypot(x-a.x+2.87,z-a.z-.443)<4.4)
     offer('Descend into the Root Room',()=>descend('roots'));
+  else if(walking&&field&&fields.offer(x,z,bodies.blocked))offer(field.node.prompt,()=>{
+    const result=fields.take(field);
+    if(!result)return;
+    notice(result);
+    if(field.node.kind==='chest')bodies.refresh();
+    scenery.show(player,0,true);dirty=true;
+  });
   $('prompt').textContent=label;
   $('prompt').style.pointerEvents=label?'auto':'none';
 }
@@ -531,7 +547,8 @@ function frame(now){
     const y=cameraHeight+(walking?1.7:2.2);
     const focus=new T.Vector3(x,y,z);
     const aim=new T.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
-    const following=runner.show(camera,walking,area,cameraHeight,dt,x-beforeX,z-beforeZ);
+    const following=runner.show(camera,walking,area,cameraHeight,dt,x-beforeX,z-beforeZ,
+      walking&&!area&&runner.active()?fields.nearest(x,z,2):null);
     if(walking&&!following){
       camera.position.copy(focus);camera.lookAt(focus.clone().sub(aim));
     }else if(!walking){
@@ -558,13 +575,42 @@ const atlas=$('atlas'),ctx=atlas.getContext('2d'),dialog=$('travel');
 let localMap=true;
 const localBounds={x:-5900,z:-4290,w:3210};
 const origin=()=>localMap?localBounds:{x:-map.half,z:-map.half,w:map.half*2};
-for(const [name,places] of destinations){
-  const group=document.createElement('optgroup');
-  group.label=name;
-  for(const a of places)group.append(new Option(a.name,a.id));
-  $('target').append(group);
+let lastDestination='wagon';
+function mapOptions(){
+  const target=$('target'),layer=localMap&&$('fieldLayer').value;
+  const previous=target.value;
+  if(previous&&!previous.startsWith('field-'))lastDestination=previous;
+  target.replaceChildren();
+  const options=(label,items)=>{
+    const g=document.createElement('optgroup');g.label=label;
+    for(const a of items)g.append(new Option(a.name,a.id));
+    target.append(g);
+  };
+  if(layer){
+    const choices=[];
+    for(const site of fields.sites.values()){
+      if(site.node?.kind!==layer)continue;
+      const d=Math.round(Math.hypot(site.x-player.x,site.z-player.z));
+      const tag=fields.spent.has(site.id)?'✓ ':'';
+      choices.push({id:'field-'+site.id,name:tag+site.label+' · '+d+' m',d});
+    }
+    choices.sort((a,b)=>a.d-b.d);
+    options('Distance from you',choices);
+    if(choices.some(a=>a.id===previous))target.value=previous;
+  }else{
+    for(const [name,places] of destinations)options(name,places);
+    const here=cave||[...west.sites.values()].find(g=>Math.hypot(g.x-player.x,g.z-player.z)<42)?.id;
+    target.value=here||lastDestination;
+  }
+  $('go').disabled=target.disabled=!target.options.length;
+  $('go').textContent=layer?'Visit site':'Travel';
+  drawAtlas();targetInfo();
 }
 function drawAtlas(){
+  $('fieldLayer').hidden=!localMap;
+  const layer=$('fieldLayer').value;
+  const pouch=Array.from(fields.pouch,([item,count])=>item+' × '+count);
+  $('pack').textContent=pouch.length?'This walk  ·  '+pouch.join('   ·   '):'';
   $('scope').textContent=localMap?'Whole island':'Western route';
   $('atlasTitle').textContent=localMap?'Western route':'Island atlas';
   $('districts').textContent=localMap?'3 regions · '+(route.length/1000).toFixed(1)+' km':map.zones.length+' regions';
@@ -596,13 +642,32 @@ function drawAtlas(){
     for(const b of route.blocks)ctx.lineTo(toMap(b.x),toZ(b.z));
     ctx.lineWidth=7;ctx.strokeStyle='#403422';ctx.stroke();
     ctx.strokeStyle='#ffdd8f';ctx.lineWidth=3;ctx.stroke();
+    const diamonds=[];
+    if(layer)for(const site of fields.sites.values()){
+      if(site.node?.kind!==layer)continue;
+      const x=toMap(site.x),z=toZ(site.z);
+      diamonds.push([x,z]);
+      if($('target').value==='field-'+site.id){
+        ctx.beginPath();ctx.arc(x,z,17,0,Math.PI*2);
+        ctx.strokeStyle='#7d4925';ctx.lineWidth=7;ctx.stroke();
+        ctx.strokeStyle='#fff4a8';ctx.lineWidth=3;ctx.stroke();
+      }
+      ctx.fillStyle=fields.spent.has(site.id)?'#758878':'#fff5b8';
+      ctx.lineWidth=3;ctx.strokeStyle='#152a25';
+      ctx.beginPath();ctx.moveTo(x,z-10);ctx.lineTo(x+8,z);ctx.lineTo(x,z+10);ctx.lineTo(x-8,z);
+      ctx.closePath();ctx.fill();ctx.stroke();
+    }
     ctx.font='600 19px system-ui';
     for(const [id,g] of west.sites){
       const x=toMap(g.x),y=toZ(g.z);
       ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.fillStyle='#ffdf99';ctx.fill();
       ctx.lineWidth=2;ctx.strokeStyle='#162b23';ctx.stroke();
       const label=route.stops.find(s=>s.id===id)?.name||towns.get(id).name;
-      const dy=['birch','silk','sleeper','den','raiders'].includes(id)?26:-16;
+      let dy=['birch','silk','sleeper','den','raiders'].includes(id)?26:-16;
+      const width=ctx.measureText(label).width*.5+11;
+      const occupied=d=>diamonds.some(([u,v])=>Math.abs(u-x)<width&&Math.abs(v-y-d+6)<21);
+      const flip=dy===26?-16:26;
+      if(occupied(dy)&&!occupied(flip))dy=flip;
       ctx.strokeStyle='#142524';ctx.fillStyle='#fff6d8';ctx.lineWidth=5;
       ctx.strokeText(label,x,y+dy);ctx.fillText(label,x,y+dy);
     }
@@ -627,8 +692,18 @@ function drawAtlas(){
 }
 function targetInfo(){
   const id=$('target').value,a=towns.get(id);
+  if(localMap&&$('fieldLayer').value){
+    const site=fields.sites.get(id.slice(6));
+    if(!site){$('desc').textContent='No sites of this kind in the layout.';return;}
+    const source=fields.originals.get(site.id);
+    const trail=source&&site.x===source.x&&site.z===source.z?source.trail+' · '+source.mark+' m':'Custom placement';
+    const used=fields.spent.has(site.id);
+    $('desc').textContent=land.zone(site.x,site.z).name+' · '+trail+'. '+
+      (used?'Already visited on this walk.':site.node.prompt+' with E. Choose a diamond or visit the selected site.');
+    return;
+  }
   const notes={
-    wagon:'Take the cart track east to Brackenford. Follow the gold line with R or explore the dashed trails on foot.',
+    wagon:'Take the cart track east to Brackenford. Look left under the first spreading oak for yellow sunlace. Press E to gather it.',
     greenhollow:'The four houses face the well. Take the southern lane out of the village to cross the West road bridge.',
     silk:'The copper vats sit beside the racks of indigo cloth. A footpath runs northwest to Birch Walk.',
     dry:'Take the upper rail track past the ore cart to the medicine cache. The sluice is below, through Spring Mouth.',
@@ -647,17 +722,23 @@ function targetInfo(){
 function toggleAtlas(){
   if(dialog.open)return dialog.close();
   keys.clear();localMap=!!area||west.inWest(player.x,player.z);
-  const here=cave||[...west.sites.values()].find(g=>Math.hypot(g.x-player.x,g.z-player.z)<42)?.id;
-  if(here)$('target').value=here;
-  drawAtlas();targetInfo();dialog.showModal();
+  mapOptions();dialog.showModal();
 }
-$('scope').onclick=()=>{localMap=!localMap;drawAtlas();};
-$('target').onchange=targetInfo;
+$('scope').onclick=()=>{localMap=!localMap;mapOptions();};
+$('fieldLayer').onchange=mapOptions;
+$('target').onchange=()=>{targetInfo();if(localMap&&$('fieldLayer').value)drawAtlas();};
 $('map').onclick=toggleAtlas;$('close').onclick=toggleAtlas;
 $('go').onclick=()=>{travel($('target').value);dialog.close();};
 atlas.onclick=e=>{
   const r=atlas.getBoundingClientRect(),b=origin();
   const x=(e.clientX-r.left)/r.width*b.w+b.x,z=(e.clientY-r.top)/r.height*b.w+b.z;
+  if(localMap&&$('fieldLayer').value){
+    const nearest=[...fields.sites.values()].filter(s=>s.node?.kind===$('fieldLayer').value)
+      .sort((a,b)=>Math.hypot(x-a.x,z-a.z)-Math.hypot(x-b.x,z-b.z))[0];
+    if(nearest&&Math.hypot(x-nearest.x,z-nearest.z)<19*b.w/r.width){
+      travel('field-'+nearest.id);dialog.close();return;
+    }
+  }
   const reg=land.zone(x,z);
   if(!reg)return;
   const spot=anchors.concat(towns.get('bridge0')).find(a=>Math.hypot(x-a.x,z-a.z)<(localMap?60:68));
@@ -667,79 +748,24 @@ atlas.onclick=e=>{
   }
   dialog.close();
 };
-const keyName='aldmere.environment.placements.1',base=pieces.map(p=>({...p})),undo=[];
-function movable(p){return !p.west||!p.fixed&&west.owner(p)===p;}
-function applyPlacement(p,v){
-  if(movable(p)&&v&&Number.isFinite(v.x)&&Number.isFinite(v.z)&&Number.isFinite(v.yaw)&&(p.level||land.zone(v.x,v.z))){
-    Object.assign(p,{x:v.x,z:v.z,yaw:v.yaw});
-    if(p.west)west.relocate(p,base[pieces.indexOf(p)]);
-  }
-}
-try{
-  const saved=JSON.parse(localStorage.getItem(keyName)||'[]');
-  for(const {i,...v} of saved)if(pieces[i]?.mesh===v.mesh&&pieces[i].group===v.group)applyPlacement(pieces[i],v);
-}catch{}
-bodies.refresh();
-const cursor=new T.Mesh(new T.RingGeometry(1.77,2,48),new T.MeshBasicMaterial({color:0xffdd66,depthTest:false,side:T.DoubleSide}));
-cursor.rotation.x=-Math.PI/2;cursor.renderOrder=10;cursor.visible=false;outside.add(cursor);
-function select(p){
-  selected=p;
-  $('piece').textContent=p?p.mesh+' · '+Math.round(p.x)+', '+Math.round(p.z)+' · '+Math.round(p.yaw)+'°':'Pick a placed model';
-  cursor.visible=!!p;
-  if(p)cursor.position.set(p.x,land.ground(p.x,p.z)+.1,p.z);
-  dirty=true;
-}
 function editMode(){
   if(!editing&&walking)toggleCamera();
   editing=!editing;select(null);$('mode').setAttribute('aria-pressed',String(editing));$('edit').hidden=!editing;
 }
-function changes(){
-  const out=[];
-  pieces.forEach((p,i)=>{
-    const v=base[i];
-    if((p.x!==v.x||p.z!==v.z||p.yaw!==v.yaw)&&movable(p))out.push({...p,i});
-  });
-  return out;
-}
-function revise(p,v,remember=true){
-  if(!p)return;
-  if(remember)undo.push([p,{...p}]);
-  applyPlacement(p,v);
-  if(p.west){bodies.refresh();scenery.show(player,player.dist,true);}
-  streamScenery(true);select(p);
-  try{localStorage.setItem(keyName,JSON.stringify(changes()));}catch{$('piece').textContent+=' · export to keep';}
-}
-function rotate(d){if(selected)revise(selected,{...selected,yaw:selected.yaw+d});}
-$('turn').onclick=()=>rotate(15);
+const editor=westernPlacement({T,land,west,fields,pieces,scenery,outside,camera,tiles,notice,
+  pickables:()=>pickable,redraw:()=>dirty=true,refresh(){
+    bodies.refresh();streamScenery(true);scenery.show(player,player.dist,true);
+  }});
+const {pick,hover,rotate,select,revise,changes}=editor;
+bodies.refresh();
 $('mode').onclick=editMode;
-$('undo').onclick=()=>{if(undo.length)revise(...undo.pop(),false);};
-$('reset').onclick=()=>{if(selected)revise(selected,base[pieces.indexOf(selected)]);};
-$('export').onclick=()=>{
-  const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(changes(),null,2)],{type:'application/json'}));
-  a.download='aldmere-placements.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
-};
-function pick(e){
-  const ray=new T.Raycaster();
-  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},camera);
-  const hits=ray.intersectObjects(pickable.concat(scenery.pickable),false);
-  if(hits.length){
-    const h=hits.find(v=>!v.object.userData.items[v.instanceId].fixed);
-    if(h){select(west.owner(h.object.userData.items[h.instanceId]));return;}
-  }
-  if(!selected)return;
-  const hit=ray.intersectObjects(Array.from(tiles.values(),g=>g.children[0]),false)[0];
-  if(!hit)return;
-  const {x,z}=hit.point;
-  if(selected.level||land.zone(x,z)&&land.ground(x,z)>=land.sea(x,z))revise(selected,{...selected,x,z});
-}
 let drag=null;
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId);
   drag={x:e.clientX,y:e.clientY,yaw:player.yaw,pitch:player.pitch};
 };
 canvas.onpointermove=e=>{
-  if(!drag)return;
+  if(!drag){if(editing)hover(e);return;}
   guide.look();
   player.yaw=drag.yaw-(e.clientX-drag.x)*.006;
   player.pitch=clamp(drag.pitch+(e.clientY-drag.y)*.005,walking?-1.35:.045,1.52);
@@ -761,7 +787,7 @@ for(const el of document.querySelectorAll('[data-key]')){
   el.onlostpointercapture=()=>keys.delete(el.dataset.key);
 }
 addEventListener('keydown',e=>{
-  if(e.metaKey||e.ctrlKey||e.altKey||e.target===$('traveller'))return;
+  if(e.metaKey||e.ctrlKey||e.altKey||e.target===$('traveller')||e.target===$('library'))return;
   if(e.code==='KeyM'&&!e.repeat)return toggleAtlas();
   if(dialog.open)return;
   keys.add(e.code);dirty=true;
@@ -776,7 +802,7 @@ addEventListener('keydown',e=>{
     else if(!editing&&parent!==window)$('leave').click();
   }
   if(e.code==='KeyE')action?.();
-  if(e.code==='Escape'&&editing)selected?select(null):editMode();
+  if(e.code==='Escape'&&editing&&!editor.cancel())editMode();
   if(e.code==='BracketLeft')rotate(-15);
   if(e.code==='BracketRight')rotate(15);
 });

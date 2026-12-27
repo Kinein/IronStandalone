@@ -1,6 +1,6 @@
 // Low, non-blocking cover. Reuse the same patch of bent blades throughout
 // the west. Keep its roots on the surveyed triangles even on a hillside.
-function westernMeadow(T,land,country,art,hash){
+function westernMeadow(T,land,country,art,hash,fields){
   const group=new T.Group(),active=new Map(),pool=[];
   const pos=[],pigment=[],normals=[],indices=[];
   function point(x,y,z,tone){
@@ -70,7 +70,9 @@ function westernMeadow(T,land,country,art,hash){
       const patchiness=.5+.22*Math.cos(.38*x+z*.71)+.28*Math.sin(x*.67-z*.31);
       const deep=id==='whisperwood';
       if(hash(b+37,a)>(deep?.24:.56)+.55*band+.25*patchiness)continue;
-      const margin=Math.min(1,.38+edge*.36);
+      const cover=fields.cover(x,z);
+      if(cover>.84)continue;
+      const margin=Math.min(1,.38+edge*.36)*(1-cover);
       const height=(.22+band*.83+patchiness*.32)*(.6+hash(a+453,b)*.5)*margin*(deep?.68:1);
       const angle=hash(a-15,b)*6.283,span=(1.01+.41*hash(b,a+35))*margin;
       const c=Math.cos(angle)*span,s=Math.sin(angle)*span;
@@ -87,7 +89,11 @@ function westernMeadow(T,land,country,art,hash){
   }
   // Only refill tiles crossing the outer edge. The blades have already
   // faded into the meadow colour by the time a tile leaves this window.
-  function show(x,z,height){
+  function show(x,z,height,force){
+    if(force){
+      for(const patch of active.values()){group.remove(patch);pool.push(patch);}
+      active.clear();
+    }
     const keep=new Set();
     if(height<82)for(let i=Math.floor(x/side)-5;i<=Math.floor(x/side)+5;i++)
       for(let j=Math.floor(z/side)-5;j<=Math.floor(z/side)+5;j++){

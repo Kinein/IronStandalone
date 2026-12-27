@@ -2,7 +2,7 @@
 // rig, so moving on the survey never moves the player on the campaign map.
 function westernRunner(T,scene,player,surface,valid,refresh){
   const picker=document.getElementById('traveller');
-  let actor=null,selected=-1,last=0,facing,range,phase=0,elapsed=0,speed=0,zoom=4.7;
+  let actor=null,selected=-1,last=0,facing,range,phase=0,elapsed=0,speed=0,zoom=4.7,shoulder;
   const root=new T.Group();
   const contact=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
     transparent:true,depthWrite:false,
@@ -13,7 +13,7 @@ function westernRunner(T,scene,player,surface,valid,refresh){
   }));
   scene.add(root,contact);
   function reset(){
-    facing=undefined;range=undefined;phase=speed=0;
+    facing=undefined;range=undefined;shoulder=undefined;phase=speed=0;
   }
   function choose(index){
     picker.value=String(index);
@@ -111,7 +111,7 @@ function westernRunner(T,scene,player,surface,valid,refresh){
     bones[0].position.fromArray(model.bones[0].rest).addScaledVector(hip,h);
   }
   const aim=new T.Vector3(),focus=new T.Vector3();
-  function show(camera,walking,area,y,dt,dx,dz){
+  function show(camera,walking,area,y,dt,dx,dz,site){
     root.visible=contact.visible=false;
     if(!walking||!active())return false;
     const {x,z,yaw,pitch}=player,h=actor.model.scale;
@@ -119,12 +119,25 @@ function westernRunner(T,scene,player,surface,valid,refresh){
     pose(dt,dx,dz);
     // Bring the lens in before the wall at doorways, in caves and under the
     // old oak. Return smoothly to the requested distance in open country.
-    const tilt=T.MathUtils.clamp(pitch+.24,-.56,1.24);
-    aim.set(Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt));
-    focus.set(x,y+1.35*h,z);
+    // Ease to the open shoulder when looking at a find. Leave the lens
+    // centred on the run, including when passing a site on the main road.
+    const s=Math.sin(yaw),c=Math.cos(yaw);
+    let target=0;
+    if(site){
+      const u=site.node.x-x,v=site.node.z-z,dist=Math.hypot(u,v);
+      const near=1-T.MathUtils.smoothstep(dist,4.25,7.26);
+      const ahead=T.MathUtils.smoothstep(-(s*u+c*v)/Math.max(dist,.001),.34,.9);
+      target=(site.side||1)*near*ahead;
+      if(target&&!valid(x+c*target*.82,z-s*target*.82,x,z))target=0;
+    }
+    shoulder=shoulder===undefined?target:T.MathUtils.lerp(shoulder,target,1-Math.exp(-dt*5.7));
+    const shift=shoulder*Math.min(zoom/4.7,1);
+    const tilt=T.MathUtils.clamp(pitch+.24+Math.abs(shift)*.053,-.56,1.24);
+    aim.set(s*Math.cos(tilt)+c*shift*.18,Math.sin(tilt),c*Math.cos(tilt)-s*shift*.18).normalize();
+    focus.set(x+c*shift*.83,y+1.35*h,z-s*shift*.83);
     let limit=(area?Math.min(3.55,zoom):zoom)*Math.max(.93,h);
     for(let d=.25;d<=limit+.2;d+=.16){
-      const u=x+aim.x*d,v=z+aim.z*d;
+      const u=focus.x+aim.x*d,v=focus.z+aim.z*d;
       if((!valid(u,v,u,v)&&!area?.cameraApron?.(u,v))||surface(u,v)+.27>focus.y+aim.y*d){
         limit=Math.max(.1,d-.28);break;
       }

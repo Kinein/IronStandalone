@@ -28,7 +28,9 @@ SOLID = {
     'Cottage', 'Open house', 'Translator', 'Lodge', 'Dye house', 'Chopping block', 'Log pile',
     'Trestle table', 'Bench', 'Flour sack', 'Bolt shelf', 'Drying frame', 'Indigo rack',
     'Campfire', 'Last shroud', 'Cut window', 'Copper vat', 'Bare column', 'Column', 'Old sluice',
-    'Ore tub', 'Pit props', 'Pit winch', 'Elder', 'Lintel', 'Lantern', 'Cut bank', 'Bridge span'
+    'Ore tub', 'Pit props', 'Pit winch', 'Elder', 'Lintel', 'Lantern', 'Cut bank', 'Bridge span',
+    'Sun shelf', 'River stones', 'Split slate', 'Lichen tor', 'Moss slab', 'Rock shelter', 'Hollow snag',
+    'Nurse log', 'Trail coffer', 'Empty coffer'
 }
 data = bytearray()
 meshes = {}
@@ -113,7 +115,7 @@ def pack(key, mesh, detail=True):
         coords = fetch(brush.data,'uv',2)[loops]
         assert coords.min() >= 0 and coords.max() <= 1, key
         uv = add_block(np.rint(coords*65535).astype('<u2'))
-    kinds = [MATERIALS.index(m.name.split(' | ')[1]) if m.name.startswith('West | ') else 0
+    kinds = [MATERIALS.index(m.name.split(' | ')[1].split('.')[0]) if m.name.startswith('West | ') else 0
              for m in mesh.materials]
     mat = None
     if any(kinds):
@@ -214,6 +216,23 @@ def chamber(scene):
     return rows
 
 
+def field_models(source):
+    """Append only the primary meshes. Neither Blender source is saved by this export."""
+    with bpy.data.libraries.load(str(source), link=False) as (library, loaded):
+        loaded.objects = sorted(library.objects)
+    kit = {}
+    for obj in loaded.objects:
+        if obj.type != 'MESH' or not obj.asset_data:
+            continue
+        key = obj.name.split(' · ')[-1]
+        kit[key] = dict(kind=obj['kind'], radius=obj.get('trunk_radius', 0))
+        pack(key, obj.data)
+        if kit[key]['radius']:
+            reduced(key, obj.data)
+    assert len(kit) == 20
+    return kit
+
+
 for mesh, key in sorted(LIBRARY.items(),key=lambda entry:entry[1]):
     pack(key,mesh)
     if key in STANDS:
@@ -226,7 +245,10 @@ rooms = {name:chamber(SCENES[number]) for name,number in [('gorge','05'),('webs'
 assert len(sites)==16 and set(woods)==STANDS
 assert set(LIBRARY.values()) <= {r[0] for rows in [s['items'] for s in sites.values()]+list(rooms.values()) for r in rows}
 atlas = bpy.data.images['brushwork.jpg'].packed_file.data
+field_source = Path(__file__).with_name('Field-Kit.blend')
+field = field_models(field_source)
 header = dict(format=1,source=sha256(Path(bpy.data.filepath).read_bytes()).hexdigest(),
+              fieldSource=sha256(field_source.read_bytes()).hexdigest(), field=field,
               materials=MATERIALS, models=sorted(LIBRARY.values()), meshes=meshes, woods=woods,
               sites=sites, rooms=rooms, masks=colliders, brush=[add_block(atlas),len(atlas)])
 meta = json.dumps(header,separators=(',',':'),allow_nan=False).encode()

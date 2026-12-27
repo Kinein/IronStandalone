@@ -87,11 +87,9 @@ function westernRoadside(map,land,west,path,random){
   // Landmark clusters break up the long hauls. Place each work yard on a
   // level shoulder. Its open side faces the road in both travel directions.
   const selected=new Set(),stations=[
-    [156,1,'timber'],[362,-1,'orchard'],[809,-1,'orchard'],[1109,1,'timber'],
-    [1478,-1,'rest'],[1909,1,'birch'],[2154,-1,'indigo'],[2462,1,'birch'],[2776,-1,'indigo'],
-    [3313,1,'birch'],[3611,-1,'indigo'],[4075,1,'birch'],[4385,-1,'silk'],[4732,1,'baskets'],
-    [5112,1,'baskets'],[5444,-1,'silk'],[5813,1,'indigo'],[6059,-1,'cedar'],[6410,1,'cedar'],
-    [6642,-1,'rest'],[6930,1,'cedar'],[7398,-1,'cedar'],[7643,1,'stone']
+    [156,1,'timber'],[362,-1,'orchard'],[1109,1,'timber'],[1478,-1,'rest'],
+    [2154,-1,'indigo'],[2776,-1,'indigo'],[3740,1,'birch'],[5813,1,'indigo'],
+    [6642,-1,'rest'],[6930,1,'cedar'],[7643,1,'stone']
   ];
   for(const [mark,sign,kind] of stations){
     for(let offset=0;offset<=68;offset+=4){
@@ -106,6 +104,7 @@ function westernRoadside(map,land,west,path,random){
         const px=x+c*u-s*v,pz=z+c*v+s*u;
         if(verge(px,pz)<1.9)return;
         const p=put(mesh,px,pz,180-angle*180/Math.PI+turn,k);
+        p.station=true;
         selected.add(p);
       };
       if(kind==='timber'){
@@ -119,8 +118,8 @@ function westernRoadside(map,land,west,path,random){
       }else if(kind==='rest'){
         place('Torn shelter',-1.6,1.55,11);place('Supply barrel',2.71,-.89);
         place('Bench',1.45,-1.21,-17);place('Lantern',3.89,-1.18,30);
-      }else if(kind==='indigo'||kind==='silk'){
-        place(kind==='silk'?'Cut window':'Indigo rack',0,.52,8);
+      }else if(kind==='indigo'){
+        place('Indigo rack',0,.52,8);
         place('Silver birch',-2.95,.49,71,1.31);place('Lost basket',1.6,-.6);
       }else if(kind==='cedar'||kind==='stone'){
         for(const t of [-1,1])place('Cedar',t*3.6,.02,t*101,1.39);
@@ -129,7 +128,7 @@ function westernRoadside(map,land,west,path,random){
       }else{
         place('Silver birch',-3,.17,31,1.17);place('Silver birch',1.9,1.28,-63,1.37);
         place('Mossy boulder',.12,.15,26,1.72);
-        place(kind==='baskets'?'Broken basket':'Lost basket',-1.42,-.45,62);
+        place('Lost basket',-1.42,-.45,62);
       }
       break;
     }
@@ -137,6 +136,36 @@ function westernRoadside(map,land,west,path,random){
   const extra=[...selected];
   const plants=veg.filter(p=>selected.has(p)||!extra.some(a=>(a.x-p.x)**2+(a.z-p.z)**2<6.25));
   fillWoodland(map,land,west,plants,verge,clearing,random);
+  // Use the new silhouettes in groups according to the slope and exposure.
+  // Keep the density, old sites and the low brush beneath existing stands.
+  for(const p of plants){
+    if(p.shrub||p.station||clearing(p.x,p.z,27)<26)continue;
+    const {x,z,mesh}=p,k=random(Math.floor(x*8),Math.floor(z*8));
+    const fold=.5+.24*Math.cos(x*.033+z*.044)+.26*Math.sin(x*.066-z*.023);
+    let scale=1;
+    const wet=land.bank[land.index(x,z)]<88;
+    if(wet&&(mesh==='Oak'||mesh==='Silver birch')&&k<.58&&verge(x,z)>4.4){
+      p.mesh='Bank willow';scale=.926;
+    }else if(wet&&mesh==='Mossy boulder'&&k<.71&&p.size[0]>.96&&verge(x,z)>3.9){
+      p.mesh='River stones';scale=.735;
+    }else if(mesh==='Cedar'&&p.y>92&&k>.56+.34*fold&&verge(x,z)>3.6){
+      // A prevailing wind links the pines on an exposed slope.
+      p.mesh='Bent pine';scale=.88;p.yaw=-28+57*fold+23*(k-.5);
+    }else if(mesh==='Oak'&&k<.16+.42*fold&&verge(x,z)>2.7){
+      p.mesh='Pasture oak';scale=.83;
+    }else if(mesh==='Cedar'&&k<.19+.44*fold){
+      p.mesh='Terrace cedar';scale=.82;
+    }else if(mesh==='Silver birch'&&k<.1+.53*fold){
+      p.mesh='River birch';scale=.86;
+    }else if(mesh==='Mossy boulder'&&p.size[0]>1.31&&verge(x,z)>3.7&&k<.48){
+      p.mesh='Moss slab';scale=.84;
+    }else if(mesh==='Cut bank'&&k<.77){
+      p.mesh=land.zone(x,z)?.id==='greenhollow'?'Sun shelf':'Lichen tor';
+      scale=1.36;
+    }else continue;
+    p.size=p.size.map(s=>s*scale);
+    p.y=land.ground(x,z)-.13*p.size[1];
+  }
   // One pattern for the distant ground pigment and the height and colour
   // of the grass up close. The bends run across the rolling fields.
   function swath(x,z){

@@ -9,6 +9,9 @@ const makePlaces=require('../tools/aldmere/places.js');
 const makeWest=require('../tools/aldmere/west/terrain.js');
 const westernPath=require('../tools/aldmere/west/path.js');
 const westernRoadside=require('../tools/aldmere/west/roadside.js');
+const westernLayout=require('../tools/aldmere/west/field-layout.js');
+const westernFields=require('../tools/aldmere/west/field-sites.js');
+const layoutStore=require('../tools/aldmere/west/placement.js');
 const walkGuide=require('../tools/aldmere/west/walk.js');
 const westernUnderground=require('../tools/aldmere/west/underground.js');
 
@@ -27,7 +30,8 @@ const oldCount=pieces.length;
 const west=makeWest(map,land,anchors,pieces,meta);
 const path=westernPath(map,west);
 const roadside=westernRoadside(map,land,west,path,makeLand.hash);
-const bodies=west.collider(west.placed.concat(roadside.plants));
+const layout=westernLayout(path),fields=westernFields(land,west,layout,roadside);
+const bodies=west.collider(west.placed.concat(roadside.plants),fields);
 const ground=(x,z)=>land.deck(x,z)??bodies.floor(x,z,land.ground(x,z));
 
 test('the game opens the same self-contained western walk from the hall and map',()=>{
@@ -38,12 +42,20 @@ test('the game opens the same self-contained western walk from the hall and map'
   assert.match(game,/if\(this\.westernWalk\?\.open\)return/);
   assert.match(game,/event\.source!==frame\.contentWindow/);
   assert.ok(!page.includes('@@'));
-  for(const name of ['paint','terrain','path','walk','roadside','meadow','foliage','traveller','scenery','underground']){
+  for(const name of ['paint','terrain','path','walk','roadside','meadow','foliage','traveller','scenery','underground','field-layout','field-sites','placement']){
     assert.ok(page.includes(readFileSync(file('tools/aldmere/west/'+name+'.js'),'utf8')),name);
   }
   assert.equal(meta.format,1);
   assert.equal(meta.source,createHash('sha256').update(readFileSync(file('tools/aldmere/west/Western-Route.blend'))).digest('hex'));
   assert.equal(new Set(meta.models).size,84);
+  assert.equal(meta.fieldSource,createHash('sha256').update(readFileSync(file('tools/aldmere/west/Field-Kit.blend'))).digest('hex'));
+  assert.equal(Object.keys(meta.field).length,20);
+  assert.equal(new Set([...meta.models,...Object.keys(meta.field)]).size,104);
+  for(const name of Object.keys(meta.field)){
+    assert.ok(meta.meshes[name]?.t>0,name);
+    assert.ok(!/avatar|npc|hero|monster|villager|bandit|spider|wolf|boar|hag|captive/i.test(name),name);
+    assert.ok(name==='Empty coffer'||fields.parts.some(p=>p.mesh===name)||roadside.plants.some(p=>p.mesh===name),name);
+  }
   assert.equal(west.sites.size,16);
   assert.deepEqual([...west.interiors.keys()].sort(),['gorge','roots','webs']);
   assert.deepEqual(packed.subarray(offset+meta.brush[0],offset+meta.brush[0]+2),Buffer.from([255,216]));
@@ -106,7 +118,7 @@ test('a three-second sprint reaches another tree in most directions across open 
   // Test from each tree, looking ahead in eight directions. Count a tree
   // within 30 degrees, excluding nearby companions from the same clump.
   const reach=4.7*3*3,cosine=Math.cos(Math.PI/6);
-  const trees=west.placed.concat(roadside.plants).filter(p=>west.canopies.has(p.mesh));
+  const trees=west.placed.concat(roadside.plants,fields.parts).filter(p=>!p.covered&&west.canopies.has(p.mesh));
   const bins=new Map(),key=(x,z)=>Math.floor(x/reach)+4096*Math.floor(z/reach);
   for(const p of trees){
     const k=key(p.x,p.z);
@@ -315,4 +327,176 @@ test('both Hollowbank levels, the five den chambers and the root pool are traver
   const pool=under.open('roots');
   reach(pool,[[0,-.8]]);
   assert.ok(pool.height(...pool.start)>pool.height(0,-.8)+1);
+});
+
+test('each field entrance can be reached from its own trail and walked straight into',()=>{
+  const counts={},trails=new Map();
+  assert.equal(fields.sites.size,layout.length);
+  for(const {id,approach:road,trail,mark} of layout){
+    const site=fields.sites.get(id),a=site.approach;
+    assert.equal(fields.preview(fields.record(id)).issue,undefined,id);
+    if(!trails.has(trail))trails.set(trail,[]);
+    trails.get(trail).push(mark);
+    counts[site.node.kind]=(counts[site.node.kind]||0)+1;
+    const pass=(x,z)=>!bodies.blocked(x,z)&&ground(x,z)>land.sea(x,z)&&west.inWest(x,z);
+    assert.ok(pass(a.x,a.z),id);
+    // Walk the ground between each path and the short final approach. A
+    // screened chest may need a detour around a tree or a large boulder.
+    reach({start:[road.x,road.z],valid:(x,z)=>
+      x>Math.min(road.x,a.x)-5&&x<Math.max(road.x,a.x)+5&&
+      z>Math.min(road.z,a.z)-5&&z<Math.max(road.z,a.z)+5&&pass(x,z)},[[a.x,a.z]],.3);
+    const yaw=site.yaw*Math.PI/180;
+    let found=false;
+    for(let d=0;d<4.2;d+=.08){
+      const x=a.x-d*Math.sin(yaw),z=a.z-d*Math.cos(yaw);
+      assert.ok(pass(x,z),id+' obstructed');
+      if(fields.offer(x,z,bodies.blocked)===site){found=true;break;}
+    }
+    assert.ok(found,id+' missing prompt');
+  }
+  assert.deepEqual(counts,{gather:15,mine:10,chest:12,tracks:12});
+  assert.equal(trails.size,8);
+  for(const trail of path.tracks.filter(t=>t.branch))assert.ok(trails.get(trail.name)?.length>=2,trail.name);
+  const marks=trails.get('Western route');
+  assert.equal(marks.length,32);
+  for(let i=1;i<marks.length;i++)assert.ok(marks[i]-marks[i-1]>100,'keep open space between sites');
+});
+
+test('spawn positions with real floor and clearance are data only',()=>{
+  const nodes=fields.sockets(),species={};
+  assert.equal(nodes.length,49);
+  for(const {id,x,y,z,kind,spawns,type,species:who} of nodes){
+    assert.equal(land.ground(x,z),y);
+    if(kind!=='tracks'){assert.equal(spawns,undefined);continue;}
+    species[who]=(species[who]||0)+spawns.length;
+    for(const a of spawns){
+      assert.ok(Number.isFinite(a.yaw)&&a.radius===.72,id);
+      assert.equal(a.y,land.ground(a.x,a.z));
+      for(const b of spawns)if(a!==b)
+        assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=a.radius+b.radius,id+' '+type);
+      for(const r of [0,.36,a.radius])for(let i=0;i<24;i++){
+        const u=a.x+r*Math.sin(i*Math.PI/12),v=a.z+r*Math.cos(i*Math.PI/12);
+        assert.ok(!bodies.blocked(u,v)&&ground(u,v)>land.sea(u,v),id+' '+who);
+      }
+    }
+  }
+  assert.deepEqual(species,{boar:9,bandit:4,spider:12,wolf:9});
+});
+
+test('harvesting removes only the crop, opening changes the lid and every find pays once',()=>{
+  const run=westernFields(land,west,layout,roadside),sockets=run.sockets();
+  const expected=new Map();
+  for(const site of run.sites.values()){
+    const {id,node,items}=site;
+    const initial=items.map(p=>p.mesh);
+    if(node.kind==='gather')for(const p of items.filter(p=>p.state==='take'))
+      assert.ok(!bodies.blocked(p.x,p.z),id+' embedded in stone or timber');
+    if(node.kind==='mine'){
+      const rock=items.find(p=>p.mesh==='Split slate'),ore=items.find(p=>p.mesh==='Copper vein');
+      for(const k of ['x','y','z','yaw','size'])assert.deepEqual(rock[k],ore[k],id);
+    }
+    if(node.kind==='chest')assert.ok(initial.includes('Trail coffer'));
+    for(const [name,n] of node.rewards||[])expected.set(name,(expected.get(name)||0)+n);
+    assert.ok(run.take(site)?.length>0,id);
+    assert.equal(run.take(site),undefined);
+    assert.equal(run.offer(node.x,node.z,()=>false),undefined,id);
+    assert.deepEqual(Array.from(run.pouch),Array.from(expected),id);
+    const remain=run.parts.filter(p=>p.field===site).map(p=>p.mesh);
+    assert.deepEqual(remain,initial.filter((m,i)=>items[i].state!=='take')
+      .map(m=>m==='Trail coffer'?'Empty coffer':m),id);
+  }
+  assert.equal(run.spent.size,49);
+  assert.deepEqual(run.sockets(),sockets);
+  assert.deepEqual(run.changes(),[]);
+  assert.equal(fields.spent.size,0);
+});
+
+test('layout changes move each clearing, its wear and its gameplay coordinates as one',()=>{
+  const store=layoutStore(pieces,west,land,fields);
+  const a=fields.sites.get('first-oak'),site=fields.sites.get('apple-fall');
+  const source=fields.record(site.id),initial=JSON.stringify(fields.sockets());
+  const house=west.placed.find(p=>p.mesh==='Translator');
+  const before=store.original(house);
+  const duplicate={...source,field:'custom-copy',x:a.x-12,z:a.z-15,yaw:0};
+  const solitary={field:'custom-cedar',type:'Terrace cedar',x:a.x+14,z:a.z+2,yaw:94};
+  try{
+    assert.deepEqual(store.changes(),[]);
+    assert.equal(fields.apply(duplicate),true);
+    assert.equal(fields.apply(solitary),true);
+    assert.ok(store.move(house,{...before,yaw:before.yaw+7}));
+    fields.refresh();bodies.refresh();
+    assert.equal(bodies.blocked(solitary.x,solitary.z)?.mesh,solitary.type);
+    const copy=fields.sites.get(duplicate.field);
+    assert.deepEqual(copy.items.map(p=>p.mesh),site.items.map(p=>p.mesh));
+    assert.deepEqual(copy.items.map(p=>p.field===copy),copy.items.map(()=>true));
+    assert.ok(copy.marks.every(mark=>fields.worn.includes(mark)));
+    assert.ok(fields.cover(copy.x,copy.z)>.7);
+    assert.equal(fields.apply({...duplicate,yaw:90}),true);
+    fields.refresh();
+    const turned=fields.sites.get(duplicate.field);
+    for(const [p,q] of [[copy.approach,turned.approach],[copy.node,turned.node],
+      ...copy.spawns.map((p,i)=>[p,turned.spawns[i]]),...copy.items.map((p,i)=>[p,turned.items[i]])]){
+      assert.ok(Math.abs((p.x-copy.x)+(q.z-turned.z))<1e-8);
+      assert.ok(Math.abs((p.z-copy.z)-(q.x-turned.x))<1e-8);
+    }
+    assert.ok(copy.marks.every(mark=>!fields.worn.includes(mark)));
+    assert.equal(fields.apply({field:'cart-cut',removed:true}),true);
+    fields.refresh();
+    assert.equal(fields.sites.has('cart-cut'),false);
+    const changes=JSON.parse(JSON.stringify(store.changes()));
+    assert.equal(changes.length,4);
+    assert.equal(changes.find(v=>v.i!=null).mesh,'Translator');
+    assert.ok(store.load([]));
+    assert.equal(house.yaw,before.yaw);
+    assert.equal(JSON.stringify(fields.sockets()),initial);
+    assert.ok(store.load(changes));
+    assert.deepEqual(store.changes(),changes);
+    for(const bad of [
+      [null],fields.sockets(),[duplicate,duplicate],[{...duplicate,x:NaN}],
+      [{...source,type:'caps'}],[{...source,variant:-1}],[{...source,type:'toString'}],
+      [{...solitary,x:a.x,z:a.z}],[{...duplicate,...path.point(320)}],
+      [{...duplicate,field:'first-oak',removed:false}],[{...solitary,field:'__proto__'}],
+      [{...solitary,x:1e6}],[{...duplicate,x:0,z:0}],[{...changes[0],mesh:'Cedar'}]
+    ]){
+      assert.equal(store.load(bad),false);
+      assert.deepEqual(store.changes(),changes,'import must leave the active layout intact');
+    }
+    // A rearrangement can even exchange two locations in a single import.
+    assert.ok(store.load([{...source,x:a.x,z:a.z,yaw:a.yaw},
+      {...fields.record(a.id),x:site.x,z:site.z,yaw:site.yaw}]));
+    assert.equal(fields.sites.get(a.id).x,site.x);
+  }finally{
+    assert.ok(store.load([]));
+    bodies.refresh();
+    assert.equal(JSON.stringify(fields.sockets()),initial);
+    assert.deepEqual(store.changes(),[]);
+  }
+});
+
+test('all six field arrangements keep the approach, harvest and spawn positions open',()=>{
+  try{
+    for(let variant=0;variant<6;variant++){
+      assert.ok(fields.restore(layout.map(({id})=>({...fields.record(id),variant}))));
+      bodies.refresh();
+      for(const {id,approach:a,items,node,yaw,spawns} of fields.sites.values()){
+        const label=id+' arrangement '+variant;
+        if(node.kind==='gather')for(const p of items.filter(p=>p.state==='take'))
+          assert.ok(!bodies.blocked(p.x,p.z),label+' embedded in stone or timber');
+        for(const p of spawns||[])for(const radius of [0,.36,p.radius])for(let i=0;i<24;i++){
+          const x=p.x+radius*Math.sin(i*Math.PI/12),z=p.z+radius*Math.cos(i*Math.PI/12);
+          assert.ok(!bodies.blocked(x,z),label+' blocked spawn');
+        }
+        let ready=false;
+        for(let d=0;d<4.2;d+=.08){
+          const x=a.x-d*Math.sin(yaw*Math.PI/180),z=a.z-d*Math.cos(yaw*Math.PI/180);
+          assert.ok(!bodies.blocked(x,z),label+' blocked approach');
+          if(fields.offer(x,z,bodies.blocked)?.id===id){ready=true;break;}
+        }
+        assert.ok(ready,label);
+      }
+    }
+  }finally{
+    assert.ok(fields.restore([]));
+    bodies.refresh();
+  }
 });
