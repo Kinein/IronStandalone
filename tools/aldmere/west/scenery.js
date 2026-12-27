@@ -3,6 +3,7 @@
 function westernScenery(T,land,art,west,roadside,hash){
   const outside=new T.Group(),pickable=[],cache=new Map(),dummy=new T.Object3D();
   const meadow=westernMeadow(T,land,roadside,art,hash);
+  const foliage=westernFoliage(T,art,hash);
   outside.add(meadow.group);
   const deg=Math.PI/180,boxes=new Map(),key=(i,j)=>i+j*4096;
   for(const p of roadside.plants){
@@ -18,11 +19,13 @@ function westernScenery(T,land,art,west,roadside,hash){
     return dummy.matrix;
   }
   function object(name,count){
-    const geo=art.load(name);
-    const m=new T.InstancedMesh(geo,art.material(name),count);
+    const leaves=name.startsWith('+');
+    const geo=leaves?foliage.sprays(name.slice(1)):art.load(name);
+    const bark=geo.attributes.uv?foliage.detailed:foliage.crown;
+    const m=new T.InstancedMesh(geo,leaves?foliage.material:geo.userData.canopy?bark:art.material(name),count);
     m.name=name;
     m.receiveShadow=true;
-    m.castShadow=!name.endsWith(' · Lane')&&name[0]!=='^';
+    m.castShadow=!leaves&&!name.endsWith(' · Lane')&&name[0]!=='^';
     return m;
   }
   function still(items){
@@ -42,6 +45,29 @@ function westernScenery(T,land,art,west,roadside,hash){
     // Reserve the detailed Blender plants for groups of flowers and ferns.
     // The continuous layer between them is drawn by westernMeadow.
     if(!west.inWest(x,z)&&![-40,40].some(u=>[-40,40].some(v=>west.inWest(x+u,z+v))))return;
+    // Occasional remains of the hard road bed and the short grass between
+    // wheel marks. The camber of each stone follows the supporting slope.
+    const profile={};
+    for(let i=Math.floor(x)-32;i<=x+32;i++)for(let j=Math.floor(z)-32;j<=z+32;j++){
+      const u=i+hash(i+387,j),v=j+hash(j+149,i);
+      if((u-x)**2+(v-z)**2>980||!west.inWest(u,v))continue;
+      const gap=roadside.verge(u,v,false,profile);
+      if(gap>.14||roadside.clearing(u,v,17)<16||land.deck(u,v)!=null)continue;
+      const edge=profile.edge,centre=gap+edge.width,h=hash(j-23,i+11);
+      const coarse=.5+.24*Math.cos(u*.57+v*.49)+.26*Math.sin(u*.87-v*.23);
+      const y=land.ground(u,v)+.042;
+      if(edge.width>1.5&&centre<.36&&coarse>.52){
+        add({mesh:'Tuft',x:u,y,z:v,yaw:h*360,size:[.34,.19+.27*h,.38],fixed:true});
+      }else if(h<.08+coarse**3*(gap>-.83?.97:.68)){
+        const yaw=hash(i+17,j+56)*Math.PI,c=Math.cos(yaw),s=Math.sin(yaw);
+        const sx=land.ground(u+.5,v)-land.ground(u-.5,v);
+        const sz=land.ground(u,v+.5)-land.ground(u,v-.5);
+        const chips=hash(i,j+777)>.63,scale=.13+(chips?.38:.54)*hash(i-257,j);
+        add({mesh:chips?'Rock chips':'Road stone',x:u,y:y-.009,z:v,yaw:yaw/deg,
+          pitch:-Math.atan(sx*s+sz*c)/deg,roll:Math.atan(sx*c-sz*s)/deg,
+          size:[scale,.36+.48*scale,scale],fixed:true});
+      }
+    }
     const a=Math.floor(x/1.65),b=Math.floor(z/1.65);
     for(let i=a-25;i<=a+25;i++)for(let j=b-25;j<=b+25;j++){
       const u=(i+hash(i,j+13))*1.65,v=(j+hash(j,i+31))*1.65;
@@ -51,14 +77,7 @@ function westernScenery(T,land,art,west,roadside,hash){
       if(r<13.7||land.bank[k]<3||gap< -1.1||land.deck(u,v)!=null||land.coast[k]<14)continue;
       const wild=land.zone(u,v).id==='whisperwood',s=hash(i+357,j-4);
       const bloom=.5+.24*Math.cos(u*.347+v*.232)+.24*Math.sin(v*.457-u*.12);
-      if(gap<-.08){
-        if(h<.24&&d<850){
-          const size=.32+s*.52;
-          add({mesh:s<.58?'Rock chips':'Road stone',x:u,y:land.ground(u,v)+.042,z:v,yaw:360*h,
-            size:[size,.36,size],fixed:true});
-        }
-        continue;
-      }
+      if(gap<-.08)continue;
       let mesh;
       if(gap<.15||s<.055)mesh='Rock chips';
       else if(gap>.65&&bloom>(wild?.63:.81)&&d<529&&h<.33)mesh='Fern';
@@ -134,6 +153,11 @@ function westernScenery(T,land,art,west,roadside,hash){
       }else if(d>225)return;
       if(!byName.has(name))byName.set(name,[]);
       byName.get(name).push(p);
+      if(name[0]!=='^'&&!p.shrub&&(west.canopies.has(p.mesh)||p.mesh==='Elder')&&d<74*p.size[0]){
+        const leaves='+'+name;
+        if(!byName.has(leaves))byName.set(leaves,[]);
+        byName.get(leaves).push(p);
+      }
     }
     const close=west.placed.slice();
     for(const p of west.placed)if(Math.abs(x-p.x)<extent&&Math.abs(z-p.z)<extent)add(p);
@@ -168,7 +192,7 @@ function westernScenery(T,land,art,west,roadside,hash){
       for(let i=0;i<items.length;i++)m.setMatrixAt(i,matrix(items[i]));
       m.instanceMatrix.needsUpdate=true;
       m.computeBoundingSphere();
-      if(items.some(p=>!p.fixed)){
+      if(name[0]!=='+'&&items.some(p=>!p.fixed)){
         m.userData.items=items;
         pickable.push(m);
       }

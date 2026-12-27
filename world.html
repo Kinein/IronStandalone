@@ -56,6 +56,7 @@ body{--gold:#ffda8d;--ink:#11201f;color:#fff4dc;background:#10201f}
 #tools button,#instructions,#guide,#compass,#prompt{background:#10221fde;border:1px solid #efce9159;box-shadow:0 3px 14px #0e1e1929}
 #tools button:hover,#guide button:hover,#prompt:hover{color:#ffe6ad;background:#224039;border-color:var(--gold)}
 #tools{gap:7px}#tools button{min-height:39px;font-size:13px;font-weight:550;padding:8px 13px;border-radius:6px}
+#tools :is(select,a){font-size:13px;padding:9px 11px;max-width:176px;width:auto;min-width:0;border-radius:6px;border-color:#efce9159;color:#ffe4a1;background:#10221fea}
 #guide{position:fixed;bottom:23px;right:23px;display:flex;align-items:center;gap:11px;padding:8px 9px 8px 15px;border-radius:8px}
 #guide small{margin:0 0 2px;font-size:9px;letter-spacing:1.45px}
 #guide strong{font:18px Georgia,serif}
@@ -79,6 +80,7 @@ body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){
   #info small{font-size:9px;letter-spacing:1.4px}
   #where{font-size:11px}
   #tools button{min-height:32px;padding:6px 10px;font-size:12px}
+  #tools :is(select,a){font-size:12px;padding:6px;max-width:34vw}
   #tools{gap:5px}#quiet{display:none}
   #guide{bottom:22px;right:10px;max-width:calc(100vw - 185px);padding:10px;gap:7px;flex-wrap:wrap;justify-content:center}
   #guide strong{font-size:16px}
@@ -103,7 +105,10 @@ body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){
 <canvas id="scene" aria-label="Walkable Aldmere environment"></canvas>
 <div id="shade"></div>
 <section id="info" class="glass"><small id="region">Aldmere</small><h1 id="name"></h1><p id="where"></p></section>
-<header><div class="row" id="tools"><button id="mode" aria-pressed="false" hidden>Place</button><button id="camera" title="Walk or fly · F">Fly</button><button id="map">Map · M</button><button id="quiet" title="Hide controls · Double-click to restore">Hide · H</button><button id="leave" hidden>Return</button></div></header>
+<header><div class="row" id="tools">
+  <a id="playHand" href="index.html#walk" title="Open the campaign and start at the wagon with a saved Hand">Run as Hand</a>
+  <select id="traveller" aria-label="Travelling character" title="Choose your character or press V to switch views" hidden></select>
+  <button id="mode" aria-pressed="false" hidden>Place</button><button id="camera" title="Walk or fly · F">Fly</button><button id="map">Map · M</button><button id="quiet" title="Hide controls · Double-click to restore">Hide · H</button><button id="leave" hidden>Return</button></div></header>
 <div id="restoreHint" hidden>Double-click or press H to show controls</div>
 <div id="edit" class="glass" hidden><small>Scene placement</small><p id="piece">Pick a placed model</p>
 <p>Click the ground to move it. Use [ and ] to rotate. Esc deselects.</p>
@@ -1036,16 +1041,17 @@ function westernRoadside(map,land,west,path,random){
         }
     }
   }
-  function verge(x,z,nameOnly=false){
-    let d=99,name;
+  function verge(x,z,nameOnly=false,profile=null){
+    let d=99,nearest;
     const local=sections.get(code(Math.floor(x/cell),Math.floor(z/cell)));
     if(local)for(const edge of local){
       const dx=x-edge.x,dz=z-edge.z;
       const t=Math.max(0,Math.min(1,(dx*edge.dx+dz*edge.dz)/edge.sq));
       const gap=Math.sqrt((dx-t*edge.dx)**2+(dz-t*edge.dz)**2)-edge.width;
-      if(gap<d){d=gap;name=edge.name;}
+      if(gap<d){d=gap;nearest=edge;}
     }
-    return nameOnly?(d<2.5?name:undefined):d;
+    if(profile)profile.edge=nearest;
+    return nameOnly?(d<2.5?nearest?.name:undefined):d;
   }
   const sites=[...west.sites.values()].filter(a=>a.id!=='bridge0');
   function clearing(x,z,r=60){
@@ -1378,11 +1384,288 @@ function westernMeadow(T,land,country,art,hash){
   return {group,show};
 }
 
+// Leaf sprays sit tangent to the actual crowns in the Blender kit. Near
+// and middle trees share the same sampled positions, including at the LOD
+// boundary. The original trunks, fruit, supports and collision stay intact.
+function westernFoliage(T,art,hash){
+  const {load,time}=art;
+  const atlas=document.createElement('canvas'),g=atlas.getContext('2d');
+  atlas.width=atlas.height=512;
+  // Each quarter holds one short branch with overlapping, folded leaves.
+  for(let k=0;k<4;k++){
+    const u=(k%2)*256,v=(k>>1)*256;
+    g.save();g.beginPath();g.rect(u,v,256,256);g.clip();
+    for(let i=0;i<52;i++){
+      const a=i*2.399+k,r=96*(1-i/52)**.54;
+      const x=u+128+Math.cos(a)*r,y=v+128+Math.sin(a)*r*.92;
+      const length=17+hash(k*73+19,i)*20;
+      const width=length*(k===3?.24:.34+.15*hash(k+91,i));
+      const angle=a+.95*(hash(i,k+308)-.5);
+      const c=Math.cos(angle),s=Math.sin(angle);
+      const value=107+Math.floor(hash(k+77,i)*69+i*1.25);
+      g.setTransform(c,s,-s,c,x-c*length*.46,y-s*length*.46);
+      for(const side of [-1,1]){
+        g.beginPath();g.moveTo(-2,0);
+        g.quadraticCurveTo(length*.29,side*width*1.64,length,0);
+        g.lineTo(length*.57,1.25);g.closePath();
+        const t=value+(side<0?15:-8);
+        g.fillStyle='rgb('+t+','+t+','+(t-9)+')';g.fill();
+      }
+    }
+    g.restore();
+  }
+  const leaves=new T.CanvasTexture(atlas);
+  leaves.anisotropy=4;
+  // Under the outer sprays, lay smaller leaf shadows directly across the
+  // canopy. Wrap the paint at the seams and mip it down into the distance.
+  const paint=document.createElement('canvas'),ink=paint.getContext('2d');
+  paint.width=paint.height=1024;
+  ink.fillStyle='#737373';ink.fillRect(0,0,1024,1024);
+  for(let i=0;i<160;i++){
+    const x=hash(i,29)*1024,y=hash(i,264)*1024,w=98+hash(i,523)*152;
+    const k=i%4;
+    ink.globalAlpha=.5+hash(i,70)*.46;
+    for(const u of [x,x-1024])for(const v of [y,y-1024]){
+      if(u+w>0&&v+w>0)ink.drawImage(atlas,(k%2)*256,(k>>1)*256,256,256,u,v,w,w);
+    }
+  }
+  const tone=new T.CanvasTexture(paint);
+  tone.wrapS=tone.wrapT=T.RepeatWrapping;
+  const crown=new T.MeshLambertMaterial({vertexColors:true});
+  const detailed=new T.MeshLambertMaterial({vertexColors:true,map:art.material('Oak').map});
+  detailed.onBeforeCompile=crown.onBeforeCompile=shader=>{
+    shader.uniforms.leafTone={value:tone};
+    shader.vertexShader='attribute float finish; varying vec3 branch;\n'+shader.vertexShader
+      .replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        if(finish>8.5)objectNormal=normalize(objectNormal+vec3(0.,.51,0.));
+      `).replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        branch=vec3(position.xz+position.y*vec2(.73,-.84),finish);
+      `);
+    shader.fragmentShader='uniform sampler2D leafTone; varying vec3 branch;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float tone=texture2D(leafTone,branch.xy*.157).g;
+        if(branch.z>8.5)diffuseColor.rgb*=.24+1.12*tone;
+      `);
+  };
+  const material=new T.MeshLambertMaterial({map:leaves,side:T.DoubleSide,
+    vertexColors:true,alphaTest:.43,alphaToCoverage:true});
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.seconds=time;
+    shader.vertexShader='uniform float seconds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec3 anchor=(instanceMatrix*vec4(position,1.)).xyz;
+      float breeze=sin(dot(anchor.xz,vec2(.72,.49))+seconds*1.36);
+      transformed.xz+=vec2(.034,.024)*breeze*sin(.95*anchor.y+seconds*.69);
+    `);
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <normal_fragment_begin>','#include <normal_fragment_begin>\nnormal*=faceDirection;')
+      .replace('#include <opaque_fragment>',`
+        outgoingLight+=diffuseColor.rgb*.085;
+        #include <opaque_fragment>`);
+  };
+  const generated=new Map();
+  function sprays(name){
+    if(generated.has(name))return generated.get(name);
+    const mid=name.startsWith('~'),key=mid?name.slice(1):name;
+    const {position,color}=load(key).attributes;
+    const pine=key==='Cedar',birch=key==='Silver birch',old=key==='Elder';
+    const base=old?1.88:pine?.98:birch?1.04:key==='Apple tree'?.96:1.55;
+    const pos=[],rgb=[],normals=[],uv=[],faces=[];
+    const p=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
+    const side=new T.Vector3(),up=new T.Vector3(),normal=new T.Vector3();
+    for(let i=0;i<position.count;i+=3){
+      const r=color.getX(i),green=color.getY(i),blue=color.getZ(i);
+      if(green<r*.87||blue>green*.77)continue;
+      p.fromBufferAttribute(position,i);
+      a.fromBufferAttribute(position,i+1).sub(p);
+      b.fromBufferAttribute(position,i+2).sub(p);
+      n.crossVectors(a,b);
+      const area=n.length()*.5;
+      if(area<.025||hash(i,138)>(mid?1.1:3.72)*area/(base*base))continue;
+      n.normalize();
+      p.addScaledVector(a,.333).addScaledVector(b,.333).addScaledVector(n,base*.119);
+      const angle=hash(i,17)*Math.PI*2;
+      side.set(Math.cos(angle),.64*(hash(i,43)-.5),Math.sin(angle));
+      up.crossVectors(n,side).normalize();side.crossVectors(up,n);
+      normal.copy(n);normal.y=normal.y*.67+.94;normal.normalize();
+      const scale=base*(.42+.32*hash(i,95))*(mid?1.23:1);
+      const sx=(pine?1:hash(i,141)>.5?1:0)*.5,sy=(pine?0:hash(i,334)>.5?.5:0);
+      const first=pos.length/3,lit=.77+.27*hash(i,87);
+      for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+        const u=x*scale,v=y*scale*(pine?.59:.88);
+        pos.push(p.x+side.x*u+up.x*v,p.y+side.y*u+up.y*v,p.z+side.z*u+up.z*v);
+        normals.push(normal.x,normal.y,normal.z);
+        rgb.push((r*.98+green*.18)*lit,green*1.35*lit,blue*1.28*lit);
+        uv.push(sx+.25+x*.247,sy+.25+y*.247);
+      }
+      faces.push(first,first+1,first+2,first,first+2,first+3);
+    }
+    const geometry=new T.BufferGeometry();
+    for(const [id,values] of Object.entries({position:pos,normal:normals,color:rgb,uv}))
+      geometry.setAttribute(id,new T.Float32BufferAttribute(values,id==='uv'?2:3));
+    geometry.setIndex(faces);generated.set(name,geometry);
+    return geometry;
+  }
+  return {sprays,material,crown,detailed};
+}
+
+// The campaign owns the Hand. This scene owns only a disposable view of the
+// rig, so moving on the survey never moves the player on the campaign map.
+function westernRunner(T,scene,player,surface,valid,refresh){
+  const picker=document.getElementById('traveller');
+  let actor=null,selected=-1,last=0,facing,range,phase=0,elapsed=0,speed=0,zoom=4.7;
+  const root=new T.Group();
+  const contact=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying vec2 local;
+      void main(){ local=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader:`varying vec2 local;
+      void main(){ gl_FragColor=vec4(.038,.019,.011,.39*(1.-smoothstep(.01,.96,dot(local,local)))); }`
+  }));
+  scene.add(root,contact);
+  function reset(){
+    facing=undefined;range=undefined;phase=speed=0;
+  }
+  function choose(index){
+    picker.value=String(index);
+    selected=index;
+    if(index>=0){
+      last=index;
+      if(actor?.index!==index)
+        parent.postMessage({type:'aldmere.chooseHand',index},location.protocol==='file:'?'*':location.origin);
+    }
+    reset();refresh();
+  }
+  function mount(index,model){
+    root.traverse(p=>{if(p.geometry){p.geometry.dispose();p.material.dispose();}});
+    root.clear();
+    const bones=model.bones.map(b=>{
+      const joint=new T.Group();
+      joint.name=b.name;
+      joint.position.fromArray(b.rest);
+      return joint;
+    });
+    model.bones.forEach((b,i)=>(bones[b.parent]||root).add(bones[i]));
+    for(const part of model.parts){
+      const shape=new T.BufferGeometry();
+      for(const field of ['position','normal','color'])if(part[field])
+        shape.setAttribute(field,new T.BufferAttribute(part[field],3));
+      if(part.index)shape.setIndex(new T.BufferAttribute(part.index,1));
+      const color=new T.Color().fromArray(part.tint);
+      const material=part.line?new T.LineBasicMaterial({color}):new T.MeshLambertMaterial({
+        color,vertexColors:!!part.color,side:part.side,emissive:0x15111c});
+      const mesh=part.line?new T.Line(shape,material):new T.Mesh(shape,material);
+      mesh.matrix.fromArray(part.matrix);
+      mesh.matrixAutoUpdate=false;
+      mesh.castShadow=!part.line;mesh.receiveShadow=true;
+      (bones[part.bone]||root).add(mesh);
+    }
+    actor={index,model,bones};
+    reset();refresh();
+  }
+  picker.onchange=()=>{choose(Number(picker.value));picker.blur();};
+  if(parent!==window)addEventListener('message',event=>{
+    if(event.source!==parent)return;
+    if(event.origin!==location.origin&&!(location.protocol==='file:'&&event.origin==='null'))return;
+    const data=event.data;
+    if(data?.type==='aldmere.roster'){
+      picker.replaceChildren();
+      data.names.forEach((name,i)=>picker.add(new Option(name,i)));
+      picker.add(new Option('First person',-1));
+      picker.hidden=false;
+      choose(data.current);
+    }else if(data?.type==='aldmere.traveller'&&data.index===selected){
+      if(data.model)mount(data.index,data.model);
+      else choose(-1);
+    }
+  });
+  const a=new T.Quaternion(),b=new T.Quaternion(),c=new T.Quaternion();
+  const hip=new T.Vector3(),offset=new T.Vector3(),point=new T.Vector3();
+  // Interpolate the actual game clips by distance travelled. Use the same
+  // phase through a gait change and blend out when a wall stops movement.
+  function sample(name,t,weight){
+    const {bones,model}=actor,{samples,frames}=model.clips[name];
+    const stride=bones.length*4+3,f=(t%1)*samples,i=Math.floor(f),amount=f-i;
+    let u=i*stride,v=((i+1)%samples)*stride;
+    for(const bone of bones){
+      a.fromArray(frames,u);b.fromArray(frames,v);
+      c.slerpQuaternions(a,b,amount);
+      bone.quaternion.slerp(c,weight);
+      u+=4;v+=4;
+    }
+    offset.fromArray(frames,u).lerp(point.fromArray(frames,v),amount);
+    hip.lerp(offset,weight);
+  }
+  function pose(dt,dx,dz){
+    const {model,bones}=actor;
+    const d=Math.hypot(dx,dz),h=model.scale;
+    if(facing===undefined)facing=player.yaw+Math.PI;
+    if(d>.0001){
+      const turn=Math.atan2(dx,dz)-facing;
+      facing+=Math.atan2(Math.sin(turn),Math.cos(turn))*(1-Math.exp(-dt*17));
+    }
+    root.rotation.y=facing;
+    speed+=(d/Math.max(.001,dt)-speed)*(1-Math.exp(-dt*14));
+    const ramp=(v,start,end)=>T.MathUtils.smoothstep(v,start,end);
+    const stride=ramp(speed,2.6,4.6),fast=ramp(speed,7.6,10.2),moving=ramp(speed,.15,1.3);
+    const cycle=model.clips;
+    const mix=T.MathUtils.lerp;
+    const length=mix(mix(cycle.walk.cycle,cycle.run.cycle,stride),cycle.sprint.cycle,fast);
+    phase=(phase+Math.min(d/(length*h),2.85*dt))%1;
+    elapsed+=dt;
+    sample('idle',elapsed/cycle.idle.cycle,1);
+    if(moving>0){
+      if(stride<1)sample('walk',phase,moving);
+      if(stride>0)sample('run',phase,stride*moving);
+      if(fast>0)sample('sprint',phase,fast);
+    }
+    bones[0].position.fromArray(model.bones[0].rest).addScaledVector(hip,h);
+  }
+  const aim=new T.Vector3(),focus=new T.Vector3();
+  function show(camera,walking,area,y,dt,dx,dz){
+    root.visible=contact.visible=false;
+    if(!walking||!active())return false;
+    const {x,z,yaw,pitch}=player,h=actor.model.scale;
+    root.position.set(x,surface(x,z)+.026,z);
+    pose(dt,dx,dz);
+    // Bring the lens in before the wall at doorways, in caves and under the
+    // old oak. Return smoothly to the requested distance in open country.
+    const tilt=T.MathUtils.clamp(pitch+.24,-.56,1.24);
+    aim.set(Math.sin(yaw)*Math.cos(tilt),Math.sin(tilt),Math.cos(yaw)*Math.cos(tilt));
+    focus.set(x,y+1.35*h,z);
+    let limit=(area?Math.min(3.55,zoom):zoom)*Math.max(.93,h);
+    for(let d=.25;d<=limit+.2;d+=.16){
+      const u=x+aim.x*d,v=z+aim.z*d;
+      if((!valid(u,v,u,v)&&!area?.cameraApron?.(u,v))||surface(u,v)+.27>focus.y+aim.y*d){
+        limit=Math.max(.1,d-.28);break;
+      }
+    }
+    range=range===undefined?limit:Math.min(limit,range+dt*6.8);
+    if(range<1.53*h)return false;
+    root.visible=contact.visible=true;
+    const slopeX=surface(x+.25,z)-surface(x-.25,z),slopeZ=surface(x,z+.25)-surface(x,z-.25);
+    contact.rotation.set(Math.atan(slopeZ*2)-Math.PI/2,0,Math.atan(slopeX*2),'ZXY');
+    contact.scale.set(.97*h,.8*h,1);
+    contact.position.set(x,root.position.y+.038,z);
+    camera.position.copy(focus).addScaledVector(aim,range);
+    camera.lookAt(focus);
+    return true;
+  }
+  function active(){return !!actor&&actor.index===selected;}
+  return {reset,show,active,root,
+    toggle(){if(!picker.hidden)choose(selected===-1?last:-1);},
+    zoom(delta){zoom=T.MathUtils.clamp(zoom*Math.exp(delta*.001),2.75,7.5);refresh();}};
+}
+
 // Instance one copy of each Blender mesh. Near, middle and distant woods
 // share the same roots and collision. Only replace buffers when they grow.
 function westernScenery(T,land,art,west,roadside,hash){
   const outside=new T.Group(),pickable=[],cache=new Map(),dummy=new T.Object3D();
   const meadow=westernMeadow(T,land,roadside,art,hash);
+  const foliage=westernFoliage(T,art,hash);
   outside.add(meadow.group);
   const deg=Math.PI/180,boxes=new Map(),key=(i,j)=>i+j*4096;
   for(const p of roadside.plants){
@@ -1398,11 +1681,13 @@ function westernScenery(T,land,art,west,roadside,hash){
     return dummy.matrix;
   }
   function object(name,count){
-    const geo=art.load(name);
-    const m=new T.InstancedMesh(geo,art.material(name),count);
+    const leaves=name.startsWith('+');
+    const geo=leaves?foliage.sprays(name.slice(1)):art.load(name);
+    const bark=geo.attributes.uv?foliage.detailed:foliage.crown;
+    const m=new T.InstancedMesh(geo,leaves?foliage.material:geo.userData.canopy?bark:art.material(name),count);
     m.name=name;
     m.receiveShadow=true;
-    m.castShadow=!name.endsWith(' · Lane')&&name[0]!=='^';
+    m.castShadow=!leaves&&!name.endsWith(' · Lane')&&name[0]!=='^';
     return m;
   }
   function still(items){
@@ -1422,6 +1707,29 @@ function westernScenery(T,land,art,west,roadside,hash){
     // Reserve the detailed Blender plants for groups of flowers and ferns.
     // The continuous layer between them is drawn by westernMeadow.
     if(!west.inWest(x,z)&&![-40,40].some(u=>[-40,40].some(v=>west.inWest(x+u,z+v))))return;
+    // Occasional remains of the hard road bed and the short grass between
+    // wheel marks. The camber of each stone follows the supporting slope.
+    const profile={};
+    for(let i=Math.floor(x)-32;i<=x+32;i++)for(let j=Math.floor(z)-32;j<=z+32;j++){
+      const u=i+hash(i+387,j),v=j+hash(j+149,i);
+      if((u-x)**2+(v-z)**2>980||!west.inWest(u,v))continue;
+      const gap=roadside.verge(u,v,false,profile);
+      if(gap>.14||roadside.clearing(u,v,17)<16||land.deck(u,v)!=null)continue;
+      const edge=profile.edge,centre=gap+edge.width,h=hash(j-23,i+11);
+      const coarse=.5+.24*Math.cos(u*.57+v*.49)+.26*Math.sin(u*.87-v*.23);
+      const y=land.ground(u,v)+.042;
+      if(edge.width>1.5&&centre<.36&&coarse>.52){
+        add({mesh:'Tuft',x:u,y,z:v,yaw:h*360,size:[.34,.19+.27*h,.38],fixed:true});
+      }else if(h<.08+coarse**3*(gap>-.83?.97:.68)){
+        const yaw=hash(i+17,j+56)*Math.PI,c=Math.cos(yaw),s=Math.sin(yaw);
+        const sx=land.ground(u+.5,v)-land.ground(u-.5,v);
+        const sz=land.ground(u,v+.5)-land.ground(u,v-.5);
+        const chips=hash(i,j+777)>.63,scale=.13+(chips?.38:.54)*hash(i-257,j);
+        add({mesh:chips?'Rock chips':'Road stone',x:u,y:y-.009,z:v,yaw:yaw/deg,
+          pitch:-Math.atan(sx*s+sz*c)/deg,roll:Math.atan(sx*c-sz*s)/deg,
+          size:[scale,.36+.48*scale,scale],fixed:true});
+      }
+    }
     const a=Math.floor(x/1.65),b=Math.floor(z/1.65);
     for(let i=a-25;i<=a+25;i++)for(let j=b-25;j<=b+25;j++){
       const u=(i+hash(i,j+13))*1.65,v=(j+hash(j,i+31))*1.65;
@@ -1431,14 +1739,7 @@ function westernScenery(T,land,art,west,roadside,hash){
       if(r<13.7||land.bank[k]<3||gap< -1.1||land.deck(u,v)!=null||land.coast[k]<14)continue;
       const wild=land.zone(u,v).id==='whisperwood',s=hash(i+357,j-4);
       const bloom=.5+.24*Math.cos(u*.347+v*.232)+.24*Math.sin(v*.457-u*.12);
-      if(gap<-.08){
-        if(h<.24&&d<850){
-          const size=.32+s*.52;
-          add({mesh:s<.58?'Rock chips':'Road stone',x:u,y:land.ground(u,v)+.042,z:v,yaw:360*h,
-            size:[size,.36,size],fixed:true});
-        }
-        continue;
-      }
+      if(gap<-.08)continue;
       let mesh;
       if(gap<.15||s<.055)mesh='Rock chips';
       else if(gap>.65&&bloom>(wild?.63:.81)&&d<529&&h<.33)mesh='Fern';
@@ -1514,6 +1815,11 @@ function westernScenery(T,land,art,west,roadside,hash){
       }else if(d>225)return;
       if(!byName.has(name))byName.set(name,[]);
       byName.get(name).push(p);
+      if(name[0]!=='^'&&!p.shrub&&(west.canopies.has(p.mesh)||p.mesh==='Elder')&&d<74*p.size[0]){
+        const leaves='+'+name;
+        if(!byName.has(leaves))byName.set(leaves,[]);
+        byName.get(leaves).push(p);
+      }
     }
     const close=west.placed.slice();
     for(const p of west.placed)if(Math.abs(x-p.x)<extent&&Math.abs(z-p.z)<extent)add(p);
@@ -1548,7 +1854,7 @@ function westernScenery(T,land,art,west,roadside,hash){
       for(let i=0;i<items.length;i++)m.setMatrixAt(i,matrix(items[i]));
       m.instanceMatrix.needsUpdate=true;
       m.computeBoundingSphere();
-      if(items.some(p=>!p.fixed)){
+      if(name[0]!=='+'&&items.some(p=>!p.fixed)){
         m.userData.items=items;
         pickable.push(m);
       }
@@ -1701,6 +2007,7 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     const paint=new Uint8Array(packed,start+m.c,m.t*(m.uniform?3:9));
     const variety=m.mat==null?null:new Uint8Array(packed,start+m.mat,m.t);
     const pos=new Float32Array(9*m.t),rgb=new Float32Array(9*m.t),surface=new Uint8Array(3*m.t);
+    const tree=/^[~^]?(Oak|Apple tree|Silver birch|Woodland oak|Cedar|Elder)$/.test(name);
     for(let i=0;i<faces.length;i++){
       const v=faces[i]*3,base=3*i,f=(i/3)|0,c=m.uniform?f*3:base;
       for(let j=0;j<3;j++){
@@ -1708,8 +2015,29 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
         rgb[base+j]=linear[paint[c+j]];
       }
       if(variety)surface[i]=variety[f];
+      // Cool the shadows at the bottom of each crown. Preserve the warm
+      // green of new growth on top and the silver bark of the birches.
+      if(tree&&rgb[base+1]>rgb[base]*.87&&rgb[base+2]<rgb[base+1]*.77){
+        surface[i]=9;
+        const height=(pos[base+1]-m.lo[1])/m.width[1];
+        rgb[base]*=.39+.46*height;
+        rgb[base+1]*=.83+.27*height;
+        rgb[base+2]=rgb[base+2]*1.12+.053*rgb[base+1];
+      }
     }
     const geometry=new T.BufferGeometry();
+    geometry.userData.canopy=tree;
+    // The hand-laid village lanes don't carry a road profile. Mark only
+    // exposed edges of their original indexed mesh before expanding faces.
+    if(name.endsWith(' · Lane')){
+      const edges=new Set(),rim=new Uint8Array(m.n);
+      for(let f=0;f<faces.length;f+=3)for(let k=0;k<3;k++){
+        const a=faces[f+k],b=faces[f+(k+1)%3],pair=Math.min(a,b)*65536+Math.max(a,b);
+        if(!edges.delete(pair))edges.add(pair);
+      }
+      for(const pair of edges)rim[Math.floor(pair/65536)]=rim[pair%65536]=1;
+      geometry.setAttribute('rim',new T.BufferAttribute(Float32Array.from(faces,i=>rim[i]),1));
+    }
     geometry.setAttribute('position',new T.BufferAttribute(pos,3));
     geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
     geometry.setAttribute('finish',new T.BufferAttribute(surface,1));
@@ -1796,6 +2124,46 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
         }
         #include <opaque_fragment>`);
   };
+  // A seamless patch of embedded gravel. The darker lower plane gives each
+  // chipped stone a lip without adding thousands of colliders to the road.
+  function roadBed(){
+    const sheet=document.createElement('canvas'),g=sheet.getContext('2d');
+    sheet.width=sheet.height=1024;
+    g.fillStyle='#808080';g.fillRect(0,0,1024,1024);
+    for(let i=0;i<5800;i++){
+      const pebble=i>=4580,fleck=i<3500;
+      const x=hash(i,8)*1024,y=hash(271,i)*1024;
+      const r=fleck?1+hash(i,11)*3:pebble?1.8+Math.pow(hash(i,435),4)*13:3+hash(i,216)*24;
+      const turn=hash(i,73)*Math.PI,c=Math.cos(turn),s=Math.sin(turn);
+      const h=pebble?.41+hash(89,i)*.41:.13+hash(i,43)*.49;
+      const path=new Path2D();
+      for(let j=0;j<7;j++){
+        const a=j*6.283/7,w=r*(.67+hash(i,j+177)*.46);
+        path.lineTo(w*Math.cos(a),w*Math.sin(a)*h);
+      }
+      path.closePath();
+      const shade=hash(i,91);
+      for(const u of [x,x<512?x+1024:x-1024])for(const v of [y,y<512?y+1024:y-1024]){
+        if(u< -34||u>1058||v< -34||v>1058)continue;
+        if(pebble){
+          g.setTransform(c,s,-s,c,u+r*.09,v+r*.22);
+          g.fillStyle='#4e4541';g.fill(path);
+          g.setTransform(c,s,-s,c,u,v);
+          g.fillStyle=shade<.43?'#726d6b':shade<.76?'#a69986':'#bdb3a2';g.fill(path);
+          g.setTransform(c*.81,s*.81,-s*.75,c*.75,u-r*.09,v-r*.16);
+          g.fillStyle='#fff0d73e';g.fill(path);
+        }else{
+          g.setTransform(c,s,-s,c,u,v);
+          g.fillStyle=shade<.5?'#5e525024':'#bfbaa423';g.fill(path);
+        }
+      }
+    }
+    const tex=new T.CanvasTexture(sheet);
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  }
+  const gravel=roadBed();
   function groundPaint(kind){
     const onRoad=kind==='road',lane=kind==='lane';
     const mat=new T.MeshLambertMaterial({vertexColors:true,side:onRoad?T.DoubleSide:T.FrontSide,
@@ -1803,18 +2171,20 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     mat.customProgramCacheKey=()=>kind;
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{turf:{value:ground},woods,west,contact:{value:shadow},centre:{value:centre}});
-      const profile=onRoad?'varying vec4 ribbon;':'';
+      if(onRoad||lane)shader.uniforms.gravel={value:gravel};
+      const profile=onRoad?'varying vec4 ribbon;':lane?'varying float laneRim;':'';
       shader.vertexShader=profile+'varying vec3 field;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        ${onRoad?'ribbon=roadProfile;':''}
+        ${onRoad?'ribbon=roadProfile;':lane?'laneRim=rim;':''}
         vec4 fieldVertex=vec4(position,1.);
         #ifdef USE_INSTANCING
           fieldVertex=instanceMatrix*fieldVertex;
         #endif
         field=(modelMatrix*fieldVertex).xyz;`);
       if(onRoad)shader.vertexShader='attribute vec4 roadProfile;\n'+shader.vertexShader;
+      if(lane)shader.vertexShader='attribute float rim;\n'+shader.vertexShader;
       shader.fragmentShader=profile+`
-        uniform sampler2D turf,contact;
+        uniform sampler2D turf,contact,gravel;
         uniform vec2 centre;
         uniform float woods,west;
         varying vec3 field;
@@ -1841,8 +2211,15 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
           float dapple=sin(uv.x*1.36+uv.y*.97)*cos(uv.y*.65)+.65*cos(uv.y*2.39-uv.x*.77);
           float dry=splotch(uv*.11);
           ${onRoad||lane?`
-            vec3 soil=paintPatch(uv*.441,vec2(0.));
-            diffuseColor.rgb*=mix(vec3(1.),.563+soil*1.73+vec3(.063,.036,.014)*dapple,${lane?'1.':'west'});
+            vec3 soil=paintPatch(uv*.323,vec2(0.));
+            float scuff=splotch(uv*1.52);
+            float grain=splotch(uv*7.4);
+            vec2 gravelUV=uv*mat2(.912,.41,-.41,.912)*.142;
+            vec3 stone=texture2D(gravel,gravelUV).rgb;
+            vec3 fines=texture2D(gravel,uv*.306).rgb;
+            vec3 dirt=(.63+soil*1.11)*(.69+.26*dry+.22*scuff+.16*grain);
+            dirt*=vec3(.88,.96,1.08)*(1.+(fines-.5)*.84+(stone-.5)*(.85+.91*scuff));
+            diffuseColor.rgb*=mix(vec3(1.),dirt,${lane?'1.':'west'});
           `:`
             vec3 grass=paintPatch(uv*.357,vec2(.5,0.));
             vec3 soil=tile(uv*.346,vec2(0.));
@@ -1851,18 +2228,29 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
             diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.48,.72,.68),vec3(1.18,1.,.86),
               smoothstep(.16,.91,dry*.56+splotch(uv*.047)*.53)),west);
           `}
+          ${lane?`
+            float margin=laneRim+.66*(grain-.5)+.46*(scuff-.5);
+            if(margin>.79)discard;
+            diffuseColor.rgb*=mix(vec3(.94,.93,.91),vec3(.39,.66,.29),smoothstep(.1,.94,margin));
+          `:''}
           ${onRoad?`
             // Wheel ruts are measured in metres so they stay narrow on a
             // broad road. A footpath has a single worn strip instead.
-            float scuff=splotch(uv*1.54);
-            float across=abs(ribbon.x+.091*sin(.53*ribbon.z)+.094*(scuff-.5));
-            float wheels=1.-smoothstep(.041,.187,abs(across-.886));
-            float wear=(1.-smoothstep(.09,.64,across))*ribbon.y;
-            float marks=mix(wheels,wear,ribbon.y)*(.24+.76*scuff)*(.33+.67*dry);
-            float edge=smoothstep(.57,.98,abs(ribbon.w)+.21*(scuff-.5)+.185*(dry-.5));
-            float gravel=smoothstep(.62,.85,splotch(uv*5.72))*smoothstep(.42,.81,scuff);
-            diffuseColor.rgb*=mix(vec3(1.),vec3(.83,.91,.93)*(.87+dry*.246-.41*marks-.38*edge)+gravel*.34,west);
-            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.188,.239,.062),west*edge*smoothstep(.55,.88,scuff)*.41);
+            float lateral=ribbon.x+.077*sin(.58*ribbon.z)+.19*(dry-.5)+.067*(scuff-.5);
+            float across=abs(lateral);
+            float rut=across-.81+.037*sin(.95*ribbon.z+3.*lateral)+.049*(grain-.5);
+            float wheels=(1.-smoothstep(.03,.159,abs(rut)))*(1.-ribbon.y);
+            float lip=(1.-smoothstep(.01,.08,abs(rut-.148)))*(1.-ribbon.y);
+            float wear=1.-smoothstep(.09,.76,mix(abs(rut),across,ribbon.y));
+            float ridge=1.-smoothstep(.05,.69,across);
+            float ragged=abs(ribbon.w)+.24*(scuff-.5)+.27*(grain-.5)+.24*(dry-.5);
+            float edge=smoothstep(.52,.97,ragged);
+            float groove=smoothstep(.22,.74,.51*scuff+.3*dry+.19*grain);
+            float dust=.79+.32*wear+(.22*lip-.51*wheels)*(.19+.83*groove);
+            float moss=clamp(edge*.91+ridge*(1.-ribbon.y)*smoothstep(.36,.75,scuff*.53+dry*.47)*.91,0.,1.);
+            vec3 verge=mix(vec3(.39,.61,.17),vec3(.26,.64,.31),woods);
+            diffuseColor.rgb*=mix(vec3(1.),dust*mix(vec3(1.),verge,moss),west);
+            if(west>.5 && ragged>.941)discard;
           `:''}
           vec2 offset=(uv-centre)/128.;
           float shaded=texture2D(contact,offset+.5).r;
@@ -2019,9 +2407,11 @@ function westernUnderground(T,west,scenery,box,hash){
     lamp(group,-1.45,-2.24,2.11,0x5cf5ff,128,18);
     const high=west.collider(list.filter(p=>p.y>=3.12&&p.y<4));
     areas.hollowbank={group,exit:'dry',start:[-4.92,-26.4,-Math.PI,.05],height:()=>3.182,
+      cameraApron:(x,z)=>Math.abs(x+4.937)<1.43&&z<=-27.18&&z> -28.98,
       valid:(x,z)=>Math.abs(x+4.937)<1.552&&z>-27.18&&z<9.36&&!high.blocked(x,z),
       label:(_,z)=>z>4?'Medicine cache':z< -17?'Dry Mouth':'Upper trestle'};
     areas.sluice={group,exit:'spring',start:[6.23,7.37,.35,.01],
+      cameraApron:(x,z)=>z>=9.37&&z<11.1&&x>5.66&&x<8.439,
       height:(x,z)=>channel(z),
       valid:(x,z)=>z<9.37&&(
         z>1.31&&x>5.66&&x<8.439 ||
@@ -2044,6 +2434,7 @@ function westernUnderground(T,west,scenery,box,hash){
     lamp(group,.29,3.6,.38,0x81efff,118,12);
     lamp(group,.34,2.4,4.56,0xffc77d,57,9);
     areas.roots={group,exit:'oak',start:[.412,6.279,.044,.286],
+      cameraApron:(x,z)=>Math.abs(x-.399)<1&&z>=6.77&&z<9.91,
       valid:(x,z)=>Math.abs(x-.399)<1.034&&z<6.77&&z>.946||Math.hypot(x,z+.962)<3.632,
       height:(x,z)=>z>2.59?.057+Math.max(0,Math.min(6,Math.round((z-2.857)/.586)))*.181:
         Math.max(-.1,-.28*(1-Math.min(1,Math.hypot(x,z+.962)/3.61))),
@@ -2162,6 +2553,7 @@ const rad=Math.PI/180;
 let cave=false,walking=false,editing=false,dirty=true,selected=null,near=[],pickable=[],action=null;
 let area=null;
 const guide=walkGuide(route,player,valid);
+const runner=westernRunner(T,scene,player,surface,valid,()=>{dirty=true;});
 let lastX=1e5,lastZ=1e5;
 function batch(parent,items,pick=false){
   const groups=new Map();
@@ -2401,7 +2793,7 @@ function travel(id,write=true,position=null){
     if(id.startsWith('bridge'))Object.assign(player,{yaw:Math.PI*.36-map.bridges[+id.slice(6)].angle,pitch:.44,dist:115});
   }
   if(!cave){streamTiles();streamScenery(true);scenery.show(player,walking?0:player.dist,true);}
-  cameraHeight=null;
+  runner.reset();cameraHeight=null;
   $('target').value=id;
   if(write)history.replaceState(null,'','#'+id);
 }
@@ -2445,7 +2837,7 @@ function toggleCamera(){
     }
   }
   walking=!walking;player.pitch=walking?.04:.51;
-  cameraHeight=null;
+  runner.reset();cameraHeight=null;
   if(editing)editMode();
 }
 const temperatures={
@@ -2561,6 +2953,7 @@ $('quiet').onclick=e=>{
   if(!$('restoreHint').hidden)hintTimer=setTimeout(()=>$('restoreHint').hidden=true,2100);
 };
 if(parent!==window){
+  $('playHand').hidden=true;
   $('leave').hidden=false;
   $('leave').onclick=()=>parent.postMessage('aldmere.closeWalk','*');
 }
@@ -2568,6 +2961,7 @@ const keys=new Set();
 let cameraHeight=null;
 function frame(now){
   const dt=Math.min(.09,(now-(frame.last||now))/1000);frame.last=now;
+  const beforeX=player.x,beforeZ=player.z;
   const key=k=>+keys.has(k);
   const f=key('KeyW')-key('KeyS'),s=key('KeyD')-key('KeyA');
   const sprint=key('ShiftLeft')||key('ShiftRight');
@@ -2591,7 +2985,7 @@ function frame(now){
     }
     if(guide.update(dt,sprint))dirty=true;
   }
-  if(dirty||!dialog.open&&!document.hidden&&now-(frame.draw||0)>100){
+  if(dirty||!dialog.open&&!document.hidden&&(walking&&runner.active()||now-(frame.draw||0)>100)){
     frame.draw=now;
     if(!cave){streamTiles();streamScenery();scenery.show(player,walking?0:player.dist);}
     const {x,z,yaw,pitch,dist}=player;
@@ -2601,9 +2995,10 @@ function frame(now){
     const y=cameraHeight+(walking?1.7:2.2);
     const focus=new T.Vector3(x,y,z);
     const aim=new T.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
-    if(walking){
+    const following=runner.show(camera,walking,area,cameraHeight,dt,x-beforeX,z-beforeZ);
+    if(walking&&!following){
       camera.position.copy(focus);camera.lookAt(focus.clone().sub(aim));
-    }else{
+    }else if(!walking){
       let range=dist;
       if(cave){
         for(let i=1;i<dist;i+=.3)if(!area.valid(x+aim.x*i,z+aim.z*i)||aim.y*i>3.1){
@@ -2821,6 +3216,7 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=()=>drag=null;
 canvas.onwheel=e=>{
   e.preventDefault();
+  if(walking&&runner.active())return runner.zoom(e.deltaY);
   if(walking)toggleCamera();
   player.dist=clamp(player.dist*Math.exp(e.deltaY*.0012),4,cave?34:720);dirty=true;
 };
@@ -2829,12 +3225,13 @@ for(const el of document.querySelectorAll('[data-key]')){
   el.onlostpointercapture=()=>keys.delete(el.dataset.key);
 }
 addEventListener('keydown',e=>{
-  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.metaKey||e.ctrlKey||e.altKey||e.target===$('traveller'))return;
   if(e.code==='KeyM'&&!e.repeat)return toggleAtlas();
   if(dialog.open)return;
   keys.add(e.code);dirty=true;
   if(e.repeat)return;
   if(e.code==='KeyF')toggleCamera();
+  if(e.code==='KeyV')runner.toggle();
   if(e.code==='KeyR')follow();
   if(e.code==='KeyH')$('quiet').click();
   if(e.code==='Escape'){

@@ -1,8 +1,8 @@
 # Aldmere environment
 
-Choose **Walk from wagon** in [Window Hall or the game map](../../index.html). The campaign pauses until you choose **Return**. The walk has no player model, creatures, NPCs, combat or quest state. It leaves the campaign save alone.
+Choose **Walk from wagon** in Window Hall or the game map, or [run from the wagon with your character](../../index.html#walk). The map starts with your active Hand. From the hall, choose a living Hand from your roster. If you haven't recruited one yet, you can explore as the Operator. The walk uses the character and equipment from the game in this browser. The campaign pauses until you choose **Return**. Exploring leaves your save and campaign position alone. There are no NPCs, creatures, combat or active quests on this route.
 
-[Start at the wagon](../../world.html#wagon) also works on its own, including offline in a modern WebGL 2 browser. The planner’s **3D** links use the same island. Greenhollow, Silkwood and Deepwood use the [western Blender scenery](west/README.md). The other 35 regions retain their blockouts.
+[Start at the wagon](../../world.html#wagon) also works on its own, including offline in a modern WebGL 2 browser. The standalone island starts in first person. **Run as Hand** opens the game at the wagon. The planner’s **3D** links use the same island. Greenhollow, Silkwood and Deepwood use the [western Blender scenery](west/README.md). The other 35 regions retain their blockouts.
 
 ## Explore
 
@@ -12,6 +12,7 @@ The gold line on the map runs about 7.8 km. Follow the wagon track east to [Brac
 | --- | --- |
 | **WASD** or touch arrows | Move on foot. Hold **Shift** or **Run** to go faster. |
 | Drag or arrow keys | Look around. |
+| **V** or the character menu | In the game, toggle first person or choose a saved character. Scroll to adjust the chase camera. |
 | **R** or **Follow** | Walk along the route to the next stop. Press again to pause or continue. Steering with WASD immediately takes over. When away from the route, follow the pointer back to the road. |
 | **M** | View the route, dashed side trails and your heading. Pick a destination or click a point on the map to travel. **Whole island** shows all 38 regions. |
 | **E** or the action prompt | Enter a cave, operate the sluice, descend between the roots or return outside. |
@@ -36,7 +37,7 @@ Ground cover, terrain, roads, bridge spans and cave sets stay fixed. Moving a pr
 - [build.cjs](build.cjs) reads the planner’s resolved Draft 7 through the same survey entry point as the planner tests. It packages Three.js 0.170.0, the survey, geometry and runtime into the offline HTML, along with the existing Field Walks ground and sky studies. The existing HTML supplies the pinned engine and western geometry on an offline rebuild. For a fresh build without the HTML, install the pinned dependency with `npm install --prefix tools/aldmere --ignore-scripts` and run the Blender export below.
 - [land.js](land.js) interpolates survey coordinates in metres, X east and Z south, on a 10 m terrain grid. Y is elevation. [places.js](places.js) supplies the original pivots. [terrain.js](west/terrain.js) aligns the western placements, masks and thresholds. [path.js](west/path.js) defines the route, side trails and stops. [walk.js](west/walk.js) follows them using the same collision checks as free movement.
 - [roadside.js](west/roadside.js) fills gaps between the surveyed trees with small groves, mossy outcrops, brush and occasional split rails. The spacing allows for a three-second run of about 42 m on open ground. [meadow.js](west/meadow.js) streams grass around the walking camera. Grass and terrain share the same colour bands so you can see the fields from a distance.
-- [paint.js](west/paint.js) and [scenery.js](west/scenery.js) handle the meshes, surface finishes and detail levels. [underground.js](west/underground.js) connects the interior sets. [view.js](view.js) handles streaming terrain, lighting, the first-person camera, atlas, controls and placement.
+- [paint.js](west/paint.js) and [scenery.js](west/scenery.js) handle the road surfaces, meshes and detail levels. [foliage.js](west/foliage.js) adds leaves to the authored tree crowns. [underground.js](west/underground.js) connects the interior sets. [traveller.js](west/traveller.js) renders the selected character and handles the chase camera. [view.js](view.js) handles streaming terrain, lighting, the first-person camera, atlas, controls and placement.
 
 For changes to the runtime or planner, rebuild and test from the repository root with Node 22 or newer.
 

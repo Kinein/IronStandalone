@@ -124,9 +124,11 @@ function westernUnderground(T,west,scenery,box,hash){
     lamp(group,-1.45,-2.24,2.11,0x5cf5ff,128,18);
     const high=west.collider(list.filter(p=>p.y>=3.12&&p.y<4));
     areas.hollowbank={group,exit:'dry',start:[-4.92,-26.4,-Math.PI,.05],height:()=>3.182,
+      cameraApron:(x,z)=>Math.abs(x+4.937)<1.43&&z<=-27.18&&z> -28.98,
       valid:(x,z)=>Math.abs(x+4.937)<1.552&&z>-27.18&&z<9.36&&!high.blocked(x,z),
       label:(_,z)=>z>4?'Medicine cache':z< -17?'Dry Mouth':'Upper trestle'};
     areas.sluice={group,exit:'spring',start:[6.23,7.37,.35,.01],
+      cameraApron:(x,z)=>z>=9.37&&z<11.1&&x>5.66&&x<8.439,
       height:(x,z)=>channel(z),
       valid:(x,z)=>z<9.37&&(
         z>1.31&&x>5.66&&x<8.439 ||
@@ -149,6 +151,7 @@ function westernUnderground(T,west,scenery,box,hash){
     lamp(group,.29,3.6,.38,0x81efff,118,12);
     lamp(group,.34,2.4,4.56,0xffc77d,57,9);
     areas.roots={group,exit:'oak',start:[.412,6.279,.044,.286],
+      cameraApron:(x,z)=>Math.abs(x-.399)<1&&z>=6.77&&z<9.91,
       valid:(x,z)=>Math.abs(x-.399)<1.034&&z<6.77&&z>.946||Math.hypot(x,z+.962)<3.632,
       height:(x,z)=>z>2.59?.057+Math.max(0,Math.min(6,Math.round((z-2.857)/.586)))*.181:
         Math.max(-.1,-.28*(1-Math.min(1,Math.hypot(x,z+.962)/3.61))),

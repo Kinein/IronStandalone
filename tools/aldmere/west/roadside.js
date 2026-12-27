@@ -19,16 +19,17 @@ function westernRoadside(map,land,west,path,random){
         }
     }
   }
-  function verge(x,z,nameOnly=false){
-    let d=99,name;
+  function verge(x,z,nameOnly=false,profile=null){
+    let d=99,nearest;
     const local=sections.get(code(Math.floor(x/cell),Math.floor(z/cell)));
     if(local)for(const edge of local){
       const dx=x-edge.x,dz=z-edge.z;
       const t=Math.max(0,Math.min(1,(dx*edge.dx+dz*edge.dz)/edge.sq));
       const gap=Math.sqrt((dx-t*edge.dx)**2+(dz-t*edge.dz)**2)-edge.width;
-      if(gap<d){d=gap;name=edge.name;}
+      if(gap<d){d=gap;nearest=edge;}
     }
-    return nameOnly?(d<2.5?name:undefined):d;
+    if(profile)profile.edge=nearest;
+    return nameOnly?(d<2.5?nearest?.name:undefined):d;
   }
   const sites=[...west.sites.values()].filter(a=>a.id!=='bridge0');
   function clearing(x,z,r=60){

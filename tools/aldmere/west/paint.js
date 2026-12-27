@@ -26,6 +26,7 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     const paint=new Uint8Array(packed,start+m.c,m.t*(m.uniform?3:9));
     const variety=m.mat==null?null:new Uint8Array(packed,start+m.mat,m.t);
     const pos=new Float32Array(9*m.t),rgb=new Float32Array(9*m.t),surface=new Uint8Array(3*m.t);
+    const tree=/^[~^]?(Oak|Apple tree|Silver birch|Woodland oak|Cedar|Elder)$/.test(name);
     for(let i=0;i<faces.length;i++){
       const v=faces[i]*3,base=3*i,f=(i/3)|0,c=m.uniform?f*3:base;
       for(let j=0;j<3;j++){
@@ -33,8 +34,29 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
         rgb[base+j]=linear[paint[c+j]];
       }
       if(variety)surface[i]=variety[f];
+      // Cool the shadows at the bottom of each crown. Preserve the warm
+      // green of new growth on top and the silver bark of the birches.
+      if(tree&&rgb[base+1]>rgb[base]*.87&&rgb[base+2]<rgb[base+1]*.77){
+        surface[i]=9;
+        const height=(pos[base+1]-m.lo[1])/m.width[1];
+        rgb[base]*=.39+.46*height;
+        rgb[base+1]*=.83+.27*height;
+        rgb[base+2]=rgb[base+2]*1.12+.053*rgb[base+1];
+      }
     }
     const geometry=new T.BufferGeometry();
+    geometry.userData.canopy=tree;
+    // The hand-laid village lanes don't carry a road profile. Mark only
+    // exposed edges of their original indexed mesh before expanding faces.
+    if(name.endsWith(' · Lane')){
+      const edges=new Set(),rim=new Uint8Array(m.n);
+      for(let f=0;f<faces.length;f+=3)for(let k=0;k<3;k++){
+        const a=faces[f+k],b=faces[f+(k+1)%3],pair=Math.min(a,b)*65536+Math.max(a,b);
+        if(!edges.delete(pair))edges.add(pair);
+      }
+      for(const pair of edges)rim[Math.floor(pair/65536)]=rim[pair%65536]=1;
+      geometry.setAttribute('rim',new T.BufferAttribute(Float32Array.from(faces,i=>rim[i]),1));
+    }
     geometry.setAttribute('position',new T.BufferAttribute(pos,3));
     geometry.setAttribute('color',new T.BufferAttribute(rgb,3));
     geometry.setAttribute('finish',new T.BufferAttribute(surface,1));
@@ -121,6 +143,46 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
         }
         #include <opaque_fragment>`);
   };
+  // A seamless patch of embedded gravel. The darker lower plane gives each
+  // chipped stone a lip without adding thousands of colliders to the road.
+  function roadBed(){
+    const sheet=document.createElement('canvas'),g=sheet.getContext('2d');
+    sheet.width=sheet.height=1024;
+    g.fillStyle='#808080';g.fillRect(0,0,1024,1024);
+    for(let i=0;i<5800;i++){
+      const pebble=i>=4580,fleck=i<3500;
+      const x=hash(i,8)*1024,y=hash(271,i)*1024;
+      const r=fleck?1+hash(i,11)*3:pebble?1.8+Math.pow(hash(i,435),4)*13:3+hash(i,216)*24;
+      const turn=hash(i,73)*Math.PI,c=Math.cos(turn),s=Math.sin(turn);
+      const h=pebble?.41+hash(89,i)*.41:.13+hash(i,43)*.49;
+      const path=new Path2D();
+      for(let j=0;j<7;j++){
+        const a=j*6.283/7,w=r*(.67+hash(i,j+177)*.46);
+        path.lineTo(w*Math.cos(a),w*Math.sin(a)*h);
+      }
+      path.closePath();
+      const shade=hash(i,91);
+      for(const u of [x,x<512?x+1024:x-1024])for(const v of [y,y<512?y+1024:y-1024]){
+        if(u< -34||u>1058||v< -34||v>1058)continue;
+        if(pebble){
+          g.setTransform(c,s,-s,c,u+r*.09,v+r*.22);
+          g.fillStyle='#4e4541';g.fill(path);
+          g.setTransform(c,s,-s,c,u,v);
+          g.fillStyle=shade<.43?'#726d6b':shade<.76?'#a69986':'#bdb3a2';g.fill(path);
+          g.setTransform(c*.81,s*.81,-s*.75,c*.75,u-r*.09,v-r*.16);
+          g.fillStyle='#fff0d73e';g.fill(path);
+        }else{
+          g.setTransform(c,s,-s,c,u,v);
+          g.fillStyle=shade<.5?'#5e525024':'#bfbaa423';g.fill(path);
+        }
+      }
+    }
+    const tex=new T.CanvasTexture(sheet);
+    tex.wrapS=tex.wrapT=T.RepeatWrapping;
+    tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  }
+  const gravel=roadBed();
   function groundPaint(kind){
     const onRoad=kind==='road',lane=kind==='lane';
     const mat=new T.MeshLambertMaterial({vertexColors:true,side:onRoad?T.DoubleSide:T.FrontSide,
@@ -128,18 +190,20 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     mat.customProgramCacheKey=()=>kind;
     mat.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{turf:{value:ground},woods,west,contact:{value:shadow},centre:{value:centre}});
-      const profile=onRoad?'varying vec4 ribbon;':'';
+      if(onRoad||lane)shader.uniforms.gravel={value:gravel};
+      const profile=onRoad?'varying vec4 ribbon;':lane?'varying float laneRim;':'';
       shader.vertexShader=profile+'varying vec3 field;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        ${onRoad?'ribbon=roadProfile;':''}
+        ${onRoad?'ribbon=roadProfile;':lane?'laneRim=rim;':''}
         vec4 fieldVertex=vec4(position,1.);
         #ifdef USE_INSTANCING
           fieldVertex=instanceMatrix*fieldVertex;
         #endif
         field=(modelMatrix*fieldVertex).xyz;`);
       if(onRoad)shader.vertexShader='attribute vec4 roadProfile;\n'+shader.vertexShader;
+      if(lane)shader.vertexShader='attribute float rim;\n'+shader.vertexShader;
       shader.fragmentShader=profile+`
-        uniform sampler2D turf,contact;
+        uniform sampler2D turf,contact,gravel;
         uniform vec2 centre;
         uniform float woods,west;
         varying vec3 field;
@@ -166,8 +230,15 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
           float dapple=sin(uv.x*1.36+uv.y*.97)*cos(uv.y*.65)+.65*cos(uv.y*2.39-uv.x*.77);
           float dry=splotch(uv*.11);
           ${onRoad||lane?`
-            vec3 soil=paintPatch(uv*.441,vec2(0.));
-            diffuseColor.rgb*=mix(vec3(1.),.563+soil*1.73+vec3(.063,.036,.014)*dapple,${lane?'1.':'west'});
+            vec3 soil=paintPatch(uv*.323,vec2(0.));
+            float scuff=splotch(uv*1.52);
+            float grain=splotch(uv*7.4);
+            vec2 gravelUV=uv*mat2(.912,.41,-.41,.912)*.142;
+            vec3 stone=texture2D(gravel,gravelUV).rgb;
+            vec3 fines=texture2D(gravel,uv*.306).rgb;
+            vec3 dirt=(.63+soil*1.11)*(.69+.26*dry+.22*scuff+.16*grain);
+            dirt*=vec3(.88,.96,1.08)*(1.+(fines-.5)*.84+(stone-.5)*(.85+.91*scuff));
+            diffuseColor.rgb*=mix(vec3(1.),dirt,${lane?'1.':'west'});
           `:`
             vec3 grass=paintPatch(uv*.357,vec2(.5,0.));
             vec3 soil=tile(uv*.346,vec2(0.));
@@ -176,18 +247,29 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
             diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.48,.72,.68),vec3(1.18,1.,.86),
               smoothstep(.16,.91,dry*.56+splotch(uv*.047)*.53)),west);
           `}
+          ${lane?`
+            float margin=laneRim+.66*(grain-.5)+.46*(scuff-.5);
+            if(margin>.79)discard;
+            diffuseColor.rgb*=mix(vec3(.94,.93,.91),vec3(.39,.66,.29),smoothstep(.1,.94,margin));
+          `:''}
           ${onRoad?`
             // Wheel ruts are measured in metres so they stay narrow on a
             // broad road. A footpath has a single worn strip instead.
-            float scuff=splotch(uv*1.54);
-            float across=abs(ribbon.x+.091*sin(.53*ribbon.z)+.094*(scuff-.5));
-            float wheels=1.-smoothstep(.041,.187,abs(across-.886));
-            float wear=(1.-smoothstep(.09,.64,across))*ribbon.y;
-            float marks=mix(wheels,wear,ribbon.y)*(.24+.76*scuff)*(.33+.67*dry);
-            float edge=smoothstep(.57,.98,abs(ribbon.w)+.21*(scuff-.5)+.185*(dry-.5));
-            float gravel=smoothstep(.62,.85,splotch(uv*5.72))*smoothstep(.42,.81,scuff);
-            diffuseColor.rgb*=mix(vec3(1.),vec3(.83,.91,.93)*(.87+dry*.246-.41*marks-.38*edge)+gravel*.34,west);
-            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.188,.239,.062),west*edge*smoothstep(.55,.88,scuff)*.41);
+            float lateral=ribbon.x+.077*sin(.58*ribbon.z)+.19*(dry-.5)+.067*(scuff-.5);
+            float across=abs(lateral);
+            float rut=across-.81+.037*sin(.95*ribbon.z+3.*lateral)+.049*(grain-.5);
+            float wheels=(1.-smoothstep(.03,.159,abs(rut)))*(1.-ribbon.y);
+            float lip=(1.-smoothstep(.01,.08,abs(rut-.148)))*(1.-ribbon.y);
+            float wear=1.-smoothstep(.09,.76,mix(abs(rut),across,ribbon.y));
+            float ridge=1.-smoothstep(.05,.69,across);
+            float ragged=abs(ribbon.w)+.24*(scuff-.5)+.27*(grain-.5)+.24*(dry-.5);
+            float edge=smoothstep(.52,.97,ragged);
+            float groove=smoothstep(.22,.74,.51*scuff+.3*dry+.19*grain);
+            float dust=.79+.32*wear+(.22*lip-.51*wheels)*(.19+.83*groove);
+            float moss=clamp(edge*.91+ridge*(1.-ribbon.y)*smoothstep(.36,.75,scuff*.53+dry*.47)*.91,0.,1.);
+            vec3 verge=mix(vec3(.39,.61,.17),vec3(.26,.64,.31),woods);
+            diffuseColor.rgb*=mix(vec3(1.),dust*mix(vec3(1.),verge,moss),west);
+            if(west>.5 && ragged>.941)discard;
           `:''}
           vec2 offset=(uv-centre)/128.;
           float shaded=texture2D(contact,offset+.5).r;

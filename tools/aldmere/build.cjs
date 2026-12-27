@@ -39,7 +39,8 @@ function build(repack=false) {
   const parts = {'THREE': '/*three@'+version+'*/"'+engine+'"', LICENSE:read('THREE-LICENSE.txt'),
     WEST:'/*western@1*/"'+encode(west)+'"',GROUND:jpeg('causeway'),CLOUDS:jpeg('clouds-study'),
     ROAD:read('west/path.js'),WESTERN:read('west/terrain.js'),WALK:read('west/walk.js'),ROADSIDE:read('west/roadside.js'),
-    MEADOW:read('west/meadow.js'),SCENERY:read('west/scenery.js'),PAINT:read('west/paint.js'),BELOW:read('west/underground.js'),
+    MEADOW:read('west/meadow.js'),FOLIAGE:read('west/foliage.js'),SCENERY:read('west/scenery.js'),
+    PAINT:read('west/paint.js'),BELOW:read('west/underground.js'),TRAVELLER:read('west/traveller.js'),
     DATA: encode(data), LAND:read('land.js'), PLACES:read('places.js'), VIEW:read('view.js')};
   const page=read('shell.html').replace(/@@(\w+)@@/g, (_,k)=>{
     if(!(k in parts))throw Error('Missing '+k);

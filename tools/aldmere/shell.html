@@ -56,6 +56,7 @@ body{--gold:#ffda8d;--ink:#11201f;color:#fff4dc;background:#10201f}
 #tools button,#instructions,#guide,#compass,#prompt{background:#10221fde;border:1px solid #efce9159;box-shadow:0 3px 14px #0e1e1929}
 #tools button:hover,#guide button:hover,#prompt:hover{color:#ffe6ad;background:#224039;border-color:var(--gold)}
 #tools{gap:7px}#tools button{min-height:39px;font-size:13px;font-weight:550;padding:8px 13px;border-radius:6px}
+#tools :is(select,a){font-size:13px;padding:9px 11px;max-width:176px;width:auto;min-width:0;border-radius:6px;border-color:#efce9159;color:#ffe4a1;background:#10221fea}
 #guide{position:fixed;bottom:23px;right:23px;display:flex;align-items:center;gap:11px;padding:8px 9px 8px 15px;border-radius:8px}
 #guide small{margin:0 0 2px;font-size:9px;letter-spacing:1.45px}
 #guide strong{font:18px Georgia,serif}
@@ -79,6 +80,7 @@ body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){
   #info small{font-size:9px;letter-spacing:1.4px}
   #where{font-size:11px}
   #tools button{min-height:32px;padding:6px 10px;font-size:12px}
+  #tools :is(select,a){font-size:12px;padding:6px;max-width:34vw}
   #tools{gap:5px}#quiet{display:none}
   #guide{bottom:22px;right:10px;max-width:calc(100vw - 185px);padding:10px;gap:7px;flex-wrap:wrap;justify-content:center}
   #guide strong{font-size:16px}
@@ -103,7 +105,10 @@ body.clear :is(#info,header,#guide,#compass,#shade,footer,#touch,#edit,#prompt){
 <canvas id="scene" aria-label="Walkable Aldmere environment"></canvas>
 <div id="shade"></div>
 <section id="info" class="glass"><small id="region">Aldmere</small><h1 id="name"></h1><p id="where"></p></section>
-<header><div class="row" id="tools"><button id="mode" aria-pressed="false" hidden>Place</button><button id="camera" title="Walk or fly · F">Fly</button><button id="map">Map · M</button><button id="quiet" title="Hide controls · Double-click to restore">Hide · H</button><button id="leave" hidden>Return</button></div></header>
+<header><div class="row" id="tools">
+  <a id="playHand" href="index.html#walk" title="Open the campaign and start at the wagon with a saved Hand">Run as Hand</a>
+  <select id="traveller" aria-label="Travelling character" title="Choose your character or press V to switch views" hidden></select>
+  <button id="mode" aria-pressed="false" hidden>Place</button><button id="camera" title="Walk or fly · F">Fly</button><button id="map">Map · M</button><button id="quiet" title="Hide controls · Double-click to restore">Hide · H</button><button id="leave" hidden>Return</button></div></header>
 <div id="restoreHint" hidden>Double-click or press H to show controls</div>
 <div id="edit" class="glass" hidden><small>Scene placement</small><p id="piece">Pick a placed model</p>
 <p>Click the ground to move it. Use [ and ] to rotate. Esc deselects.</p>
@@ -138,6 +143,8 @@ const decode=data=>unpack(data).text();
 @@ROAD@@
 @@ROADSIDE@@
 @@MEADOW@@
+@@FOLIAGE@@
+@@TRAVELLER@@
 @@SCENERY@@
 @@WALK@@
 @@PAINT@@

@@ -62,6 +62,41 @@ function fixture(savedFamily) {
   return {api,game,recruit,possess,storage,listeners,context};
 }
 
+test("the western walk uses the Hand's actual gear and locomotion without moving the campaign player",()=>{
+  const {api,game,context,recruit,possess}=fixture();
+  const preview=Object.create(api.HeroPortrait.prototype);
+  preview.scene=new api.Group();
+  const pack=vm.runInContext("westernTraveller",context);
+  for(const [role,race,weapon] of [["wizard","dwarf","wand"],["soldier","human","sword"],["ranger","elf","bow"]]){
+    const record=recruit(role,role);
+    record.profile.race=race;
+    record.state.main=weapon;
+    const active=possess(record);
+    preview.material=active.material;
+    const before=JSON.stringify(record),position=active.pos.clone(),parent=active.root.parent;
+    const snapshot=structuredClone(pack(preview,record,active));
+    assert.deepEqual(snapshot.bones.map(b=>b.name),[...active.rig.names]);
+    assert.equal(snapshot.scale,active.rig.meta.H);
+    assert.ok(snapshot.parts.length>=active.rig.meshes.length+active.rig.wearables.length+1);
+    for(const part of snapshot.parts){
+      assert.ok(part.position.length&&part.position.every(Number.isFinite));
+      assert.ok(part.matrix.every(Number.isFinite));
+    }
+    for(const id of ["idle","walk","run","sprint"]){
+      const {samples,frames,cycle}=snapshot.clips[id];
+      assert.equal(frames.length,samples*(4*snapshot.bones.length+3));
+      assert.ok(frames.every(Number.isFinite)&&cycle>0);
+    }
+    assert.notDeepEqual(snapshot.clips.run.frames,snapshot.clips.sprint.frames);
+    assert.equal(pack(preview,record,null).parts.length,snapshot.parts.length);
+    assert.equal(JSON.stringify(record),before);
+    assert.ok(position.equals(active.pos));
+    assert.equal(active.root.parent,parent);
+    assert.equal(game.player,active);
+    assert.equal(Object.hasOwn(snapshot,"state"),false);
+  }
+});
+
 test("death fixes the memorial and releases only this Hand's souls even without replay storage",()=>{
   const {api,game,recruit,possess,storage}=fixture();
   const record=recruit("Ash","soldier"),other=recruit("Oak","wizard");

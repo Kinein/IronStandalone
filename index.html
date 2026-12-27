@@ -24951,11 +24951,51 @@ function setupSettings(g){
   };
 }
 
+// Use the same articulated model as the character wheel. Send only the
+// visible parts, local joint transforms and locomotion, never the save.
+function westernTraveller(preview,record,active){
+  const {profile,state={}}=record;
+  const main=active?active.gear.mh:state.main===null||vp.includes(state.main)?state.main:heroClasses[profile.role].weapon;
+  const off=active?active.gear.oh:yp.includes(state.off)&&js(main,state.off)?state.off:null;
+  const model=preview.model(profile,main,off,active?active.equipment:state.worn??starterWear);
+  const {rig}=model;
+  try{
+    rig.root.updateMatrixWorld(true);
+    const bones=rig.bones.map((bone,index)=>({
+      name:bone.name,parent:rig.bones.indexOf(bone.parent),rest:rig.rest[index].toArray()
+    }));
+    const parts=[];
+    rig.root.traverseVisible(mesh=>{
+      if(!mesh.isMesh&&!mesh.isLine)return;
+      let joint=mesh.parent;
+      while(joint&&joint!==rig.root&&!rig.bones.includes(joint))joint=joint.parent;
+      if(!joint)return;
+      const {geometry,material}=mesh;
+      const {position,normal,color}=geometry.attributes;
+      const transform=joint.matrixWorld.clone().invert().multiply(mesh.matrixWorld);
+      parts.push({bone:rig.bones.indexOf(joint),matrix:transform.toArray(),line:!!mesh.isLine,
+        position:position.array,normal:normal?.array,color:color?.array,index:geometry.index?.array,
+        tint:material.color.toArray(),flat:!!material.flatShading,side:material.side});
+    });
+    const pose=new ja(rig,gn),clips={};
+    for(const name of ["idle","walk","run","sprint"]){
+      const samples=40,stride=rig.n*4+3,frames=new Float32Array(samples*stride);
+      for(let i=0;i<samples;i++){
+        const out=pose.P.out;
+        pose.ev(name,out,i/samples*(name==="idle"?2*Math.PI/1.9:1),{});
+        frames.set(out.q,i*stride);frames.set(out.p,i*stride+rig.n*4);
+      }
+      clips[name]={samples,frames,cycle:gn[name].cycle||2*Math.PI/1.9};
+    }
+    return {bones,parts,clips,scale:rig.meta.H};
+  }finally{preview.release(model);}
+}
+
 // Enter the same offline island as the map planner. Freeze the campaign
 // while the walking camera owns input. A fresh entry starts at the wagon.
-function setupWesternWalk(g){
+function setupWesternWalk(g,preview){
   const dialog=heroElement("westernWalk"),exit=heroElement("exitWesternWalk");
-  let frame;
+  let frame,roster=[];
   for(const id of ["walkFromHall","walkFromMap"]){
     const link=heroElement(id);
     link.onclick=event=>{
@@ -24965,6 +25005,7 @@ function setupWesternWalk(g){
       g.input.unlock();g.input.keys.clear();
       g.input.jump=g.input.drop=g.input.lmb=g.input.rmb=false;
       g.hearth.hover();
+      roster=[...livingHands(),operatorRecord];
       frame=document.createElement("iframe");
       frame.title="Aldmere · The western road";
       frame.src=link.href;
@@ -24976,11 +25017,28 @@ function setupWesternWalk(g){
   exit.onclick=()=>dialog.close();
   window.addEventListener("message",event=>{
     if(!frame||event.source!==frame.contentWindow)return;
-    if(event.data==="aldmere.walkReady"){exit.hidden=true;frame.focus();}
+    if(event.origin!==location.origin&&!(location.protocol==="file:"&&event.origin==="null"))return;
+    const send=data=>frame.contentWindow.postMessage(data,location.protocol==="file:"?"*":location.origin);
+    if(event.data==="aldmere.walkReady"){
+      exit.hidden=true;frame.focus();
+      const current=g.atHome?0:Math.max(0,roster.findIndex(r=>r.profile.id===g.profile.id));
+      send({type:"aldmere.roster",current,names:roster.map(r=>r.profile.name)});
+    }
+    if(event.data?.type==="aldmere.chooseHand"){
+      const index=event.data.index;
+      if(!Number.isInteger(index)||!roster[index])return;
+      const record=roster[index],active=record.profile.id===g.profile.id?g.player:null;
+      try{
+        send({type:"aldmere.traveller",index,model:westernTraveller(preview,record,active)});
+      }catch(error){
+        console.error("Could not display the travelling Hand",error);
+        send({type:"aldmere.traveller",index,model:null});
+      }
+    }
     if(event.data==="aldmere.closeWalk")dialog.close();
   });
   dialog.addEventListener("close",()=>{
-    frame?.remove();frame=null;exit.hidden=false;
+    frame?.remove();frame=null;roster=[];exit.hidden=false;
     g.input.keys.clear();
     if(!g.ui.mapOpen)g.canvas.focus();
   });
@@ -25009,7 +25067,7 @@ function startFamily(){
     gate.hidden=false;paint();heroElement("charName").focus();
   });
   g.settings=setupSettings(g);
-  g.westernWalk=setupWesternWalk(g);
+  g.westernWalk=setupWesternWalk(g,preview);
   for(const [id,race] of Object.entries(races))heroElement("charRace").add(new Option(race.name,id));
   for(const [id,start] of Object.entries(Qe.starts)){
     const zone=Qe.zones.find(z=>z.id===start.zone);
@@ -25054,6 +25112,10 @@ function startFamily(){
   g.started=g.entered=true;g.ui.hideLoading();g.ui.toggleHelp(false);heroElement("fieldTravel").hidden=false;
   g.setHome(true);bindCharacterSheet(g,preview);g.canvas.focus();
   g.activity.add("Opened family save");
+  if(location.hash==="#walk"){
+    history.replaceState(null,"",location.pathname+location.search);
+    heroElement("walkFromHall").click();
+  }
   g.terrain.update(Qe.start.x,Qe.start.z,0,true);
   const save=()=>g.heroSave.write(g.player);
   window.addEventListener("pagehide",save);

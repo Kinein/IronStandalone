@@ -89,6 +89,7 @@ const rad=Math.PI/180;
 let cave=false,walking=false,editing=false,dirty=true,selected=null,near=[],pickable=[],action=null;
 let area=null;
 const guide=walkGuide(route,player,valid);
+const runner=westernRunner(T,scene,player,surface,valid,()=>{dirty=true;});
 let lastX=1e5,lastZ=1e5;
 function batch(parent,items,pick=false){
   const groups=new Map();
@@ -328,7 +329,7 @@ function travel(id,write=true,position=null){
     if(id.startsWith('bridge'))Object.assign(player,{yaw:Math.PI*.36-map.bridges[+id.slice(6)].angle,pitch:.44,dist:115});
   }
   if(!cave){streamTiles();streamScenery(true);scenery.show(player,walking?0:player.dist,true);}
-  cameraHeight=null;
+  runner.reset();cameraHeight=null;
   $('target').value=id;
   if(write)history.replaceState(null,'','#'+id);
 }
@@ -372,7 +373,7 @@ function toggleCamera(){
     }
   }
   walking=!walking;player.pitch=walking?.04:.51;
-  cameraHeight=null;
+  runner.reset();cameraHeight=null;
   if(editing)editMode();
 }
 const temperatures={
@@ -488,6 +489,7 @@ $('quiet').onclick=e=>{
   if(!$('restoreHint').hidden)hintTimer=setTimeout(()=>$('restoreHint').hidden=true,2100);
 };
 if(parent!==window){
+  $('playHand').hidden=true;
   $('leave').hidden=false;
   $('leave').onclick=()=>parent.postMessage('aldmere.closeWalk','*');
 }
@@ -495,6 +497,7 @@ const keys=new Set();
 let cameraHeight=null;
 function frame(now){
   const dt=Math.min(.09,(now-(frame.last||now))/1000);frame.last=now;
+  const beforeX=player.x,beforeZ=player.z;
   const key=k=>+keys.has(k);
   const f=key('KeyW')-key('KeyS'),s=key('KeyD')-key('KeyA');
   const sprint=key('ShiftLeft')||key('ShiftRight');
@@ -518,7 +521,7 @@ function frame(now){
     }
     if(guide.update(dt,sprint))dirty=true;
   }
-  if(dirty||!dialog.open&&!document.hidden&&now-(frame.draw||0)>100){
+  if(dirty||!dialog.open&&!document.hidden&&(walking&&runner.active()||now-(frame.draw||0)>100)){
     frame.draw=now;
     if(!cave){streamTiles();streamScenery();scenery.show(player,walking?0:player.dist);}
     const {x,z,yaw,pitch,dist}=player;
@@ -528,9 +531,10 @@ function frame(now){
     const y=cameraHeight+(walking?1.7:2.2);
     const focus=new T.Vector3(x,y,z);
     const aim=new T.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch));
-    if(walking){
+    const following=runner.show(camera,walking,area,cameraHeight,dt,x-beforeX,z-beforeZ);
+    if(walking&&!following){
       camera.position.copy(focus);camera.lookAt(focus.clone().sub(aim));
-    }else{
+    }else if(!walking){
       let range=dist;
       if(cave){
         for(let i=1;i<dist;i+=.3)if(!area.valid(x+aim.x*i,z+aim.z*i)||aim.y*i>3.1){
@@ -748,6 +752,7 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=()=>drag=null;
 canvas.onwheel=e=>{
   e.preventDefault();
+  if(walking&&runner.active())return runner.zoom(e.deltaY);
   if(walking)toggleCamera();
   player.dist=clamp(player.dist*Math.exp(e.deltaY*.0012),4,cave?34:720);dirty=true;
 };
@@ -756,12 +761,13 @@ for(const el of document.querySelectorAll('[data-key]')){
   el.onlostpointercapture=()=>keys.delete(el.dataset.key);
 }
 addEventListener('keydown',e=>{
-  if(e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.metaKey||e.ctrlKey||e.altKey||e.target===$('traveller'))return;
   if(e.code==='KeyM'&&!e.repeat)return toggleAtlas();
   if(dialog.open)return;
   keys.add(e.code);dirty=true;
   if(e.repeat)return;
   if(e.code==='KeyF')toggleCamera();
+  if(e.code==='KeyV')runner.toggle();
   if(e.code==='KeyR')follow();
   if(e.code==='KeyH')$('quiet').click();
   if(e.code==='Escape'){

@@ -30,7 +30,7 @@ const roadside=westernRoadside(map,land,west,path,makeLand.hash);
 const bodies=west.collider(west.placed.concat(roadside.plants));
 const ground=(x,z)=>land.deck(x,z)??bodies.floor(x,z,land.ground(x,z));
 
-test('the game opens the same self-contained, scenery-only walk from the hall and map',()=>{
+test('the game opens the same self-contained western walk from the hall and map',()=>{
   const game=readFileSync(file('index.html'),'utf8');
   for(const launch of ['walkFromHall','walkFromMap']){
     assert.ok(game.includes('id="'+launch+'" href="world.html#wagon"'));
@@ -38,7 +38,7 @@ test('the game opens the same self-contained, scenery-only walk from the hall an
   assert.match(game,/if\(this\.westernWalk\?\.open\)return/);
   assert.match(game,/event\.source!==frame\.contentWindow/);
   assert.ok(!page.includes('@@'));
-  for(const name of ['paint','terrain','path','walk','roadside','meadow','scenery','underground']){
+  for(const name of ['paint','terrain','path','walk','roadside','meadow','foliage','traveller','scenery','underground']){
     assert.ok(page.includes(readFileSync(file('tools/aldmere/west/'+name+'.js'),'utf8')),name);
   }
   assert.equal(meta.format,1);
@@ -270,6 +270,34 @@ function reach(area,targets,step=.17){
   }
   close.forEach((d,i)=>assert.ok(d<step,'isolated '+targets[i]+' by '+d+' m'));
 }
+test('all seven side trails connect to the wagon through the camps and forks',()=>{
+  const trails=new Map(path.tracks.filter(t=>t.branch).map(t=>[t.name,t.points]));
+  const joins=new Map();
+  for(const [name,from,to] of [
+    ['Scout trail','wagon','scouts'],['Boar run','scouts','boars'],
+    ['Camp path','boars','raiders'],['Orchard path','Camp path','sleeper'],
+    ['Dry Mouth track','boars','dry'],['Forest trail','Dry Mouth track','den'],
+    ['Spring Mouth track','Dry Mouth track','spring']
+  ]){
+    const points=trails.get(name);
+    if(trails.has(from)){
+      const [x,z]=points[0];
+      assert.ok(trails.get(from).some(([a,b])=>x===a&&z===b),name+' fork');
+    }else{
+      if(!joins.has(from))joins.set(from,[]);
+      joins.get(from).push(points[0]);
+    }
+    if(!joins.has(to))joins.set(to,[]);
+    joins.get(to).push(points.at(-1));
+  }
+  // The paths stop at the edge of each clearing. Walk around any props
+  // between the marked arrival spot, the incoming path and the next trail.
+  for(const [id,ends] of joins){
+    const {x,z}=west.spawn(id);
+    reach({start:[x,z],valid:(a,b)=>Math.abs(a-x)<19&&Math.abs(b-z)<19&&
+      !bodies.blocked(a,b)&&ground(a,b)>land.sea(a,b)},ends,.25);
+  }
+});
 test('both Hollowbank levels, the five den chambers and the root pool are traversable',()=>{
   const under=westernUnderground({Group,PointLight:Group},west,{still:()=>new Group()},()=>{},makeLand.hash);
   reach(under.open('hollowbank'),[[-4.7,6.6],[-4.9,-13.1]]);
