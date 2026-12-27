@@ -2,7 +2,8 @@
 // Bake positions so loading a save (or a simulation worker) never has to
 // survey the whole island. Use exactly the terrain shipped in the one-file game.
 const fs=require("node:fs"),path=require("node:path");
-const file=path.join(__dirname,"../index.html"),html=fs.readFileSync(file,"utf8");
+const file=path.resolve(process.argv.find(arg=>arg.endsWith(".html"))??path.join(__dirname,"../index.html"));
+const html=fs.readFileSync(file,"utf8");
 const {Qe,gen,fn,Ns,Xn,at}=Function(html.slice(html.indexOf("var mt=(s,e,t,i,n,a,r={}"),html.indexOf("const worldLimit"))+
   "\nreturn {Qe,gen:new Oo(),fn,Ns,Xn,at}")();
 const speed=Number(html.match(/footRunSpeed=([\d.]+)/)[1]);
@@ -17,6 +18,11 @@ function index(p){
   }
 }
 for(const p of sites)index(p);
+// A landmark can be larger than its map dot. Protect the actual yards,
+// switchbacks, bridges and cliff stairs, including the former Wing Hill.
+const walks=[...Qe.vistas,Qe.chart.wings].filter(v=>v.box);
+const occupied=(x,z,margin)=>walks.some(({x:a,z:b,box:[l,t,r,d]})=>
+  x>a+l-margin&&z>b+t-margin&&x<a+r+margin&&z<b+d+margin);
 function nearest(x,z){
   let d=Infinity;
   for(const p of cells.get(key(x,z))??[]){
@@ -30,6 +36,7 @@ const reserved=[
 ];
 function plot(x,z,clearance,road=false,narrow=false){
   x=Math.round(x);z=Math.round(z);
+  if(occupied(x,z,9))return;
   const local=cells.get(key(x,z))??[];
   if(local.some(p=>(p.x-x)**2+(p.z-z)**2<Math.max(clearance,(p.flatten??0)+25)**2))return;
   if(gen.coastDistance(x,z)<12||reserved.some(p=>(p.x-x)**2+(p.z-z)**2<p.r*p.r))return;
@@ -37,7 +44,7 @@ function plot(x,z,clearance,road=false,narrow=false){
   const cell=gen.cellAt(x,z);
   if(cell?.rs.some(p=>Xn(x,z,p)<(narrow?7:11))||cell?.br.some(p=>Xn(x,z,p)<p.half+7))return;
   const y=gen.height(x,z);
-  if(gen.slope>(narrow?1.15:.32)||y<gen.waterAt(x,z,true)+.28)return;
+  if(gen.roadFactor(x,z)>0||gen.slope>(narrow?1.15:.32)||y<gen.waterAt(x,z,true)+.28)return;
   let relief=0;
   if(!narrow)for(const [dx,dz] of [[-3,0],[3,0],[0,3],[0,-3]]){
     const h=gen.height(x+dx,z+dz);
@@ -59,6 +66,11 @@ function roadGaps(road){
   const stations=[0];
   for(const s of segments){
     const len=Math.sqrt(s.len2);
+    // A built street or bridge is a stop in its own right.
+    for(let d=0;d<len;d+=12){
+      const x=s.ax+d*s.dx/len,z=s.az+d*s.dz/len;
+      if(occupied(x,z,0)||gen.cellAt(x,z)?.br.some(b=>Xn(x,z,b)<b.half))stations.push(length+d);
+    }
     for(const p of sites){
       if(Xn(p.x,p.z,s)<=21)stations.push(length+s._t*len);
     }
@@ -104,12 +116,20 @@ for(const road of Qe.roads){
 }
 // A narrow beacon needs only a single post on steep cuts.
 for(const narrow of [false,true])for(const road of Qe.roads){
-  for(const {a,gap} of roadGaps(road)){
-    if(gap<=maxLeg)continue;
-    for(let i=0;i<gap/2;i+=4){
-      if(roadside(road,a+gap/2+i,narrow)||roadside(road,a+gap/2-i,narrow))break;
+  // A pass can have several successive kilometres without a level yard.
+  // Subdivide both halves after each successful beacon.
+  let added;
+  do{
+    added=false;
+    for(const {a,gap} of roadGaps(road)){
+      if(gap<=maxLeg)continue;
+      for(let i=0;i<gap/2;i+=4){
+        if(roadside(road,a+gap/2+i,narrow)||roadside(road,a+gap/2-i,narrow)){
+          added=true;break;
+        }
+      }
     }
-  }
+  }while(added);
 }
 
 function fill(x,z,clearance){
@@ -164,6 +184,12 @@ for(const p of orphans){
     if(plot(x,z,78)||plot(x,z,40,false,true))break;
   }
 }
+// Discard only a generated dead end. Never discard an authored site.
+for(const p of additions.slice()){
+  if(hasRoute(p))continue;
+  for(const list of [sites,additions])list.splice(list.indexOf(p),1);
+  for(const list of cells.values())if(list.includes(p))list.splice(list.indexOf(p),1);
+}
 const longest=Math.max(...Qe.roads.flatMap(r=>roadGaps(r).map(g=>g.gap)));
 if(longest>speed*30)throw Error("Road gap of "+longest+" m");
 for(const p of sites)if(!hasRoute(p))throw Error("Isolated site at "+p.x+","+p.z);
@@ -174,7 +200,7 @@ const plots={};
 for(const p of additions){
   const {x,z,zone,relief,road,narrow}=p;
   const biome=gen.zones[gen.zoneIndex[zone]].terrain.type;
-  const ice=["frostpeak","hrimstead","rimewatch"].includes(zone);
+  const ice=["frostpeak","hrimstead","rimewatch","stonegrave"].includes(zone);
   const wet=["coast","beach","marsh","lakeland"].includes(biome);
   const woods=["forest","marsh","taiga"].includes(biome);
   const rural=["meadow","farmland","city"].includes(biome);

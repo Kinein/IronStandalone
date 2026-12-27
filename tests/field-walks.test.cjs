@@ -17,7 +17,7 @@ vm.runInContext(source+`
   globalThis.api={fieldKit,loadFieldKit,fieldLooks,walks:Qe.vistas,
     walkDistrict,quayOrigin,spurOrigin,silkRoad,upperAvenue,clockLane,orchardRoad,loftLane,threshingLane,cedarSpur,cedarFord,cedarBank,cedarSpring,cedarSteps,
     cityBlocks,settledGround,fieldDetail,fieldGroup,fieldVisibility,Camera:Nt,Instance:Ma,
-    Group:_t,Gen:Oo,crownFrame,summitRoad,crownRoad,groveRoad,visitPoint,streamWalks,heroLook,x0,wearFieldLook,poseFieldLook,releaseFieldLook};
+    Group:_t,Gen:Oo,wingApproach,crownFrame,summitRoad,crownRoad,groveRoad,visitPoint,streamWalks,heroLook,x0,wearFieldLook,poseFieldLook,releaseFieldLook};
 `,context);
 const {api} = context;
 let kit;
@@ -87,9 +87,9 @@ test("walks use the exported meshes in the overworld and hand the skeleton back 
   g.player={rig,root:rig.root,rollT:-1};
   const models={
     mill:["Wheel","Span","Miller","RaceWall","MillRail","WaysideOak","Spray","WoodSorrel",
-      "Monument","HillRuins","HillFragments","Ridge","Scarp","WindOak","Meadow","Hedgerow",
-      "Grist","Thistle","Apothecary","WheelBay","Flue","Trellis","Scree",
+      "WindOak","Grist","Apothecary","WheelBay","Flue","Trellis","Scree",
       "Dovecote","HighRoad","Spelt","Drystone","PostHouse","Peal","Russet","CiderCart","PippinStep"],
+    wings:["Monument","HillRuins","HillFragments","Ridge","Scarp","WindOak","Meadow","Hedgerow","Thistle"],
     gate:["Goldsmith","Jeweller","Coin","Indigo","Lancet","GatePier","CrownKeep","Ridge","KingRoad",
       "WardHouse","WardTower","WardWall","Cypress","Donjon","BellSpire","Mantlet","SlateDormer",
       "PosyBox","Festival","Cartouche","Parterre","Brocade","Oriel","LanternArm","Trellis",
@@ -146,18 +146,30 @@ test("walks use the exported meshes in the overworld and hand the skeleton back 
     assert.equal(rig.root.children.length,1);
     g.player.inCombat=false;
   }
+  const {x,z}=api.wingApproach;
+  api.streamWalks(g,x+64,z-286);
+  assert.equal(g.gen.zoneAt(x+64,z-286),g.gen.zoneIndex.wreckers);
+  assert.equal(g.wingWalk.root.parent,g.scene);
+  assert.equal(g.walks.get(api.walks[0]).root.getObjectByName("Monument"),undefined);
+  for(const name of models.wings){
+    assert.equal(g.wingWalk.root.getObjectByName(name)?.geometry,api.fieldKit.get(name),name);
+  }
+  g.wingWalk.root.traverse(obj=>{
+    if(obj.isInstancedMesh)assert.ok(obj.count>0&&obj.instanceMatrix.array.every(Number.isFinite),obj.name);
+  });
 });
 
 test("the roads follow the terrain and Bellhaven has separate upper and lower crossings",async()=>{
   await loadKit();
   const gen=new api.Gen();
   const g={gen,scene:new api.Group(),time:1,timeU:{value:1},mats:{},lab:{},switcher:{},solids:{add(){}}};
-  const [mill,gate,brook]=api.walks;
+  const [,gate,brook]=api.walks,wing=api.wingApproach;
+  const walk=site=>site===wing?g.wingWalk:g.walks.get(site);
   const point=(frame,x,z)=>{
     const scale=frame===api.crownFrame?frame.scale:1;
     return api.visitPoint(frame,x*scale,z*scale);
   };
-  for(const [site,frame,path] of [[mill,mill,api.summitRoad],[gate,api.crownFrame,api.crownRoad],
+  for(const [site,frame,path] of [[wing,wing,api.summitRoad],[gate,api.crownFrame,api.crownRoad],
     [brook,brook,api.groveRoad]]){
     api.streamWalks(g,site.x,site.z);
     const height=([x,z])=>gen.height(...point(frame,x,z));
@@ -172,14 +184,14 @@ test("the roads follow the terrain and Bellhaven has separate upper and lower cr
         peak=Math.max(peak,h);
       }
     }
-    if(site!==brook)assert.ok(peak-height(path[0])>(site===mill?14:7),site.id);
+    if(site!==brook)assert.ok(peak-height(path[0])>(site===wing?14:7),site.id);
     api.streamWalks(g,...point(frame,...path.at(-1)));
-    assert.ok(g.walks.get(site).root.visible);
+    assert.ok(walk(site).root.visible);
   }
 
   // Check real model transforms in metres, independently of the arrival cameras.
   function dimensions(site,name){
-    const mesh=g.walks.get(site).root.getObjectByName(name);
+    const mesh=walk(site).root.getObjectByName(name);
     const m=mesh.matrix.clone();
     mesh.getMatrixAt(0,m);
     mesh.geometry.computeBoundingBox();
@@ -187,7 +199,7 @@ test("the roads follow the terrain and Bellhaven has separate upper and lower cr
     return [0,1,2].map(k=>(max.getComponent(k)-min.getComponent(k))*
       Math.hypot(...m.elements.slice(k*4,k*4+3)));
   }
-  assert.ok(dimensions(mill,"Monument")[0]>135);
+  assert.ok(dimensions(wing,"Monument")[0]>135);
   assert.ok(dimensions(gate,"CrownKeep")[1]>39);
   assert.ok(dimensions(gate,"Donjon")[1]>108);
   assert.ok(dimensions(brook,"ArchingRoot")[0]>29);
@@ -268,7 +280,7 @@ test("each post is on a connected walking surface, including both ends of the hi
   // Check a corridor wide enough for a traveller taking the turns off-centre.
   const west=(x,z)=>at(api.crownFrame,[x+api.spurOrigin,z]);
   const [cx,cz]=west(...api.silkRoad.at(-1));
-  assert.ok(Math.hypot(cx+760,cz-3650)<.01);
+  assert.ok(Math.hypot(cx-gate.dx+760,cz-gate.dz-3650)<.01);
   for(let i=1;i<api.silkRoad.length;i++){
     const [x,z]=api.silkRoad[i-1],[u,w]=api.silkRoad[i];
     const dx=u-x,dz=w-z,length=Math.hypot(dx,dz),steps=Math.ceil(length*5);

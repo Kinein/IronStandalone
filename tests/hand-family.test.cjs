@@ -650,15 +650,15 @@ test("a mailbox or Hand directly above the player is out of reach",()=>{
 test("mail directions use the actual post locations, including unvisited distant settlements",()=>{
   const {api}=fixture();
   const start=api.nearestMapSite(api.terrain.start);
-  assert.equal(start.name,"Hollowbrook Camp");
-  assert.deepEqual([start.x,start.z],[-4845,-4598]);
+  assert.equal(start.name,"Wagon camp");
+  assert.deepEqual([start.x,start.z],[-5495,-3618]);
   assert.equal(new Set(api.mailboxSites.map(box=>box.key)).size,api.mailboxSites.length);
   for(const site of api.mailboxSites){
     const landmark=api.terrain.landmarks[Number(site.key.split("/")[1])];
     assert.deepEqual([site.x,site.z],[landmark.x+5,landmark.z+2]);
     assert.equal(api.nearestMapSite(site),site);
   }
-  const site=api.nearestMapSite({x:-4670,z:-4050});
+  const site=api.nearestMapSite({x:-4930,z:-3480});
   assert.equal(site.name,"Brackenford");
   const bearing=(x,z)=>api.minimapBearing({x:site.x-x,z:site.z-z},site,1.8,98);
   assert.equal(bearing(0,-100).angle,null);
@@ -1829,11 +1829,11 @@ test("charting a route grants no XP, but landmarks reward each Hand once",()=>{
     api.exploreLocation(game);
   };
   visit(api.terrain.start);
-  visit(api.terrain.start,-200);
+  visit(api.terrain.start,200);
   assert.equal(hand.xp,0);
   const fog=api.surveyFor(game),{x,z}=api.terrain.start;
   assert.ok(fog.visible(x,z)&&fog.visible(x+107,z));
-  assert.ok(!fog.visible(x+187,z+186)); // Outside the circular edge, inside its bounding box.
+  assert.ok(!fog.visible(x-187,z+186)); // Outside the circular edge, inside its bounding box.
   const lake=api.discoverySites.find(s=>s.name==="Mirrormere");
   visit(lake,lake.r+60);
   assert.equal(hand.xp,0);
@@ -2009,7 +2009,7 @@ test("family terrain does not give a new Hand another Hand's landmarks or mailbo
   assert.ok(survey.visible(camp.x,camp.z));
   assert.ok(!hasCamp(survey));
   assert.equal(api.nearestMapSite(camp,survey.mailboxes()),undefined);
-  next.pos.set(-4670,0,-4050);
+  next.pos.set(-4930,0,-3480);
   api.exploreLocation(game);
   assert.equal(api.nearestMapSite(camp,survey.mailboxes()).name,"Brackenford");
   assert.ok(!hasCamp(survey));
@@ -2281,7 +2281,7 @@ test("the ten viewpoints have walkable approaches, including the route from the 
   }
 });
 
-for(const [backstory,route] of [["farm","Hollowbrook Lane"],["snow","Couriers’ Road"],["beach","The Castaway Road"]]){
+for(const [backstory,route] of [["farm","Cliff road"],["snow","Prison road"],["beach","Divers’ lane"]]){
   test("an unmounted recruit can follow "+route+" through consecutive discoveries",()=>{
     const {api,game,recruit,possess,storage}=fixture();
     const record=recruit("Walker","soldier");
@@ -2308,7 +2308,13 @@ for(const [backstory,route] of [["farm","Hollowbrook Lane"],["snow","Couriers’
     };
     const start=game.time;
     let unknown,frame=0;
-    for(const [x,z] of road.points.slice(1,3)){
+    // Stations on the newer map are about 15 metres apart. Walk the first
+    // 700 metres of each road on a fresh Hand. Divers’ lane is on Pearl Keys.
+    let metres=0,last=road.points[0];
+    for(const [x,z] of road.points.slice(1)){
+      metres+=Math.hypot(last[0]-x,last[1]-z);
+      last=[x,z];
+      if(metres>700)break;
       while(Math.hypot(x-hand.pos.x,z-hand.pos.z)>.5){
         assert.ok(game.time-start<160,"road blocked");
         stream();
@@ -2316,7 +2322,7 @@ for(const [backstory,route] of [["farm","Hollowbrook Lane"],["snow","Couriers’
         hand.update(.05,{fwd:true});game.time+=.05;
         if(++frame%5!==0)continue;
         api.exploreLocation(game);
-        if(backstory==="farm"&&!unknown)unknown=survey.landmarks(game).find(pin=>pin.unknown&&pin.type==="wagon");
+        if(backstory==="farm"&&!unknown)unknown=survey.landmarks(game).find(pin=>pin.unknown&&pin.type==="dolmen");
       }
     }
     assert.ok(!hand.mount&&!game.godMode);
@@ -2327,7 +2333,7 @@ for(const [backstory,route] of [["farm","Hollowbrook Lane"],["snow","Couriers’
     if(backstory==="farm"){
       assert.ok(unknown&&!unknown.name);
       assert.ok(found.some(site=>site.x===unknown.x&&site.z===unknown.z&&site.name));
-      assert.equal(hand.xp,9);
+      assert.equal(hand.xp,3*found.length);
     }
     const saved=JSON.parse(storage.get("aldmere.family.v1")).hands[0];
     for(const site of found){
@@ -2376,16 +2382,16 @@ test("the zoomed atlas previews and pans to the clicked land without following w
     assert.ok(u>0&&u<rect.width&&v>0&&v<rect.height);
     return {clientX:rect.left+u,clientY:rect.top+v};
   };
-  const home=region("greenhollow"),next=region("brine");
+  const home=region("greenhollow"),next=region("whisperwood");
   atlas.select(home,true);
-  const east=eventAt(-4250,-5000);
+  const east=eventAt(-4060,-3430);
   events.mousemove(east);
   assert.equal(atlas.highlight,next);
   assert.ok(tip.textContent.includes(next.zone.name));
   assert.equal(canvas.style.cursor,"pointer");
   assert.ok(!atlas.contains(atlas.point(east)));
-  assert.equal(api.surveyFor(game).uncovered(-4250,-5000),false);
-  for(const p of [eventAt(-5400,-5200),eventAt(-6000,-5700),eventAt(-5000,-4750)]){
+  assert.equal(api.surveyFor(game).uncovered(-4060,-3430),false);
+  for(const p of [eventAt(-5960,-1900),eventAt(-6340,-3570),eventAt(-5000,-3620)]){
     events.mousemove(p);events.click(p);
     assert.equal(atlas.highlight,null);
     assert.equal(atlas.region,home);
@@ -2398,15 +2404,16 @@ test("the zoomed atlas previews and pans to the clicked land without following w
   assert.equal(tip.style.display,"none");
   context.matchMedia=()=>({matches:true});
   atlas.select(home,true);
-  events.click(eventAt(-5150,-3900));
-  assert.equal(atlas.region,region("goldenreach"));
+  events.click(eventAt(-4700,-2080));
+  assert.equal(atlas.region,region("silk"));
   assert.equal(atlas.transition,null);
 
-  atlas.select(region("meadows"),true);
-  const river=eventAt(1200,3350);
-  assert.equal(atlas.regionAt(atlas.point(river)),region("brightwater"));
+  atlas.select(home,true);
+  const river=eventAt(-4388,-2927);
+  assert.equal(atlas.regionAt(atlas.point(river)),region("whisperwood"));
   events.click(river);
-  assert.equal(atlas.region,region("meadows"));
+  assert.equal(atlas.region,home);
+  atlas.select(region("meadows"),true);
   events.click(eventAt(...region("bellhaven").zone.site));
   assert.equal(atlas.region,region("bellhaven"));
   atlas.select(region("saltwind"),true);
@@ -2479,7 +2486,7 @@ test("every race can take any backstory, then resume elsewhere without returning
   assert.equal(api.worldLimit,api.terrain.size/2-50);
 });
 
-test("the three capes have three neighbours each, and the two enclaves stay enclosed",()=>{
+test("the three arrival districts match the continent and both city enclaves stay enclosed",()=>{
   const {api,game}=fixture(),gen=game.gen;
   const {zones,size}=api.terrain,step=65;
   const borders=zones.map(()=>new Set()),area=zones.map(()=>0),row=[];
@@ -2503,19 +2510,20 @@ test("the three capes have three neighbours each, and the two enclaves stay encl
   assert.ok(land>70e6);
   assert.ok(land/zones.length>1.95e6&&land/zones.length<2.5e6);
   const adjacent=id=>Array.from(borders[gen.zoneIndex[id]]).sort();
-  assert.deepEqual(adjacent("greenhollow"),["brine","goldenreach","millbrook"]);
-  assert.deepEqual(adjacent("frostpeak"),["hrimstead","pinehollow","russet"]);
-  assert.deepEqual(adjacent("saltwind"),["keys","meadows","silk"]);
+  assert.deepEqual(adjacent("greenhollow"),["mirefen","silk","whisperwood","wreckers"]);
+  assert.deepEqual(adjacent("stonegrave"),["hrimstead","pinehollow","russet"]);
+  assert.deepEqual(adjacent("saltwind"),[]); // A shipwreck on an island.
   assert.deepEqual(adjacent("bellhaven"),["meadows"]);
-  assert.deepEqual(adjacent("vesper"),["longstrand"]);
-  assert.ok(adjacent("cinder").includes("canopy"));
+  assert.deepEqual(adjacent("vesper"),["cairnmoor"]);
+  assert.ok(adjacent("cinder").includes("nightwood"));
   assert.ok(area[gen.zoneIndex.cinder]>3.5e6);
   const regions=api.atlasRegions(gen,128);
   assert.ok(regions[gen.zoneIndex.meadows].loops.length>=2);
-  assert.ok(regions[gen.zoneIndex.longstrand].loops.length>=2);
+  assert.ok(regions[gen.zoneIndex.cairnmoor].loops.length>=2);
+  assert.ok(regions[gen.zoneIndex.saltwind].loops.length>=2);
 });
 
-test("all locations have roads, local landmarks, dry waystones and viable encounter packs",()=>{
+test("the planned road network, local landmarks, dry waystones and viable encounter packs cover the continent",()=>{
   const {api,game}=fixture(),gen=game.gen,world=api.terrain;
   const roads=new Set(),spawns=new api.Spawns(game);
   for(const road of world.roads){
@@ -2532,7 +2540,8 @@ test("all locations have roads, local landmarks, dry waystones and viable encoun
     }
   }
   for(const [i,zone] of world.zones.entries()){
-    assert.ok(roads.has(i),zone.id);
+    // The survey leaves the island, Rimewatch and Nightwood roadless.
+    assert.equal(roads.has(i),!["rimewatch","nightwood","saltwind"].includes(zone.id),zone.id);
     assert.equal(api.atlasZone(gen,...zone.graveyard),i,zone.id);
     assert.ok(gen.ground(...zone.graveyard)>gen.waterAt(...zone.graveyard),zone.id);
     assert.ok(world.landmarks.some(s=>s.zone===zone.id),zone.id);
@@ -2617,9 +2626,9 @@ test("a single Hand can reach 60 from any cape without respawns or crossing a sk
   }
   game.onLevelUp=()=>{};
   const routes=[
-    "greenhollow brine goldenreach wreckers cairnmoor whisperwood rift ashfall canopy cinder",
-    "frostpeak russet pinehollow amberleaf copper stonegrave giantsteps rimewatch sulphur obsidian canopy cinder",
-    "saltwind meadows brightwater bellhaven mirefen nightwood quartz obsidian canopy cinder"
+    "greenhollow silk whisperwood mirefen wreckers chalk blackwater nightwood rift ashfall canopy cinder",
+    "stonegrave russet pinehollow copper redrock frostpeak cairnmoor rimewatch sulphur obsidian canopy cinder",
+    "saltwind keys brightwater longstrand loam mirefen blackwater quartz obsidian canopy cinder"
   ];
   for(const route of routes){
     const record=recruit(route.split(" ")[0],"soldier");

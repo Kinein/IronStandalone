@@ -1,10 +1,20 @@
-# Aldmere environment
+# Aldmere
 
-Choose **Walk from wagon** in Window Hall or the game map, or [run from the wagon with your character](../../index.html#walk). The map starts with your active Hand. From the hall, choose a living Hand from your roster. If you haven't recruited one yet, you can explore as the Operator. The walk uses the character and equipment from the game in this browser. The campaign pauses until you choose **Return**. Exploring leaves your save and campaign position alone. There are no NPCs, creatures, combat or active quests on this route.
+## Play the campaign
+
+[Play from the wagon](../../index.html#wagon) or choose **Play from wagon** in Window Hall. Choose a living Hand or create a recruit with the expedition backstory. Walk up to the captain and provisioner and press **F**. Use **J** for the expedition journal, objectives and travel. **M** opens the atlas. This game uses your saved family.
+
+Follow the wagon track into Brackenford. The lane beside the well leads to the mill and river bridge. Continue south to Silkwood and the dyers, then follow the clues into Deepwood. The trail from Greenward Lodge passes the root arch, Cedar Post and the spring above the falls on its way to Oakheart. The ten destinations above the game are still available. You can reach Wing Hill in Gullcrag through **J**. Prison escapees start in Winterlock. Button 10 takes you south to Snowline Camp in Frostpeak.
+
+[Campaign sources and rebuild instructions](live/README.md) cover the merged terrain, quest logic, character saves and verification.
+
+## Scenery preview
+
+Choose **Scenery preview** in Window Hall or the game map, or [explore with your character](../../index.html#walk). The map starts with your active Hand. From the hall, choose a living Hand from your roster. If you haven't recruited one yet, you can explore as the Operator. The walk uses the character and equipment from the game in this browser. The campaign pauses until you choose **Return**. Exploring leaves your save and campaign position alone. There are no NPCs, creatures, combat or active quests on this route.
 
 [Start at the wagon](../../world.html#wagon) also works on its own, including offline in a modern WebGL 2 browser. The standalone island starts in first person. **Run as Hand** opens the game at the wagon. The planner’s **3D** links use the same island. Greenhollow, Silkwood and Deepwood use the [western Blender scenery](west/README.md). The other 35 regions retain their blockouts.
 
-## Explore
+## Preview controls
 
 The gold line on the map runs about 7.8 km. Follow the wagon track east to [Brackenford](../../world.html#brackenford). Turn south past the well and cross the West road bridge. Look for the copper vats and indigo cloth at the [dyers’ yard](../../world.html#silkwood), then follow the forest path to Birch Walk, the webbed den and Moth Glade. The Cedar road leads into [Deepwood](../../world.html#deepwood). Head west from Greenward Lodge to [Oakheart](../../world.html#oakheart).
 
