@@ -100,6 +100,8 @@ const Noble = (() => {
     layout(location=8) in vec3 planeWeights;
     uniform mat3 orbit;
     uniform vec2 projection, pan;
+    // Optional eye-space pivot and inverse viewing distance. Zero keeps orthographic projection.
+    uniform vec4 perspective;
     out vec3 vNormal, vPosition, vColor;
     out vec3 planeUV, planeMix;
     out vec2 tex;
@@ -107,7 +109,10 @@ const Noble = (() => {
     flat out int mat;
     void main() {
       vPosition = orbit * (position / 29000.);
-      gl_Position = vec4((vPosition.xy + pan) * projection, -vPosition.z*.45, 1.);
+      float depth = vPosition.z - perspective.z;
+      float w = 1. - depth * perspective.w;
+      vec2 xy = vPosition.xy - perspective.xy + (perspective.xy + pan) * w;
+      gl_Position = vec4(xy * projection, -depth*.45, w);
       vNormal = orbit * normal;
       vColor = color;
       mat = int(kind + .5);
@@ -238,7 +243,7 @@ const Noble = (() => {
         if(aniso) gl.texParameterf(gl.TEXTURE_2D,aniso.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(8,gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       }
       gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
-      this.u = Object.fromEntries(['orbit','projection','pan','clay','planeStrength','facePaint'].map(k=>[k,gl.getUniformLocation(program,k)]));
+      this.u = Object.fromEntries(['orbit','projection','perspective','pan','clay','planeStrength','facePaint'].map(k=>[k,gl.getUniformLocation(program,k)]));
     }
     set(asset) {
       const {gl}=this;
@@ -303,6 +308,8 @@ const Noble = (() => {
       const c=Math.cos(cam.yaw), s=Math.sin(cam.yaw);
       const a=Math.cos(cam.pitch), b=Math.sin(cam.pitch);
       gl.uniformMatrix3fv(u.orbit,false,[c,b*s,-a*s,0,a,b,s,-b*c,a*c]);
+      if(cam.perspective) gl.uniform4fv(u.perspective,cam.perspective);
+      else gl.uniform4f(u.perspective,0,0,0,0);
       gl.uniform2f(u.pan,cam.x,cam.y);
       gl.uniform2f(u.projection,2*scale/w,2*scale/h);
       gl.uniform1i(u.clay,clay);

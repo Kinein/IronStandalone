@@ -1,37 +1,54 @@
 # Cinnamon · Horse viewer
 
-[Open the comparison](index.html) in a browser with WebGL 2 and gzip decompression support. The page runs from a local checkout. It shares the [Noble viewer](../../Noble/Viewer/)'s renderer and studio theme and reads the [Human 13 drawings](../../Concepts/Horses/Human-13/) directly.
+[Open the comparison](index.html) in a browser with WebGL 2 and gzip decompression support. The page runs offline from a local checkout. It shares the [Noble viewer](../../Noble/Viewer/)'s renderer and studio theme and reads the [Human 13 drawings](../../Concepts/Horses/Human-13/) directly.
 
-- **Side by side** opens [Cinnamon 03](../Human-13/Iteration-03/Human-13-03.blend) in the relaxed pose beside the drawing. Use the model menu to [remove the tack](index.html#bare).
-- Open **[Saddled top](index.html#saddled-top)** or **[Bare top](index.html#top)** for an overhead comparison in the mirrored stance. The region menu offers both views and the saddled profile. The angle buttons alone keep the current equipment and stance.
-- **[Symmetric](index.html#symmetric)** shows the mirrored rest stance saved in Blender. Switch between **Relaxed** and **Symmetric** beside the model name in either pane. The camera stays in place. The [original horse](../Human-13/Human-13.blend) has a single fixed pose.
+## Compare the model and drawings
+
+- **[Side by side](index.html)** opens [Cinnamon 04](../Human-13/Iteration-04/Human-13-04.blend) beside the faceted profile. Use the model menu to [remove the tack](index.html#bare).
+- **[Rear ¾](index.html#rear)** matches the new rear drawing with a perspective camera, turned head and reversed stance. Earlier versions use their usual pose. **[Symmetric](index.html#symmetric)** shows the mirrored rest stance saved in Blender.
+- **[Saddled top](index.html#saddled-top)** and **[Bare top](index.html#top)** show the mirrored stance from above. The region menu offers both views and the saddled profile.
 - **[Overlay](index.html#overlay)** places the model over the drawing. Move the opacity slider to check outlines. Use Alt/Option with drag or scroll to adjust the drawing alone.
-- **[A / B](index.html#pair)** compares 03 with [02](../Human-13/Iteration-02/Human-13-02.blend). All three versions have 20,000 triangles with tack. The bare horse has 11,860 triangles in 03, 11,480 in 02 and 11,036 in 01. Each pane has its own version and stance controls. Toggle **Concept art** to add the drawing. **Linked** moves both cameras together. When separate, the last model you touched controls the angle and region buttons.
+- **[A / B](index.html#pair)** opens 04 beside 03. Both panes have independent version and stance controls. Toggle **Concept art** to add the drawing. **Linked** moves both cameras together. When separate, the last model you touched controls the angle and region buttons.
 - **[Model](index.html#model)** expands the active 3D view. **Clay** simplifies the materials for inspecting shape.
+
+| Model | Equipped triangles | Bare triangles |
+| --- | ---: | ---: |
+| [04 · Faceted](../Human-13/Iteration-04/Human-13-04.blend) | 10,000 | 4,996 |
+| [03](../Human-13/Iteration-03/Human-13-03.blend) | 20,000 | 11,860 |
+| [02](../Human-13/Iteration-02/Human-13-02.blend) | 20,000 | 11,480 |
+| [01](../Human-13/Human-13.blend) | 20,000 | 11,036 |
 
 Drag to orbit, scroll to zoom, and Shift-drag or right-drag to pan. Double-click to fit. On touchscreens, pinch to zoom and use two fingers to pan. Use the arrow keys on a focused model to rotate, or add Shift to pan. Shortcuts include C for concept art, O for overlay, L for linking, S for swapping models, G for clay and R for reset.
 
-## Comparing details
+## Inspect details
 
-Use the region menu for the [head](index.html#head), [muzzle](index.html#muzzle), [eyes and ears](index.html#brow), [mane and neck](index.html#neck), [saddle](index.html#saddle), [hoof](index.html#hoof) or [tail](index.html#tail). The direct head, muzzle and ear links start in the symmetric stance, which keeps the two reins separated in the portrait. Changing regions in the viewer keeps your chosen stance. Auto chooses the nearest available drawing. Front and back references show the bare horse. The overhead drawing follows the selected equipment. The painted views vary in scale and stance, so the alignment is approximate. **Match** returns to the drawing angle for the selected region. **Side** gives a true side view.
+The region menu frames the [head](index.html#head), [muzzle](index.html#muzzle), [eyes and ears](index.html#brow), [mane and neck](index.html#neck), [saddle](index.html#saddle), [hoof](index.html#hoof) and [tail](index.html#tail). Direct head, muzzle and ear links start in the symmetric stance. **Match** returns to the drawing angle for the selected region. **Side** gives a true side view.
 
-Drag or zoom the drawing to align landmarks. Choose a drawing in its menu to pin it, or inspect a full sheet. The fit icon beside that menu restores Auto.
+Auto uses the faceted artwork for 04 and the earlier drawings for 01–03. Front and back show the bare design. The overhead drawing follows the selected equipment. The illustrations vary in scale, perspective and stance, so alignment is approximate. Drag or zoom the drawing to align landmarks. Choose a drawing to pin it, or inspect the [full faceted sheet](index.html#sheet). The fit icon beside that menu restores Auto.
 
-The viewer uses the evaluated mesh normals and corner colours from Blender. In 03 the packed texture adds coat markings, hair strokes, embossed leather and woven linen. A second UV set in the viewer carries separate baked shadows for the bare and equipped models. Both stances share the rest pose shadows. The browser approximates studio lighting and highlights. Use a Blender render to inspect the procedural bump and reflections.
+The viewer uses the evaluated corner normals and colours from Blender. In 03 and 04 the packed texture adds coat markings, hair strokes, embossed leather and woven linen. A second UV set carries separate baked contact shadows for the bare and equipped models. All stances share the rest pose bakes. The browser approximates studio lighting and highlights. Use a Blender render to inspect the procedural bump and reflections.
 
-## Editing in Blender
+## Edit in Blender
 
-Each mesh in 02 and 03 has a live Mirror modifier on Y. Edit the negative Y side with **Relaxed stance** set to zero. The control is on **Cinnamon • anatomy** under **Object Properties → Custom Properties**. Set it to one for staggered feet and use the **Studio • relaxed** camera to match the drawing. The pose moves the legs and hooves after mirroring. In 03 it also lifts the far rein while both ends stay attached. The file has no armature.
+In 04 each of the 19 meshes has a live Mirror modifier across Y. Edit the negative Y side at rest. The horse faces −X with Z up and its hooves on Z = 0. The saddle and pad add 2,764 triangles. The bridle and reins add 2,240. The studio is excluded.
 
-Revision 03 opens in **Material Preview** with the packed artwork visible. Use **F12** for the portrait or select **Studio • face study** or **Studio • overhead** under **Scene Properties → Camera**. Solid mode shows the base colours. The saddle and bridle are in separate collections.
+Select **Cinnamon • anatomy** and find **Relaxed stance** under **Object Properties → Custom Properties**. Choose the corresponding camera under **Scene Properties → Camera**. The pose control works after mirroring and the file has no armature.
+
+| Value | View | Camera |
+| ---: | --- | --- |
+| 0 | Symmetric rest, saved default | Studio • portrait |
+| 1 | Staggered feet and a lifted near rein | Studio • relaxed |
+| −1 | Turned head with both reins following the bit | Studio • rear study |
+
+Use Material Preview for the packed textures and F12 for a render. Studio • face study and Studio • overhead provide detail views. Hide collections 02 and 03 together to see the bare body. Disable both collections for rendering to render without tack. The Image Editor contains **Cinnamon • Profile and details** and **Cinnamon • Rear study**. The Text Editor contains **Human 13 • Model notes**.
 
 ## Rebuild
 
-Run from the repository root with Blender 5.3 and Python 3. The exporter reads revision 03 by default and writes `assets/human13-03.js`. Use `-- 01` or `-- 02` in place of `-- 03` to rebuild one earlier revision. It reuses the Noble exporter's array and occlusion functions without running the character batch. The Cycles bake for 03 uses a temporary mesh and leaves the Blender file unchanged.
+Run from the repository root with Blender 5.3 and Python 3. The exporter reads one revision at a time and defaults to 04. It reuses the Noble exporter's array and occlusion functions without running the character batch. The Cycles bake for 03 and 04 uses a temporary mesh and leaves the Blender file unchanged.
 
 ```sh
-/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 4 --python-exit-code 6 -P Characters/Horses/Viewer/export.py -- 03
-python3 Characters/Horses/Viewer/pack.py local-specs/horse-model-viewer-03.html
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 4 --python-exit-code 6 -P Characters/Horses/Viewer/export.py -- 04
+python3 Characters/Horses/Viewer/pack.py local-specs/horse-model-viewer-04.html
 ```
 
-The second command produces a portable, offline HTML file containing all three revisions, the four reference images and the renderer. Repack after changing the viewer or its inputs. Keep the standalone copy in `local-specs/`.
+The first command writes `assets/human13-04.js`. Pass `01`, `02` or `03` after `--` to rebuild a specific earlier version. The second command produces one portable HTML file containing all four revisions, the six reference images and the renderer. Repack after changing the viewer or its inputs. Keep the standalone copy in `local-specs/`.

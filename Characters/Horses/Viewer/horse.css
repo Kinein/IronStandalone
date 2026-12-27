@@ -26,7 +26,7 @@
 .pane {background:radial-gradient(ellipse at 50% 42%,#53525a 0%,#393a43 50%,#272830 83%,#22232a 100%)}
 /* Use the drawing's field for direct palette comparisons. */
 main.side:not(.clay) .pane {background:#bb9b8e}
-main.side:not(.clay) .ground {background:radial-gradient(ellipse closest-side,#532d2099,#532d2055 60%,transparent)}
+.pane .ground {inset:0;transform:none;border-radius:0;background:none}
 main.side:not(.clay) :is(.stats,.stats .icon,.solo) {color:#452f2c}
 main.side:not(.clay) .solo:hover {background:#452f2c1f}
 main.side:not(.clay) .axes {filter:brightness(.5) saturate(1.7)}
@@ -99,7 +99,7 @@ main.overlay .pane.active {box-shadow:none}
 @media(max-width:700px){
   #modes button {padding:0 8px}
   #angles {order:4;flex-basis:100%}
-  #angles button {flex:1;height:31px}
+  #angles button {flex:1;height:31px;padding:0 3px;min-width:0;font-size:12px}
   .help {display:none}
   header {height:54px;padding:0 9px}
   .brand h1 {display:none}

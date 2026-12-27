@@ -44,12 +44,12 @@ function axes(canvas,c){
 // One expanded corner buffer preserves the faceted paint and custom normals.
 // Both tack states share positions and use their own baked contact shadows.
 async function unpack(snapshot) {
-  const {triangles,bare,data,atlas,visibility,bridle=0} = snapshot;
+  const {triangles,bare,data,atlas,visibility,bridle=0,rear=false} = snapshot;
   const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
   const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
   const buffer = await new Response(stream).arrayBuffer();
   const count = 3*triangles, body=3*bare, images=[];
-  const extra=(atlas ? 4*count+5*body : 0)+(visibility ? 4*count : 0)+5*bridle;
+  const extra=(atlas ? 4*count+5*body : 0)+(visibility ? 4*count : 0)+5*bridle+(rear ? 9*count : 0);
   if (buffer.byteLength !== count*14+body+extra || count > 65536) throw Error('Incomplete horse geometry');
   let offset = 0;
   function lanes(Type, width, n=count) {
@@ -62,7 +62,7 @@ async function unpack(snapshot) {
   const positions=lanes(Int16Array,3), normals=lanes(Int8Array,3), colors=lanes(Uint8Array,4);
   const shadow=offset;
   offset+=count+body;
-  let uv, dx, dn, height, tackNormal, lightUV;
+  let uv, dx, dn, height, tackNormal, lightUV, turn, turnNormal;
   for (const png of [atlas,visibility].filter(Boolean)) {
     const img=new Image();
     img.src='data:image/png;base64,'+png;
@@ -77,6 +77,10 @@ async function unpack(snapshot) {
   if(bridle) {
     height=lanes(Int16Array,1,bridle);
     tackNormal=lanes(Int8Array,3,bridle);
+  }
+  if(rear) {
+    turn=lanes(Int16Array,3);
+    turnNormal=lanes(Int8Array,3);
   }
   if(visibility) lightUV=lanes(Uint16Array,2);
   function asset(n, shadowOffset) {
@@ -111,7 +115,32 @@ async function unpack(snapshot) {
       }
       poses.push({vertex:relaxed,indices});
     }
-    return {poses,images,count:n,triangles:n/3,planeOffset};
+    if(rear) {
+      const turned=vertex.slice();
+      const xyz=new Int16Array(turned.buffer,0,n*3);
+      const shading=new Int8Array(turned.buffer,n*10,n*3);
+      for(let i=0;i<xyz.length;i++) {
+        xyz[i]+=turn[i];
+        shading[i]+=turnNormal[i];
+      }
+      poses.push({vertex:turned,indices});
+    }
+    // Locate the four sole centres from the evaluated pose. This keeps the
+    // contact shadows under the feet in both directions of the stride.
+    for(const pose of poses) {
+      const xyz=new Int16Array(pose.vertex.buffer,0,n*3);
+      const scale=1/(.004*snapshot.scale*29000);
+      const hooves=Array.from({length:4},()=>[Infinity,-Infinity,Infinity,-Infinity]);
+      for(let i=0;i<n*3;i+=3) {
+        if(265-xyz[i+1]*scale < 517.8) continue;
+        const x=472+xyz[i]*scale, d=xyz[i+2]*scale;
+        const box=hooves[(x>526?2:0)+(d>0?1:0)];
+        box[0]=Math.min(box[0],x); box[1]=Math.max(box[1],x);
+        box[2]=Math.min(box[2],d); box[3]=Math.max(box[3],d);
+      }
+      pose.feet=hooves.filter(b=>Number.isFinite(b[0])).map(([a,b,c,d])=>[(a+b)/2,(c+d)/2,518]);
+    }
+    return {poses,images,count:n,triangles:n/3,planeOffset,planes:rear?1:0};
   }
   return {equipped:asset(count,shadow),bare:asset(body,shadow+count)};
 }
@@ -124,7 +153,8 @@ const region=$('#focus'), artCanvas=$('canvas',art);
 // Model coordinates in the supplied tack sheet, with 250 design pixels per metre.
 // [X, depth toward camera, Y from top, width, height, depth]
 const areas={
-  body:[472,0,265,632,538,225],
+  body:[472,0,265,640,538,225],
+  rear:[504,0,297,635,545,210],
   head:[241,0,112,208,220,116],
   muzzle:[199,0,168,88,84,66],
   brow:[236,0,65,123,128,100],
@@ -138,6 +168,13 @@ const areas={
 // Crops in 768-wide sheet coordinates. Each anchor maps a drawing landmark
 // to the corresponding model landmark instead of fitting the entire collage.
 const refs={
+  faceted:['angularTack',[66,0,341,270],236,132.5,.5,'body'],
+  rear:['rearArt',[0,0,768,512],384,256,768/900,'rear'],
+  facetedBridle:['angularTack',[437,0,312,268],529.6,106.4,1.005,'head'],
+  facetedSaddle:['angularTack',[45,270,290,242],185.5,380.5,1.04,'saddle'],
+  facetedHoof:['angularTack',[339,271,164,241],413,406,2.035,'hoof'],
+  facetedTail:['angularTack',[515,273,213,239],617,384,.831,'tail'],
+  facetedSheet:['angularTack',[0,0,768,512]],
   equipped:['tack',[38,0,396,270],236,132.5,.5,'body'],
   bare:['profile',[0,0,768,768],383,365,1.376,'body'],
   front:['body',[382,0,143,291],452.5,145,.53,'body'],
@@ -153,6 +190,8 @@ const refs={
   bodySheet:['body',[0,0,768,512]]
 };
 function matchedAngles(name) {
+  if(name==='rear') return {yaw:-Math.atan(.692),pitch:Math.atan(.164/Math.hypot(.692,1))};
+  if(name==='tail') return {yaw:-5*rad,pitch:5*rad};
   if(['head','muzzle','brow'].includes(name)) return {yaw:23*rad,pitch:-1*rad};
   if(name==='saddle') return {yaw:6*rad,pitch:4.4*rad};
   return {yaw:14*rad,pitch:3*rad};
@@ -165,7 +204,7 @@ function atMatch(c) {
 const alignment=()=>({x:0,y:0,zoom:1});
 let mode='side', active=0, linked=true, clay=false, third=false, models;
 let manual=alignment(), detached=alignment(), frame=0;
-const panes=['equipped','old'].map((id,i)=>{
+const panes=['faceted','equipped'].map((id,i)=>{
   const el=$('#panel').content.firstElementChild.cloneNode(true);
   main.insertBefore(el,art);
   const name=i?'B':'A';
@@ -181,7 +220,7 @@ for(const node of $$('i[data-icon]')) node.outerHTML=icon(node.dataset.icon);
 if(!document.fullscreenEnabled) $('#full').hidden=true;
 
 function setStance(p,value) {
-  p.stance.value=value;
+  p.stance.value=value==='rear' && !p.id.startsWith('faceted')?'relaxed':value;
   $('.stance span',p.el).textContent=p.stance.selectedOptions[0].text;
   draw();
 }
@@ -193,6 +232,8 @@ function equip(p,id) {
   prefix.textContent='Cinnamon ';
   $('.label',p.el).replaceChildren(prefix,title.slice(prefix.textContent.length));
   $('.stance',p.el).hidden=id.startsWith('first');
+  $('option[value="rear"]',p.stance).hidden=!id.startsWith('faceted');
+  setStance(p,p.stance.value);
   p.canvas.setAttribute('aria-label',title+', interactive 3D model');
   if(!models || !p.stage) return;
   const mesh=models[id];
@@ -217,6 +258,16 @@ function autoView(p) {
   const bare=p.id.endsWith('bare');
   if(pitch>55*rad) return bare?'top':'saddled-top';
   if(Math.abs(Math.sin(yaw))>.78) return Math.sin(yaw)>0?'front':'back';
+  if(p.id.startsWith('faceted')) {
+    if(focus==='hoof') return 'facetedHoof';
+    if(focus==='tail') return 'facetedTail';
+    if(!bare) {
+      if(['head','muzzle','brow'].includes(focus)) return 'facetedBridle';
+      if(focus==='saddle') return 'facetedSaddle';
+      if((focus==='rear'||focus==='body')&&Math.sin(yaw)<-.24) return 'rear';
+      return 'faceted';
+    }
+  }
   if(['head','muzzle','brow'].includes(focus)) return bare?'face':'bridle';
   if(focus==='saddle' && !bare) return 'saddle';
   if(focus==='hoof' || focus==='tail') return focus;
@@ -226,8 +277,11 @@ function updateControls() {
   const p=panes[active], c=p.cam;
   main.classList.toggle('clay',clay);
   for(const q of panes) q.el.classList.toggle('active',mode==='pair' && !linked && p===q);
-  for(const b of $$('#angles button'))
-    pressed(b,b.hasAttribute('data-match')?atMatch(c):Math.cos(c.yaw-b.dataset.angle*rad)>.99999 && Math.abs(c.pitch-(b.dataset.pitch||0)*rad)<.005);
+  for(const b of $$('#angles button')) {
+    if(b.hasAttribute('data-rear')) pressed(b,c.focus==='rear'&&atMatch(c));
+    else if(b.hasAttribute('data-match')) pressed(b,c.focus!=='rear'&&atMatch(c));
+    else pressed(b,Math.cos(c.yaw-b.dataset.angle*rad)>.99999 && Math.abs(c.pitch-(b.dataset.pitch||0)*rad)<.005);
+  }
   region.value=c.focus;
   $('#focus-label').textContent=region.selectedOptions[0].text;
   const view=drawing.value==='auto'?autoView(p):drawing.value;
@@ -270,22 +324,38 @@ function sync(p) {
 }
 function resetArt() {manual=alignment();detached=alignment();draw()}
 function reset() {
-  for(const p of panes) p.cam=camera();
+  for(const p of panes) {
+    p.cam=camera();
+    if(p.stance.value==='rear') setStance(p,'relaxed');
+  }
   drawing.value='auto';
   slider.value='50';
   resetArt();
 }
 function focus(p,name) {
+  if(name==='rear') return matchSheet('rear');
+  if(p.cam.focus==='rear') {
+    for(const q of panes) if((linked||q===p)&&q.stance.value==='rear') setStance(q,'relaxed');
+  }
   if(atMatch(p.cam)) Object.assign(p.cam,matchedAngles(name));
   Object.assign(p.cam,{focus:name,zoom:1,x:0,y:0});
   resetArt();
   sync(p);
 }
-// Project in the same basis as Noble.Stage. The pivot stays in the region on orbit.
-function project([x,d,y],cam) {
+// The rear camera uses the same eye position as the Blender study.
+const rearDistance=3.48/.004;
+function orbit([x,d,y],cam) {
   x-=472; y=265-y;
   const a=Math.cos(cam.yaw), b=Math.sin(cam.yaw);
-  return [a*x+b*d, Math.cos(cam.pitch)*y+Math.sin(cam.pitch)*(b*x-a*d)];
+  const c=Math.cos(cam.pitch), s=Math.sin(cam.pitch), z=a*d-b*x;
+  return [a*x+b*d, c*y-s*z, s*y+c*z];
+}
+function project(point,cam) {
+  const [x,y,z]=orbit(point,cam);
+  if(cam.focus!=='rear') return [x,y,1];
+  const [u,v,w]=orbit(areas.rear,cam);
+  const scale=1/(1-(z-w)/rearDistance);
+  return [u+(x-u)*scale,v+(y-v)*scale,scale];
 }
 function unit(p) {
   const {clientWidth:w,clientHeight:h}=p.canvas, c=p.cam;
@@ -300,22 +370,43 @@ function centerY(h) {
   const margin=mode==='overlay'?38:h<320?23:33;
   return h/2-Math.min(margin/2,h*.075);
 }
+function groundShadow(p,c,k,dx,dy,w,h,pose) {
+  const ground=$('.ground',p.el);
+  if(mode==='overlay'||!p.stage?.mesh) return;
+  const feet=p.stage.mesh.poses[pose].feet;
+  const warm=mode==='side'&&!clay;
+  const ink=warm?'68,28,12':'3,4,11';
+  const shadows=[];
+  function ellipse(x,y,rx,ry,opacity){
+    const px=w/2+(x+dx)*k, py=h/2-(y+dy)*k;
+    shadows.push(`radial-gradient(ellipse ${rx*k}px ${ry*k}px at ${px}px ${py}px, rgba(${ink},${opacity}), rgba(${ink},${opacity*.64}) 45%, transparent)`);
+  }
+  const pitch=Math.abs(Math.sin(c.pitch));
+  for(const foot of feet) {
+    const [x,y,s]=project(foot,c);
+    ellipse(x,y,28*s,(3.8+20*pitch)*s,.57);
+    ellipse(x+4,y,57*s,(8+38*pitch)*s,.22);
+  }
+  // Successive patches follow the projected spine in a three-quarter view.
+  for(let i=0;i<5;i++){
+    const [x,y]=project([355+i*96,0,518],c);
+    ellipse(x,y,74+68*Math.abs(Math.cos(c.yaw)),8+78*pitch,c.focus==='rear' ? .35 : .19);
+  }
+  ground.style.backgroundImage=shadows.join(',');
+  ground.style.opacity=String(1-clamp(-c.pitch*3,0,1));
+}
 function drawHorse(p) {
   const c=p.cam, k=unit(p)*c.zoom;
   const {clientWidth:w,clientHeight:h}=p.canvas;
   const [x,y]=project(areas[c.focus],c);
   const dx=c.x-x, dy=c.y-y+(h/2-centerY(h))/k;
-  const factor=.004*ridingHorse03.scale;
-  const pose=p.stance.value==='relaxed' && p.stage?.mesh?.poses.length>1 ? 1 : 0;
-  p.stage?.draw({...c,x:dx*factor,y:dy*factor},pose,k/factor,clay);
+  const factor=.004*ridingHorse04.scale;
+  const pose=p.stance.value==='rear' ? 2 : p.stance.value==='relaxed' && p.stage?.mesh?.poses.length>1 ? 1 : 0;
+  const perspective=c.focus==='rear' ?
+    [...orbit(areas.rear,c).map(v=>v*factor),1/(rearDistance*factor)] : null;
+  p.stage?.draw({...c,x:dx*factor,y:dy*factor,perspective},pose,k/factor,clay);
   p.canvas.style.opacity=mode==='overlay'?slider.value/100:1;
-  const ground=$('.ground',p.el);
-  const [gx,gy]=project([540,0,518],c);
-  ground.style.width=k*(90+410*Math.abs(Math.cos(c.yaw)))+'px';
-  ground.style.height=k*(19+65*Math.abs(Math.sin(c.pitch)))+'px';
-  ground.style.left=w/2+(gx+dx)*k+'px';
-  ground.style.top=h/2-(gy+dy)*k+'px';
-  ground.style.opacity=String(Math.max(0,1-Math.abs(c.pitch)*1.5));
+  groundShadow(p,c,k,dx,dy,w,h,pose);
   $('.percent',p.el).textContent=Math.round(100*c.zoom)+'%';
   axes($('.axes',p.el),c);
 }
@@ -354,7 +445,7 @@ function drawArt(p) {
   const reflect=auto && !['front','back'].includes(key) && Math.cos(c.yaw)<0;
   if(auto) {
     // All side drawings share one scale per region. A pinned drawing is free
-    // to move separately, including the two complete multi-view sheets.
+    // to move separately, including the complete multi-view sheets.
     const framing=linked || mode==='pair' ? c : detached;
     const k=unit(p)*framing.zoom;
     scale=k*manual.zoom/ratio;
@@ -513,7 +604,9 @@ observer.observe(artCanvas);
 for(const img of $$('img')) img.onload=img.onerror=draw;
 for(const b of $$('#modes button')) b.onclick=()=>layout(b.dataset.mode);
 for(const b of $$('#angles button')) b.onclick=()=>{
+  if(b.hasAttribute('data-rear')) return matchSheet('rear');
   const p=panes[active];
+  if(p.cam.focus==='rear' && !b.hasAttribute('data-match')) focus(p,'body');
   const angles={yaw:b.dataset.angle*rad,pitch:(b.dataset.pitch||0)*rad};
   Object.assign(p.cam,b.hasAttribute('data-match')?matchedAngles(p.cam.focus):angles);
   resetArt();sync(p);
@@ -531,14 +624,14 @@ $('#align').onclick=()=>{
 drawing.onchange=resetArt;
 slider.oninput=draw;
 function matchSheet(view) {
-  const top=view!=='profile';
+  const top=view==='top'||view==='saddled-top', rear=view==='rear';
   const activePane=panes[active];
   for(const p of panes) {
     if(p!==activePane && !linked) continue;
-    const prefix=p.id.startsWith('first')?'first':p.id.startsWith('old')?'old':'';
+    const prefix=p.id.replace(/bare$|^equipped$/g,'');
     equip(p,view==='top'?prefix+'bare':prefix||'equipped');
-    setStance(p,top?'symmetric':'relaxed');
-    Object.assign(p.cam,camera(),top?{yaw:0,pitch:Math.PI/2}:{});
+    setStance(p,top?'symmetric':rear?'rear':'relaxed');
+    Object.assign(p.cam,camera(),top?{yaw:0,pitch:Math.PI/2}:rear?{focus:'rear',...matchedAngles('rear')}:{});
   }
   drawing.value='auto';
   resetArt();
@@ -551,10 +644,10 @@ $('#reset').onclick=reset;
 $('#swap').onclick=()=>{
   const [a,b]=panes;
   [a.cam,b.cam]=[b.cam,a.cam];
-  const stance=a.stance.value;
-  setStance(a,b.stance.value);setStance(b,stance);
+  const sa=a.stance.value,sb=b.stance.value;
   const first=a.id;
   equip(a,b.id);equip(b,first);
+  setStance(a,sb);setStance(b,sa);
   activate(panes[1-active]);
 };
 $('#link').onclick=()=>{
@@ -580,20 +673,21 @@ function preset(){
   active=0;
   linked=true;clay=false;third=false;
   reset();
-  equip(panes[0],view==='bare'?'bare':'equipped');
-  equip(panes[1],view==='bare'?'oldbare':'old');
+  equip(panes[0],view==='bare'?'facetedbare':'faceted');
+  equip(panes[1],view==='bare'?'bare':'equipped');
   for(const p of panes) {
     setStance(p,['symmetric','head','brow','muzzle'].includes(view)?'symmetric':'relaxed');
     if(view==='symmetric') Object.assign(p.cam,{yaw:25*rad,pitch:5*rad});
   }
   if(view==='top'||view==='saddled-top') matchSheet(view);
+  if(view==='sheet') drawing.value='facetedSheet';
   if(Object.hasOwn(areas,view))focus(panes[active],view);
   layout(['model','overlay','pair'].includes(view)?view:'side');
 }
 window.addEventListener('hashchange',preset);
 preset();
-Promise.all([unpack(ridingHorse03),unpack(ridingHorse02),unpack(ridingHorse)]).then(([data,last,first])=>{
-  models={...data,old:last.equipped,oldbare:last.bare,first:first.equipped,firstbare:first.bare};
+Promise.all([ridingHorse04,ridingHorse03,ridingHorse02,ridingHorse].map(unpack)).then(([current,data,last,first])=>{
+  models={faceted:current.equipped,facetedbare:current.bare,...data,old:last.equipped,oldbare:last.bare,first:first.equipped,firstbare:first.bare};
   for(const p of panes) equip(p,p.id);
 }).catch(e=>{
   for(const p of panes) p.message.textContent='Cannot load horse. '+e.message;

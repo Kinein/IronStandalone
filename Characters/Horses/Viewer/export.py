@@ -17,7 +17,7 @@ read, occlusion = helpers["read"], helpers["occlusion"]
 
 
 # Material numbers above the shared renderer's range identify the paint layers
-# in revision 03. The earlier snapshots retain their original material numbers.
+# from revision 03 onward. The earlier snapshots retain their original numbers.
 MATERIALS = {
     'Sorrel & mealy muzzle': 20, 'Mahogany locks': 21, 'Burnished hide': 22,
     'Woven flax': 23, 'Old brass': 24, 'Glass': 25, 'Glint': 26, 'Oiled leather': 27,
@@ -60,11 +60,11 @@ def geometry(group, deps, painted=False):
     return tuple(np.concatenate(items) for items in (points, normals, triangles, corner_normals, paint, coords))
 
 
-def export(revision='03'):
-    if revision not in ('01', '02', '03'):
-        raise ValueError('Specify one horse revision: 01, 02 or 03')
+def export(revision='04'):
+    if revision not in ('01', '02', '03', '04'):
+        raise ValueError('Specify one horse revision from 01 through 04')
     original = revision == '01'
-    painted = revision == '03'
+    painted = revision in ('03', '04')
     source = HORSE / ('Human-13.blend' if original else f'Iteration-{revision}/Human-13-{revision}.blend')
     bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
     scene = bpy.context.scene
@@ -79,7 +79,7 @@ def export(revision='03'):
         faces += offset
         offset += len(p)
     points, normals, faces, corners, colors, uv = [np.concatenate(field) for field in zip(*blocks)]
-    assert len(faces) == 20000 and faces.size <= 65536
+    assert len(faces) == (10000 if revision == '04' else 20000) and faces.size <= 65536
     normals /= np.maximum(np.linalg.norm(normals, axis=1, keepdims=True), 1e-8)
     corners /= np.maximum(np.linalg.norm(corners, axis=1, keepdims=True), 1e-8)
     covered = occlusion(points, normals, faces)
@@ -103,7 +103,7 @@ def export(revision='03'):
         assert texture.startswith(b'\x89PNG') and uv.min() >= 0 and uv.max() <= 1
         snapshot['atlas'] = b64encode(texture).decode('ascii')
         fields.append(np.rint(uv * 65535).astype('<u2'))
-        # The pose moves the feet along X and lifts the far rein along Z in 03.
+        # The profile moves the feet along X. In 03 and 04 the rein also lifts along Z.
         body = bpy.data.objects['Cinnamon • anatomy']
         assert body['Relaxed stance'] == 0
         body['Relaxed stance'] = 1.
@@ -132,6 +132,30 @@ def export(revision='03'):
             normals_delta = np.rint(swizzle(shading) * 127).astype('i1') - fields[1][-count:]
             snapshot['bridle'] = count
             fields.extend([vertical.astype('<i2'), normals_delta])
+        if revision == '04':
+            # The rear study reverses the stance and turns the head, mane and
+            # reins together. Use Blender's exact evaluated pose for all corners.
+            body['Relaxed stance'] = -1.
+            body.update_tag()
+            bpy.context.view_layer.update()
+            offset = 0
+            rear = []
+            for group in groups:
+                pt, _, tri, shade, *_ = geometry(group, bpy.context.evaluated_depsgraph_get())
+                tri += offset
+                offset += len(pt)
+                rear.append((pt, tri, shade))
+            pt, tri, shade = (np.concatenate(block) for block in zip(*rear))
+            assert np.array_equal(tri, faces)
+            shade /= np.maximum(np.linalg.norm(shade, axis=1, keepdims=True), 1e-8)
+            position = np.rint(swizzle(pt[index] - center) * scale * 29000)
+            assert np.abs(position).max() < 32768
+            snapshot['rear'] = True
+            fields.extend([(position - xyz).astype('<i2'),
+                           np.rint(swizzle(shade) * 127).astype('i1') - fields[1]])
+            body['Relaxed stance'] = 0.
+            body.update_tag()
+            bpy.context.view_layer.update()
     if painted:
         bake = runpy.run_path(str(HERE / 'bake.py'))
         light_uv, visibility = bake['contact_map'](points, faces, corners, bare)

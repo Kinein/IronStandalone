@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Aldmere · Cinnamon · Horse viewer</title>
+  <title>Aldmere · Cinnamon 04 · Horse viewer</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="../../Noble/Viewer/studio.css">
   <link rel="stylesheet" href="horse.css">
@@ -11,6 +11,7 @@
   <script defer src="assets/human13.js"></script>
   <script defer src="assets/human13-02.js"></script>
   <script defer src="assets/human13-03.js"></script>
+  <script defer src="assets/human13-04.js"></script>
   <script defer src="shader.js"></script>
   <script defer src="viewer.js"></script>
 </head>
@@ -41,6 +42,8 @@
           <div class="versions">
             <label class="picker"><span class="letter"></span><span class="label"></span><i data-icon="down"></i>
               <select>
+                <option value="faceted">Cinnamon 04 · Equipped</option>
+                <option value="facetedbare">Cinnamon 04 · Bare</option>
                 <option value="equipped">Cinnamon 03 · Equipped</option>
                 <option value="bare">Cinnamon 03 · Bare</option>
                 <option value="old">Cinnamon 02 · Equipped</option>
@@ -54,6 +57,7 @@
               <select>
                 <option value="relaxed">Relaxed</option>
                 <option value="symmetric">Symmetric</option>
+                <option value="rear">Rear study</option>
               </select>
             </label>
           </div>
@@ -81,16 +85,25 @@
         <label class="picker"><i data-icon="art"></i><span id="drawing-title">Auto</span><i data-icon="down"></i>
           <select id="drawing" aria-label="Reference drawing">
             <option value="auto">Auto · Follow camera</option>
-            <optgroup label="Body">
+            <optgroup label="04 · Faceted">
+              <option value="faceted">Faceted profile</option>
+              <option value="rear">Rear ¾</option>
+              <option value="facetedBridle">Faceted head</option>
+              <option value="facetedSaddle">Faceted saddle</option>
+              <option value="facetedHoof">Faceted hoof</option>
+              <option value="facetedTail">Faceted tail</option>
+              <option value="facetedSheet">Faceted sheet</option>
+            </optgroup>
+            <optgroup label="Original · Body">
               <option value="equipped">Equipped profile</option><option value="bare">Bare profile</option>
               <option value="front">Front</option><option value="back">Back</option>
               <option value="saddled-top">Saddled top</option><option value="top">Bare top</option>
             </optgroup>
-            <optgroup label="Details">
+            <optgroup label="Original · Details">
               <option value="bridle">Head &amp; bridle</option><option value="face">Bare head</option>
               <option value="saddle">Saddle</option><option value="hoof">Hoof</option><option value="tail">Tail</option>
             </optgroup>
-            <optgroup label="Full sheets">
+            <optgroup label="Original · Full sheets">
               <option value="tackSheet">Tack sheet</option><option value="bodySheet">Turnaround</option>
             </optgroup>
           </select>
@@ -114,7 +127,8 @@
         <button id="link" aria-label="Link cameras" title="Link cameras (L)"></button>
         <label class="picker"><i data-icon="focus"></i><span id="focus-label">Full body</span><i data-icon="down"></i>
           <select id="focus" aria-label="Frame a region">
-            <option value="body">Full body</option><option value="head">Head</option>
+            <option value="body">Full body</option><option value="rear">Rear ¾</option>
+            <option value="head">Head</option>
             <option value="muzzle">Muzzle</option><option value="brow">Eyes &amp; ears</option>
             <option value="neck">Mane &amp; neck</option><option value="saddle">Saddle</option>
             <option value="fore">Forelegs</option><option value="hind">Hind legs</option>
@@ -128,7 +142,8 @@
       <div class="seg" id="angles" role="group" aria-label="Camera angle">
         <button data-angle="14" data-pitch="3" data-match title="Match the selected detail in the drawing">Match</button>
         <button data-angle="0">Side</button>
-        <button data-angle="45" data-pitch="8" title="Three-quarter view">¾</button>
+        <button data-angle="45" data-pitch="8" title="Front three-quarter view">¾</button>
+        <button data-rear title="Match the rear three-quarter study">Rear ¾</button>
         <button data-angle="90">Front</button>
         <button data-angle="-90">Back</button>
         <button data-angle="0" data-pitch="90">Top</button>
@@ -149,6 +164,8 @@
   </footer>
   <div hidden>
     <img id="saddledTop" alt="" src="../../Concepts/Horses/Human-13/saddled-top.png">
+    <img id="angularTack" alt="" src="../../Concepts/Horses/Human-13/tack-faceted.png">
+    <img id="rearArt" alt="" src="../../Concepts/Horses/Human-13/saddled-faceted.png">
     <img id="tack" alt="" src="../../Concepts/Horses/Human-13/tack.png">
     <img id="body" alt="" src="../../Concepts/Horses/Human-13/body.png">
     <img id="profile" alt="" src="../../Concepts/Horses/Human-13/profile.png">

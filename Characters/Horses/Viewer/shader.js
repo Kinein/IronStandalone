@@ -10,6 +10,8 @@ const horseFragment = `#version 300 es
   flat in int mat;
   uniform sampler2D silk, skin;
   uniform bool clay;
+  uniform mat3 orbit;
+  uniform float planeStrength;
   out vec4 pixel;
 
   vec3 linearColor(vec3 c) { return pow(max(c,vec3(0)),vec3(2.2)); }
@@ -73,9 +75,44 @@ const horseFragment = `#version 300 es
       float strength=hide ? .021 : locks ? .008 : flax ? .004 : .008;
       gloss=vec3(1.,.878,.747)*strength*lobe(n,key+view,power);
     }
+    // Narrow warm strip lights on the cut edges of the new design. The
+    // material response is view dependent, so it travels with the orbit.
+    bool folded=planeStrength>.5&&!clay;
+    if(folded) {
+      vec3 local=transpose(orbit)*vPosition;
+      float farSide=smoothstep(.03,.126,-local.z*orbit[2].z);
+      float strip=pow(max(0.,dot(n,normalize(vec3(-.84,.68,.02)))),8.);
+      float crown=pow(max(0.,dot(n,normalize(vec3(.25,1.,.04)))),12.);
+      float outline=smoothstep(.54,.91,max(-n.x,n.y))*(1.-smoothstep(.055,.41,n.z));
+      float roll=max(0.,dot(n,normalize(vec3(-.92,.68,.34))));
+      if(coat||locks||hide||flax) {
+        shade=.17+.744*diff+.117*bounce+.19*roll;
+        if(coat) {
+          base*=vec3(1.04,.94,.9);
+          shade*=1.-.33*farSide*smoothstep(.012,.28,-local.y);
+        }
+        if(locks) base*=vec3(1.18,1.,.94);
+        if(hide) base*=vec3(.99,.88,.86);
+        if(flax) shade*=1.22;
+        float amount=hide?.22:locks?.50:.54;
+        gloss+=vec3(1.,.51,.19)*amount*(.81*strip+.64*crown+1.13*outline);
+        gloss+=vec3(1.,.55,.29)*.054*pow(roll,6.);
+        if(locks||hide) gloss*=.54+.46*max(n.y,0.);
+        float grazing=pow(max(0.,-n.x*.80+n.y*.59),4.)*(1.-smoothstep(.20,.64,n.z));
+        if(coat||locks) gloss+=vec3(.69,.33,.10)*grazing;
+        if(hide) gloss+=vec3(.28,.11,.031)*crown;
+      } else if(metal) {
+        base*=vec3(1.33,1.08,.84);
+        gloss+=vec3(1.,.70,.41)*(.55*strip+.46*crown+.26*outline);
+      }
+    }
     vec3 color=base*shade*(1.-edge*.21)+gloss;
     color+=(base*vec3(.188,.143,.097)+vec3(.012,.008,.004))*rim*rim;
     color*=1.-min(shadow,.98)*vec3(.82,.89,.953);
-    if(!clay) color+=vec3(.0036,.0019,.0013);
+    if(folded) {
+      // Preserve a deep return under the chin, saddle and barrel.
+      color*=1.-.24*smoothstep(.04,.58,-n.y);
+      color+=vec3(.0026,.0011,.00052);
+    } else if(!clay) color+=vec3(.0036,.0019,.0013);
     pixel=vec4(pow(max(color,vec3(0)),vec3(1./2.2)),1.);
   }`;

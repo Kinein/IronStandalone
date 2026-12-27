@@ -2,6 +2,12 @@
 
 Use the warm cinnamon coat from option 13 in Human-Light-11-15.png. Keep the legs plain, the muzzle lighter, and the mane and tail a deeper reddish brown. The new tail is short and narrow. Let the longest lock end at hock height. Leave the lower hind legs visible.
 
+## Faceted design · Iteration 04
+
+Use the [faceted sheet](tack-faceted.png) for the profile, head, saddle, hoof and hindquarters. The [rear three-quarter drawing](saddled-faceted.png) shows the turn of the head, the saddle from behind and the long planes across the croup. Both drawings are packed into [Cinnamon 04](../../../Horses/Human-13/Iteration-04/Human-13-04.blend).
+
+Review the [profile](../../../Horses/Viewer/index.html), [rear study](../../../Horses/Viewer/index.html#rear) or [full sheet](../../../Horses/Viewer/index.html#sheet) in the interactive viewer. The original overhead, front and back drawings below still supply those angles.
+
 ## Setting up the reference views
 
 Use [profile.png](profile.png) for the outline and [body.png](body.png) for the front, rear, top and face. For a first pass in Blender, face the horse along −X with Z up and set the soles on Z = 0. The proposed withers height is 1.50 m.
