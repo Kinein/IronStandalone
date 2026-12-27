@@ -148,7 +148,15 @@ async function unpack(snapshot) {
     }
     return {poses,images,count:n,triangles:n/3,planeOffset,planes:rear?1:0};
   }
-  return {equipped:asset(count,shadow),bare:asset(body,shadow+count)};
+  const equipped=asset(count,shadow);
+  if(bridle) {
+    // The exported corner order is horse, saddle, then bridle and reins.
+    // Keep the full vertex layout for the UV/pose offsets. Draw just the middle indices.
+    const indices=equipped.poses[0].indices.subarray(body,count-bridle);
+    const poses=equipped.poses.map(({vertex})=>({vertex,indices,feet:[]}));
+    equipped.saddle={...equipped,poses,triangles:indices.length/3};
+  }
+  return {equipped,bare:asset(body,shadow+count)};
 }
 
 const clamp=(v,lo,hi)=>Math.max(lo,Math.min(v,hi));
@@ -165,7 +173,9 @@ const areas={
   muzzle:[199,0,168,88,84,66],
   brow:[236,0,65,123,128,100],
   neck:[319,0,143,314,271,138],
+  mane:[320,0,88,316,172,121],
   saddle:[518,0,207,254,232,218],
+  tack:[518,0,207,254,232,218],
   legs:[529,0,378,468,309,172],
   fore:[385,0,390,180,290,127],
   hind:[674,0,373,220,317,146],
@@ -178,7 +188,7 @@ const refs={
   faceted:['angularTack',[66,0,341,270],236,132.5,.5,'body'],
   rear:['rearArt',[0,0,768,512],384,256,768/900,'rear'],
   facetedBridle:['angularTack',[437,0,312,268],529.6,106.4,1.005,'head'],
-  facetedSaddle:['angularTack',[45,270,290,242],185.5,380.5,1.04,'saddle'],
+  facetedSaddle:['angularTack',[45,270,290,242],181.4,384.3,1.006,'saddle'],
   facetedHoof:['angularTack',[339,271,164,241],413,406,2.035,'hoof'],
   facetedTail:['angularTack',[515,273,213,239],617,384,.831,'tail'],
   facetedSheet:['angularTack',[0,0,768,512]],
@@ -200,7 +210,7 @@ function matchedAngles(name) {
   if(name==='rear') return {yaw:-Math.atan(.692),pitch:Math.atan(.164/Math.hypot(.692,1))};
   if(name==='tail') return {yaw:-5*rad,pitch:5*rad};
   if(['head','muzzle','brow'].includes(name)) return {yaw:23*rad,pitch:-1*rad};
-  if(name==='saddle') return {yaw:6*rad,pitch:4.4*rad};
+  if(name==='saddle'||name==='tack') return {yaw:6*rad,pitch:4.4*rad};
   return {yaw:14*rad,pitch:3*rad};
 }
 const camera=()=>({...matchedAngles('body'),focus:'body',zoom:1,x:0,y:0});
@@ -211,7 +221,7 @@ function atMatch(c) {
 const alignment=()=>({x:0,y:0,zoom:1});
 let mode='side', active=0, linked=true, clay=false, third=false, models;
 let manual=alignment(), detached=alignment(), frame=0;
-const panes=['faceted','facetedOriginal'].map((id,i)=>{
+const panes=['faceted','facetedRefined'].map((id,i)=>{
   const el=$('#panel').content.firstElementChild.cloneNode(true);
   main.insertBefore(el,art);
   const name=i?'B':'A';
@@ -236,7 +246,7 @@ function setStance(p,value) {
 function matchAlternate(p) {
   const other=panes[1-p.i];
   if(mode==='pair'||!p.id.startsWith('faceted')||!other.id.startsWith('faceted')) return;
-  const cut=p.id.startsWith('facetedOriginal')?'faceted':'facetedOriginal';
+  const cut=['faceted','facetedbare'].includes(p.id)?'facetedRefined':'faceted';
   const id=p.id.endsWith('bare')?cut+'bare':cut;
   if(other.id!==id) equip(other,id);
   setStance(other,p.stance.value);
@@ -248,16 +258,25 @@ function equip(p,id) {
   prefix.className='horse-name';
   prefix.textContent='Cinnamon ';
   $('.label',p.el).replaceChildren(prefix,title.slice(prefix.textContent.length));
-  $('.stance',p.el).hidden=id.startsWith('first');
   $('option[value="rear"]',p.stance).hidden=!id.startsWith('faceted');
   setStance(p,p.stance.value);
   p.canvas.setAttribute('aria-label',title+', interactive 3D model');
+  showGeometry(p);
+  draw();
+}
+function canIsolate(p) {
+  return !!models?.[p.id]?.saddle && (mode!=='pair' || !linked || !!models[panes[1-p.i].id].saddle);
+}
+function showGeometry(p) {
   if(!models || !p.stage) return;
-  const mesh=models[id];
-  if(p.stage.mesh!==mesh) p.stage.set(mesh);
+  const asset=models[p.id];
+  const isolated=p.cam.focus==='tack' && !!asset.saddle;
+  const mesh=isolated?asset.saddle:asset;
+  if(p.stage.mesh===mesh) return;
+  p.stage.set(mesh);
+  $('.stance',p.el).hidden=isolated||p.id.startsWith('first');
   $('.stats',p.el).innerHTML=icon('triangle')+mesh.triangles.toLocaleString('en-US')+' tris';
   p.message.hidden=true;
-  draw();
 }
 function createStage(p){
   try {
@@ -273,6 +292,7 @@ function createStage(p){
 function autoView(p) {
   const {pitch,yaw,focus}=p.cam;
   const bare=p.id.endsWith('bare');
+  if(focus==='tack') return p.id.startsWith('faceted')?'facetedSaddle':'saddle';
   if(pitch>55*rad) return bare?'top':'saddled-top';
   if(Math.abs(Math.sin(yaw))>.78) return Math.sin(yaw)>0?'front':'back';
   if(p.id.startsWith('faceted')) {
@@ -299,6 +319,7 @@ function updateControls() {
     else if(b.hasAttribute('data-match')) pressed(b,c.focus!=='rear'&&atMatch(c));
     else pressed(b,Math.cos(c.yaw-b.dataset.angle*rad)>.99999 && Math.abs(c.pitch-(b.dataset.pitch||0)*rad)<.005);
   }
+  $('option[value="tack"]',region).disabled=!canIsolate(p);
   region.value=c.focus;
   $('#focus-label').textContent=region.selectedOptions[0].text;
   const view=drawing.value==='auto'?autoView(p):drawing.value;
@@ -308,6 +329,10 @@ function updateControls() {
 function layout(next) {
   mode=next;
   const pair=mode==='pair', overlay=mode==='overlay';
+  // A linked older or bare model may not have a saddle draw range.
+  if(models && pair && linked && !canIsolate(panes[active])) {
+    for(const p of panes) if(p.cam.focus==='tack') p.cam.focus='saddle';
+  }
   art.hidden=mode==='model'||(pair&&!third);
   main.className=mode+(!art.hidden&&!overlay?' with-art':'');
   $('#swap').hidden=$('#concept').hidden=!pair;
@@ -390,6 +415,10 @@ function centerY(h) {
 function groundShadow(p,c,k,dx,dy,w,h,pose) {
   const ground=$('.ground',p.el);
   if(mode==='overlay'||!p.stage?.mesh) return;
+  if(c.focus==='tack') {
+    ground.style.backgroundImage='none';
+    return;
+  }
   const feet=p.stage.mesh.poses[pose].feet;
   const warm=mode==='side'&&!clay;
   const ink=warm?'68,28,12':'3,4,11';
@@ -413,6 +442,7 @@ function groundShadow(p,c,k,dx,dy,w,h,pose) {
   ground.style.opacity=String(1-clamp(-c.pitch*3,0,1));
 }
 function drawHorse(p) {
+  showGeometry(p);
   const c=p.cam, k=unit(p)*c.zoom;
   const {clientWidth:w,clientHeight:h}=p.canvas;
   const [x,y]=project(areas[c.focus],c);
@@ -609,6 +639,7 @@ for(const p of panes) {
     activate(p);
     const current=p.id, other=panes[1-p.i];
     equip(p,p.select.value);
+    if(p.cam.focus==='tack' && !models?.[p.id]?.saddle) focus(p,p.id.endsWith('bare')?'body':'saddle');
     // Keep an alternate ready when selecting gear from a single-model layout.
     if(mode!=='pair' && p.id===other.id) equip(other,current);
     matchAlternate(p);
@@ -692,14 +723,15 @@ document.addEventListener('keydown',e=>{
 });
 function preset(){
   const hash=location.hash.slice(1);
-  const compare=hash==='before'||hash.startsWith('before-');
-  const view=compare ? hash.replace(/^before-?/,'')||'body' : hash;
+  const compare=hash.match(/^(before|original)(-|$)/);
+  const view=compare ? hash.slice(compare[0].length)||'body' : hash;
   active=0;
   linked=true;clay=false;third=false;
   reset();
   equip(panes[0],view==='bare'?'facetedbare':'faceted');
   // Keep the older #pair comparison with 03 available by direct link.
-  equip(panes[1],view==='pair'?'equipped':view==='bare'?'facetedOriginalbare':'facetedOriginal');
+  const previous=compare?.[1]==='original'?'facetedOriginal':'facetedRefined';
+  equip(panes[1],view==='pair'?'equipped':previous+(view==='bare'?'bare':''));
   for(const p of panes) {
     setStance(p,['symmetric','head','brow','muzzle'].includes(view)?'symmetric':'relaxed');
     if(view==='symmetric') Object.assign(p.cam,{yaw:25*rad,pitch:5*rad});
@@ -711,9 +743,10 @@ function preset(){
 }
 window.addEventListener('hashchange',preset);
 preset();
-Promise.all([ridingHorse04,ridingHorse04Original,ridingHorse03,ridingHorse02,ridingHorse].map(unpack)).then(([current,original,data,last,first])=>{
+Promise.all([ridingHorse04,ridingHorse04Refined,ridingHorse04Original,ridingHorse03,ridingHorse02,ridingHorse].map(unpack)).then(([current,refined,original,data,last,first])=>{
   models={
     faceted:current.equipped,facetedbare:current.bare,
+    facetedRefined:refined.equipped,facetedRefinedbare:refined.bare,
     facetedOriginal:original.equipped,facetedOriginalbare:original.bare,
     ...data,old:last.equipped,oldbare:last.bare,first:first.equipped,firstbare:first.bare
   };

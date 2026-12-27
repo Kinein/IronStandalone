@@ -21,6 +21,7 @@ read, occlusion = helpers["read"], helpers["occlusion"]
 MATERIALS = {
     'Sorrel & mealy muzzle': 20, 'Mahogany locks': 21, 'Burnished hide': 22,
     'Woven flax': 23, 'Old brass': 24, 'Glass': 25, 'Glint': 26, 'Oiled leather': 27,
+    'Saddle leather': 28,
 }
 
 
@@ -55,7 +56,7 @@ def geometry(group, deps, painted=False):
             coords.append(np.zeros((len(loops), 2)))
         if painted:
             kind = MATERIALS[mesh.materials[0].name.split('/')[-1].strip()]
-            assert bool(surface) == (kind in range(20, 24))
+            assert bool(surface) == (kind in (20, 21, 22, 23, 28))
         paint.append(np.column_stack((np.clip(color, 0, 1)**(1/2.2)*255, np.full(len(loops), kind))))
     return tuple(np.concatenate(items) for items in (points, normals, triangles, corner_normals, paint, coords))
 

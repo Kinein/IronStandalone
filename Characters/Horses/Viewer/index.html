@@ -12,6 +12,7 @@
   <script defer src="assets/human13-02.js"></script>
   <script defer src="assets/human13-03.js"></script>
   <script defer src="assets/human13-04.js"></script>
+  <script defer src="assets/human13-04-refined.js"></script>
   <script defer src="assets/human13-04-original.js"></script>
   <script defer src="shader.js"></script>
   <script defer src="viewer.js"></script>
@@ -29,7 +30,7 @@
       <button data-mode="model" title="Inspect a single horse"><i data-icon="solo"></i><span>Model</span></button>
       <button data-mode="side" title="Compare with the concept drawing (C)" aria-pressed="true"><i data-icon="split"></i><span>Side by side</span></button>
       <button data-mode="overlay" title="Overlay the model on the drawing (O)"><i data-icon="overlay"></i><span>Overlay</span></button>
-      <button data-mode="pair" title="Compare the refined and original 04, or select any two versions"><i data-icon="compare"></i><span>A / B</span></button>
+      <button data-mode="pair" title="Compare the saddle and hair with the previous 04, or select any two versions"><i data-icon="compare"></i><span>A / B</span></button>
     </div>
     <div class="right">
       <button id="concept" class="outlined" hidden title="Show or hide the drawing (C)"><i data-icon="art"></i><span>Concept art</span></button>
@@ -43,11 +44,13 @@
           <div class="versions">
             <label class="picker"><span class="letter"></span><span class="label"></span><i data-icon="down"></i>
               <select>
-                <optgroup label="04 · Refined">
-                  <option value="faceted">Cinnamon 04 · Refined</option>
-                  <option value="facetedbare">Cinnamon 04 · Refined bare</option>
+                <optgroup label="04 · New saddle and hair">
+                  <option value="faceted">Cinnamon 04 · Latest</option>
+                  <option value="facetedbare">Cinnamon 04 · Latest bare</option>
                 </optgroup>
-                <optgroup label="04 · Before refinement">
+                <optgroup label="04 · Previous versions">
+                  <option value="facetedRefined">Cinnamon 04 · Refined</option>
+                  <option value="facetedRefinedbare">Cinnamon 04 · Refined bare</option>
                   <option value="facetedOriginal">Cinnamon 04 · Original</option>
                   <option value="facetedOriginalbare">Cinnamon 04 · Original bare</option>
                 </optgroup>
@@ -137,7 +140,8 @@
             <option value="body">Full body</option><option value="rear">Rear ¾</option>
             <option value="head">Head</option>
             <option value="muzzle">Muzzle</option><option value="brow">Eyes &amp; ears</option>
-            <option value="neck">Mane &amp; neck</option><option value="saddle">Saddle</option>
+            <option value="neck">Mane &amp; neck</option><option value="mane">Mane</option>
+            <option value="saddle">Saddle</option><option value="tack">Saddle only</option>
             <option value="legs">All legs</option>
             <option value="fore">Forelegs</option><option value="hind">Hind legs</option>
             <option value="hoof">Hoof</option><option value="tail">Tail</option>

@@ -21,11 +21,13 @@ const horseFragment = `#version 300 es
   void main() {
     bool detail=mat>=20;
     bool coat=mat==20 || mat==0, locks=mat==21;
-    bool hide=mat==22 || mat==27, flax=mat==23, metal=mat==24;
+    bool hide=mat==22 || mat==27 || mat==28, flax=mat==23, metal=mat==24;
     bool iris=mat==6 || mat==25;
     vec4 paint=texture(silk,tex);
     vec3 base=linearColor(vColor);
     if(mat==1 || (mat>=20 && mat<=23)) base=mix(base,linearColor(paint.rgb),paint.a);
+    // The top leather takes a light glaze. Keep the broad cut planes visible.
+    if(mat==28) base=mix(base,linearColor(paint.rgb),.29*paint.a);
     vec3 n=normalize(vNormal);
     if(!gl_FrontFacing) n=-n;
     vec3 facet=normalize(cross(dFdx(vPosition),dFdy(vPosition)));
