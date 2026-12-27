@@ -41,6 +41,17 @@ function axes(canvas,c){
   ctx.fillStyle='#e2e1de';ctx.beginPath();ctx.arc(78,78,4,0,2*Math.PI);ctx.fill();
 }
 
+// The two 04 snapshots share the same high-resolution colour atlas.
+const textures=new Map();
+function texture(png) {
+  if(!textures.has(png)) {
+    const img=new Image();
+    img.src='data:image/png;base64,'+png;
+    textures.set(png,img.decode().then(()=>img));
+  }
+  return textures.get(png);
+}
+
 // One expanded corner buffer preserves the faceted paint and custom normals.
 // Both tack states share positions and use their own baked contact shadows.
 async function unpack(snapshot) {
@@ -63,12 +74,7 @@ async function unpack(snapshot) {
   const shadow=offset;
   offset+=count+body;
   let uv, dx, dn, height, tackNormal, lightUV, turn, turnNormal;
-  for (const png of [atlas,visibility].filter(Boolean)) {
-    const img=new Image();
-    img.src='data:image/png;base64,'+png;
-    await img.decode();
-    images.push(img);
-  }
+  for(const png of [atlas,visibility].filter(Boolean)) images.push(await texture(png));
   if(atlas) {
     uv=lanes(Uint16Array,2);
     dx=lanes(Int16Array,1,body);
@@ -160,6 +166,7 @@ const areas={
   brow:[236,0,65,123,128,100],
   neck:[319,0,143,314,271,138],
   saddle:[518,0,207,254,232,218],
+  legs:[529,0,378,468,309,172],
   fore:[385,0,390,180,290,127],
   hind:[674,0,373,220,317,146],
   hoof:[403,32,477,88,102,58],
@@ -204,7 +211,7 @@ function atMatch(c) {
 const alignment=()=>({x:0,y:0,zoom:1});
 let mode='side', active=0, linked=true, clay=false, third=false, models;
 let manual=alignment(), detached=alignment(), frame=0;
-const panes=['faceted','equipped'].map((id,i)=>{
+const panes=['faceted','facetedOriginal'].map((id,i)=>{
   const el=$('#panel').content.firstElementChild.cloneNode(true);
   main.insertBefore(el,art);
   const name=i?'B':'A';
@@ -223,6 +230,16 @@ function setStance(p,value) {
   p.stance.value=value==='rear' && !p.id.startsWith('faceted')?'relaxed':value;
   $('.stance span',p.el).textContent=p.stance.selectedOptions[0].text;
   draw();
+}
+// In single-model views, keep the other cut of 04 ready for a like-for-like
+// comparison. In A / B both selectors remain independent, including stance.
+function matchAlternate(p) {
+  const other=panes[1-p.i];
+  if(mode==='pair'||!p.id.startsWith('faceted')||!other.id.startsWith('faceted')) return;
+  const cut=p.id.startsWith('facetedOriginal')?'faceted':'facetedOriginal';
+  const id=p.id.endsWith('bare')?cut+'bare':cut;
+  if(other.id!==id) equip(other,id);
+  setStance(other,p.stance.value);
 }
 function equip(p,id) {
   p.id=p.select.value=id;
@@ -583,13 +600,18 @@ for(const p of panes) {
   });
   p.canvas.addEventListener('webglcontextrestored',()=>createStage(p));
   p.el.onpointerdown=()=>activate(p);
-  p.stance.onchange=()=>{activate(p);setStance(p,p.stance.value)};
+  p.stance.onchange=()=>{
+    activate(p);
+    setStance(p,p.stance.value);
+    matchAlternate(p);
+  };
   p.select.onchange=()=>{
     activate(p);
     const current=p.id, other=panes[1-p.i];
     equip(p,p.select.value);
     // Keep an alternate ready when selecting gear from a single-model layout.
     if(mode!=='pair' && p.id===other.id) equip(other,current);
+    matchAlternate(p);
     resetArt();
   };
   at('.in').onclick=()=>{activate(p);magnify(p,1.25)};
@@ -669,12 +691,15 @@ document.addEventListener('keydown',e=>{
   if(k==='escape'&&mode!=='side')layout('side');
 });
 function preset(){
-  const view=location.hash.slice(1);
+  const hash=location.hash.slice(1);
+  const compare=hash==='before'||hash.startsWith('before-');
+  const view=compare ? hash.replace(/^before-?/,'')||'body' : hash;
   active=0;
   linked=true;clay=false;third=false;
   reset();
   equip(panes[0],view==='bare'?'facetedbare':'faceted');
-  equip(panes[1],view==='bare'?'bare':'equipped');
+  // Keep the older #pair comparison with 03 available by direct link.
+  equip(panes[1],view==='pair'?'equipped':view==='bare'?'facetedOriginalbare':'facetedOriginal');
   for(const p of panes) {
     setStance(p,['symmetric','head','brow','muzzle'].includes(view)?'symmetric':'relaxed');
     if(view==='symmetric') Object.assign(p.cam,{yaw:25*rad,pitch:5*rad});
@@ -682,12 +707,16 @@ function preset(){
   if(view==='top'||view==='saddled-top') matchSheet(view);
   if(view==='sheet') drawing.value='facetedSheet';
   if(Object.hasOwn(areas,view))focus(panes[active],view);
-  layout(['model','overlay','pair'].includes(view)?view:'side');
+  layout(compare?'pair':['model','overlay','pair'].includes(view)?view:'side');
 }
 window.addEventListener('hashchange',preset);
 preset();
-Promise.all([ridingHorse04,ridingHorse03,ridingHorse02,ridingHorse].map(unpack)).then(([current,data,last,first])=>{
-  models={faceted:current.equipped,facetedbare:current.bare,...data,old:last.equipped,oldbare:last.bare,first:first.equipped,firstbare:first.bare};
+Promise.all([ridingHorse04,ridingHorse04Original,ridingHorse03,ridingHorse02,ridingHorse].map(unpack)).then(([current,original,data,last,first])=>{
+  models={
+    faceted:current.equipped,facetedbare:current.bare,
+    facetedOriginal:original.equipped,facetedOriginalbare:original.bare,
+    ...data,old:last.equipped,oldbare:last.bare,first:first.equipped,firstbare:first.bare
+  };
   for(const p of panes) equip(p,p.id);
 }).catch(e=>{
   for(const p of panes) p.message.textContent='Cannot load horse. '+e.message;
