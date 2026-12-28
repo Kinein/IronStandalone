@@ -41,7 +41,9 @@ The viewer uses the evaluated corner normals and colours from Blender. In 03 and
 
 In 04 each of the 19 meshes has a live Mirror modifier across Y. Edit the negative Y side at rest. The horse faces −X with Z up and its hooves on Z = 0. The saddle and pad add 2,764 triangles. The bridle and reins add 2,240. The studio is excluded.
 
-Select **Cinnamon • anatomy** and find **Relaxed stance** under **Object Properties → Custom Properties**. Choose the corresponding camera under **Scene Properties → Camera**. The pose control works after mirroring and the file has no armature.
+The latest 04 opens in Pose Mode on the first frame of **Idle**. Use the bottom Action Editor for the six riding actions. See the [rig guide and game export](../Human-13/Iteration-04/README.md) for the hoof controls, rider sockets and clip timing.
+
+For the drawing comparisons, return to **Idle** at frame 1. Switch to Object Mode, select **Cinnamon • anatomy** and find **Relaxed stance** under **Object Properties → Custom Properties**. Choose the matching camera under **Scene Properties → Camera**. Keep this setting at 0 during animation. The viewer exporter bypasses the armature in its temporary session to capture the reference poses consistently.
 
 | Value | View | Camera |
 | ---: | --- | --- |

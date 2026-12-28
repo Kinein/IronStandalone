@@ -69,6 +69,14 @@ def export(revision='04'):
     source = HORSE / ('Human-13.blend' if original else f'Iteration-{revision}/Human-13-{revision}.blend')
     bpy.ops.wm.open_mainfile(filepath=str(source), load_ui=False, use_scripts=False)
     scene = bpy.context.scene
+    # The drawing comparisons use the original post-mirror stance controls.
+    # An animator may have left any action and frame active in the riding rig.
+    if bpy.context.mode != 'OBJECT':
+        bpy.ops.object.mode_set(mode='OBJECT')
+    for obj in scene.objects:
+        for mod in obj.modifiers:
+            if mod.type == 'ARMATURE':
+                mod.show_viewport = False
     deps = bpy.context.evaluated_depsgraph_get()
     groups = [next(c for c in scene.collection.children if c.name.startswith(key))
               for key in ("01 ", "02 ", "03 ")]
