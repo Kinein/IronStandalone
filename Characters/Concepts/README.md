@@ -17,7 +17,7 @@ These tables link to the original full-resolution sheets. When a design carries 
 
 ## Male T-pose
 
-**[Goblin · v9](Poses/v9/Goblin-Male.png)** wears a [scarlet flaming heart](Poses/v9/Goblin-Male-Heart.png) on his left hip. A gold arrow with teal feathers pierces the heart.
+**[Goblin · v9](Poses/v9/Goblin-Male.png)** wears one [flaming heart](Poses/v9/Goblin-Male-Heart.png) centered below the middle gold button. The arrow points up and right as seen from the front. See [texture placement](#goblin-briefs-v9).
 
 | Race | v1 | v2 | v3 | v4 | v5 | v6 | v7 | v8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@ These tables link to the original full-resolution sheets. When a design carries 
 
 ## Female T-pose
 
-**[Goblin · v9](Poses/v9/Goblin-Female.png)** wears a [vermilion rose](Poses/v9/Goblin-Female-Rose.png) on her left hip. Gold stitches trace the teal leaves, echoing the embroidery on her top.
+**[Goblin · v9](Poses/v9/Goblin-Female.png)** wears one [vermilion rose](Poses/v9/Goblin-Female-Rose.png) centered below the front waistband button. The rose on her top is separate. See [texture placement](#goblin-briefs-v9).
 
 **Non-human female · Final concept (v5)** — Use the [T-pose](Poses/v5/Non-human-Female.png) and [face study](Poses/v5/Non-human-Female-Face.png) together. Keep the small kink midway down the nose bridge and the level tip. The later sheets remain available for comparison.
 
@@ -42,6 +42,17 @@ These tables link to the original full-resolution sheets. When a design carries 
 | Goblin | [v1](Poses/v1/Goblin-Female.png) | [v2](Poses/v2/Goblin-Female.png) | [v3](Poses/v3/Goblin-Female.png) | [v4](Poses/v4/Goblin-Female.png) | [v5](Poses/v4/Goblin-Female.png) | [v6](Poses/v4/Goblin-Female.png) | [v7](Poses/v4/Goblin-Female.png) | [v8](Poses/v4/Goblin-Female.png) |
 | Terrapin | [v1](Poses/v1/Terrapin-Female.png) | [v2](Poses/v2/Terrapin-Female.png) | [v3](Poses/v2/Terrapin-Female.png) | [v4](Poses/v2/Terrapin-Female.png) | [v5](Poses/v5/Terrapin-Female.png) | [v6](Poses/v5/Terrapin-Female.png) | [v7](Poses/v5/Terrapin-Female.png) | [v8](Poses/v5/Terrapin-Female.png) |
 | Halfling | [v1](Poses/v1/Halfling-Female.png) | [v2](Poses/v2/Halfling-Female.png) | [v3](Poses/v3/Halfling-Female.png) | [v4](Poses/v3/Halfling-Female.png) | [v5](Poses/v5/Halfling-Female.png) | [v6](Poses/v5/Halfling-Female.png) | [v7](Poses/v5/Halfling-Female.png) | [v8](Poses/v5/Halfling-Female.png) |
+
+## Goblin briefs v9
+
+Each pair of briefs has a single front emblem. In Blender, use the orthographic front view at the T-pose, disable paint symmetry and project onto the visible fabric only. Leave the sides and back clear. The button trim continues around the waist.
+
+These rectangles include the transparent margins of each PNG. Positions are measured in pixels from the top left of the 2060 × 763 turnaround.
+
+| Artwork | Left | Top | Width | Height |
+| --- | ---: | ---: | ---: | ---: |
+| [Flaming heart](Poses/v9/Goblin-Male-Heart.png) | 394 | 391 | 44 | 27 |
+| [Rose](Poses/v9/Goblin-Female-Rose.png) | 395 | 375 | 41 | 27 |
 
 ## Studies
 
