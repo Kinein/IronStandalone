@@ -17,7 +17,7 @@ These tables link to the original full-resolution sheets. When a design carries 
 
 ## Male T-pose
 
-**[Goblin · v9](Poses/v9/Goblin-Male.png)** wears one [flaming heart](Poses/v9/Goblin-Male-Heart.png) centered below the middle gold button. The arrow points up and right as seen from the front. See [texture placement](#goblin-briefs-v9).
+**[Goblin · v9](Poses/v9/Goblin-Male.png)** wears one [flaming heart](Poses/v9/Goblin-Male-Heart.png) on his left hip, where the target appears in the [v6 profile](Poses/v6/Goblin-Male.png). The feathers point forward and the arrowhead points up toward his back. See [texture placement](#goblin-briefs-v9).
 
 | Race | v1 | v2 | v3 | v4 | v5 | v6 | v7 | v8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -45,14 +45,11 @@ These tables link to the original full-resolution sheets. When a design carries 
 
 ## Goblin briefs v9
 
-Each pair of briefs has a single front emblem. In Blender, use the orthographic front view at the T-pose, disable paint symmetry and project onto the visible fabric only. Leave the sides and back clear. The button trim continues around the waist.
+Apply each emblem once with paint symmetry off. The button trim continues around the waist. Coordinates below are in pixels from the top left of each 2060 × 763 sheet.
 
-These rectangles include the transparent margins of each PNG. Positions are measured in pixels from the top left of the 2060 × 763 turnaround.
+**Male** · Center the [heart](Poses/v9/Goblin-Male-Heart.png) at (1026, 389) in the middle, left-facing profile. Wrap it around the left hip between the band and hem. At the sheet scale the artwork spans about 44 × 27 px along the fabric. The front view catches the edge of the feathers and the rear view shows part of the heart and arrowhead. These are views of the same embroidery. Keep the right hip clear.
 
-| Artwork | Left | Top | Width | Height |
-| --- | ---: | ---: | ---: | ---: |
-| [Flaming heart](Poses/v9/Goblin-Male-Heart.png) | 394 | 391 | 44 | 27 |
-| [Rose](Poses/v9/Goblin-Female-Rose.png) | 395 | 375 | 41 | 27 |
+**Female** · Project the [rose](Poses/v9/Goblin-Female-Rose.png) onto the front panel below the middle button. Its 41 × 27 px rectangle starts at (395, 375), including the transparent margins. Leave the sides and back clear.
 
 ## Studies
 
