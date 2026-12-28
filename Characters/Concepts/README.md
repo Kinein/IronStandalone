@@ -30,7 +30,7 @@ These tables link to the original full-resolution sheets. When a design carries 
 
 ## Female T-pose
 
-**[Goblin · v9](Poses/v9/Goblin-Female.png)** wears a [rose-pink flaming heart](Poses/v9/Goblin-Female-Heart.png) on her left hip. A tiny rose at the tail of the arrow matches the one on her top.
+**[Goblin · v9](Poses/v9/Goblin-Female.png)** wears a [vermilion rose](Poses/v9/Goblin-Female-Rose.png) on her left hip. Gold stitches trace the teal leaves, echoing the embroidery on her top.
 
 **Non-human female · Final concept (v5)** — Use the [T-pose](Poses/v5/Non-human-Female.png) and [face study](Poses/v5/Non-human-Female-Face.png) together. Keep the small kink midway down the nose bridge and the level tip. The later sheets remain available for comparison.
 
