@@ -17,6 +17,8 @@ These tables link to the original full-resolution sheets. When a design carries 
 
 ## Male T-pose
 
+**[Goblin · v9](Poses/v9/Goblin-Male.png)** wears a [scarlet flaming heart](Poses/v9/Goblin-Male-Heart.png) on his left hip. A gold arrow with teal feathers pierces the heart.
+
 | Race | v1 | v2 | v3 | v4 | v5 | v6 | v7 | v8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Human | [v1](Poses/v1/Human-Male.png) | [v2](Poses/v2/Human-Male.png) | [v3](Poses/v1/Human-Male.png) | [v4](Poses/v1/Human-Male.png) | [v5](Poses/v5/Human-Male.png) | [v6](Poses/v6/Human-Male.png) | [v7](Poses/v6/Human-Male.png) | [v8](Poses/v6/Human-Male.png) |
@@ -27,6 +29,8 @@ These tables link to the original full-resolution sheets. When a design carries 
 | Halfling | [v1](Poses/v1/Halfling-Male.png) | [v2](Poses/v2/Halfling-Male.png) | [v3](Poses/v2/Halfling-Male.png) | [v4](Poses/v2/Halfling-Male.png) | [v5](Poses/v5/Halfling-Male.png) | [v6](Poses/v6/Halfling-Male.png) | [v7](Poses/v6/Halfling-Male.png) | [v8](Poses/v6/Halfling-Male.png) |
 
 ## Female T-pose
+
+**[Goblin · v9](Poses/v9/Goblin-Female.png)** wears a [rose-pink flaming heart](Poses/v9/Goblin-Female-Heart.png) on her left hip. A tiny rose at the tail of the arrow matches the one on her top.
 
 **Non-human female · Final concept (v5)** — Use the [T-pose](Poses/v5/Non-human-Female.png) and [face study](Poses/v5/Non-human-Female-Face.png) together. Keep the small kink midway down the nose bridge and the level tip. The later sheets remain available for comparison.
 
