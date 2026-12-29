@@ -118,7 +118,7 @@ function westernFoliage(T,art,hash){
     const mid=name.startsWith('~'),key=mid?name.slice(1):name;
     const {position,color,finish}=load(key).attributes;
     const pine=key==='Cedar'||key==='Terrace cedar'||key==='Bent pine',birch=key.endsWith('birch'),old=key==='Elder';
-    const base=old?1.88:pine?.98:key==='Bank willow'?1.16:birch?1.04:key==='Apple tree'?.96:1.55;
+    const base=art.meta.pasture.trees[key]?.804:old?1.88:pine?.98:key==='Bank willow'?1.16:birch?1.04:key==='Apple tree'?.96:1.55;
     const pos=[],rgb=[],normals=[],uv=[],faces=[];
     const p=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
     const side=new T.Vector3(),up=new T.Vector3(),normal=new T.Vector3();

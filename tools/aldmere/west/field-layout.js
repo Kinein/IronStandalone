@@ -62,7 +62,7 @@ function westernLayout(route){
     ['root-stash','cache',7669,-16.3,-17]
   ]);
   along('Scout trail',[
-    ['vanished-patrol','lookout',183,-10.8,-27],
+    ['vanished-patrol','lookout',93,-8.4,8],
     ['scout-bank','sunlace',328,7.9,11]
   ]);
   along('Boar run',[
@@ -92,6 +92,11 @@ function westernLayout(route){
     ['miners-stash','cache',523,-28,25],
     ['lower-spoil','copper',705,9.8,25,2]
   ]);
+  // A local spur off the wagon fork. Measure this one from the grain door,
+  // keeping all distances and IDs on the longer quest path unchanged.
+  sites.push({id:'miller-store',type:'grist',trail:'Mill path',mark:91,
+    x:-5497.15,z:-3702.3,yaw:-7,variant:1,approach:{x:-5498.16,z:-3695.3},
+    sight:{x:-5497.51,z:-3681.21}});
   return sites;
 }
 if(typeof module!=='undefined')module.exports=westernLayout;

@@ -172,7 +172,7 @@ function westernRoadside(map,land,west,path,random){
     return .5+.27*Math.sin(.085*x+.158*z+1.4*Math.sin(.076*z-.029*x))+
       .16*Math.sin(.071*x-.092*z)+.07*Math.cos(.37*x+.43*z);
   }
-  return {plants,verge,clearing,width,swath};
+  return {plants,verge,clearing,width,swath,roads};
 }
 
 // Grow into holes between the surveyed stands. A three-second run is 42 m.

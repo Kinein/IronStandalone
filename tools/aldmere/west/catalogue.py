@@ -14,7 +14,7 @@ def thumbnails(studio,camera,keys):
     view=camera(sc,(5,3.8,11),(0,0,0),43)
     view.data.type='ORTHO'
     floor={'Twin cedars','Flour drawing','Loose board','Cellar doors','Rope coil','Supper place',
-           'Rock chips','Paving','Road stone','Thrown wheel','Paired boots','Footprints'}
+           'Rock chips','Paving','Road stone','Thrown wheel','Paired boots','Footprints','Well stones','Worn sill'}
     root=REVIEWS/'previews'
     root.mkdir(exist_ok=True)
     for name,obj in assets.items():

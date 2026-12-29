@@ -7,6 +7,7 @@ $('status').textContent='Unpacking the western woods…';
 const art=await westernPaint(T,renderer,await westData,groundSource,cloudSource);
 const west=makeWest(map,land,anchors,pieces,art.meta),route=westernPath(map,west);
 const country=westernRoadside(map,land,west,route,hash);
+greenhollow(land,west,country,hash);
 const fields=westernFields(land,west,westernLayout(route),country);
 const bodies=west.collider(west.placed.concat(country.plants),fields);
 const scenery=westernScenery(T,land,art,west,country,hash,fields);

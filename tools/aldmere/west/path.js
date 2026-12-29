@@ -44,7 +44,7 @@ function westernPath(map,west){
     }
     stops.push({id,name,at:length,x:last[0],z:last[1],look,pause});
   }
-  reach('wagon','Wagon camp',local('wagon',west.entry.wagon),[.417,.047]);
+  reach('wagon','Wagon camp',local('wagon',west.entry.wagon),west.entry.wagon.slice(2));
   reach('greenhollow','Brackenford',[
     ...local('wagon',[6.74,7.292],[11.481,6.604],[15.298,8.287]),
     ...road('Wagon track',[-5480,-3608],[-4954,-3493]),
@@ -108,7 +108,7 @@ function westernPath(map,west){
     Object.assign(tracks.at(-1),{name,branch:true});
   };
   branch('Scout trail',[-5497,-3613],[-5499,-3599],[-5517,-3566],[-5527,-3491],
-    [-5502,-3427],[-5464,-3382],[-5452,-3334],[-5474,-3254],[-5486,-3232],[-5495,-3225]);
+    [-5517,-3460],[-5511,-3444],[-5511,-3420],[-5489,-3407],[-5464,-3382],[-5452,-3334],[-5474,-3254],[-5486,-3232],[-5495,-3225]);
   branch('Boar run',[-5497,-3212],[-5494,-3192],[-5516,-3145],[-5532,-3075],
     [-5520,-2991],[-5469,-2903],[-5461,-2837],[-5479,-2778],[-5480,-2766]);
   branch('Camp path',[-5473,-2760],[-5443,-2756],[-5378,-2780],[-5301,-2773],

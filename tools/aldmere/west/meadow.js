@@ -29,12 +29,13 @@ function westernMeadow(T,land,country,art,hash,fields){
   grass.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
   grass.setIndex(indices);
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+  const reach={value:64};
   material.onBeforeCompile=shader=>{
-    shader.uniforms.seconds=art.time;
-    shader.vertexShader='uniform float seconds;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+    shader.uniforms.seconds=art.time;shader.uniforms.grassReach=reach;
+    shader.vertexShader='uniform float seconds,grassReach;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 root=instanceMatrix[3].xyz;
-      float reach=1.-smoothstep(31.,64.,distance(cameraPosition,root));
+      float reach=1.-smoothstep(grassReach*.49,grassReach,distance(cameraPosition,root));
       float breeze=sin(dot(root.xz,vec2(.31,.19))-seconds*1.54);
       transformed.y=mix(-.08,position.y,reach);
       transformed.xz+=position.y*position.y*breeze*reach*
@@ -46,7 +47,7 @@ function westernMeadow(T,land,country,art,hash,fields){
       '#include <normal_fragment_begin>\n normal *= faceDirection;');
   };
   const colors={
-    greenhollow:[new T.Color(0x638935),new T.Color(0xb8aa50)],
+    greenhollow:[new T.Color(0x658237),new T.Color(0xa6a938)],
     silk:[new T.Color(0x48783a),new T.Color(0x93ac4c)],
     whisperwood:[new T.Color(0x345637),new T.Color(0x66813e)]
   };
@@ -61,8 +62,10 @@ function westernMeadow(T,land,country,art,hash,fields){
       const tones=colors[id];
       if(!tones)continue;
       const k=land.index(x,z),edge=country.verge(x,z);
+      const pasture=id==='greenhollow'?country.pasture:null;
+      if(pasture&&pasture.track(x,z)<.24)continue;
       if(edge<.06+.29*hash(b,a+924)||land.bank[k]<4||land.coast[k]<18||
-        country.clearing(x,z,15)<14||land.deck(x,z)!=null)continue;
+        country.clearing(x,z,15)<(pasture?6:14)||land.deck(x,z)!=null)continue;
       const y=land.ground(x,z),dx=land.ground(x+.5,z)-land.ground(x-.5,z);
       const dz=land.ground(x,z+.5)-land.ground(x,z-.5);
       if(dx*dx+dz*dz>.55||y<=land.sea(x,z))continue;
@@ -73,7 +76,9 @@ function westernMeadow(T,land,country,art,hash,fields){
       const cover=fields.cover(x,z);
       if(cover>.84)continue;
       const margin=Math.min(1,.38+edge*.36)*(1-cover);
-      const height=(.22+band*.83+patchiness*.32)*(.6+hash(a+453,b)*.5)*margin*(deep?.68:1);
+      // A low grazed sward, with one taller drift on the outer edge.
+      const lush=pasture?.claimed(x,z)?(.39+.28*band):pasture?.83:1;
+      const height=(.22+band*.83+patchiness*.32)*(.6+hash(a+453,b)*.5)*margin*(deep?.68:1)*lush;
       const angle=hash(a-15,b)*6.283,span=(1.01+.41*hash(b,a+35))*margin;
       const c=Math.cos(angle)*span,s=Math.sin(angle)*span;
       mat.set(c,0,s,x,dx*c-dz*s,height,dx*s+dz*c,y,-s,0,c,z,0,0,0,1);
@@ -95,9 +100,10 @@ function westernMeadow(T,land,country,art,hash,fields){
       active.clear();
     }
     const keep=new Set();
+    reach.value=land.zone(x,z)?.id==='greenhollow'?47:64;
     if(height<82)for(let i=Math.floor(x/side)-5;i<=Math.floor(x/side)+5;i++)
       for(let j=Math.floor(z/side)-5;j<=Math.floor(z/side)+5;j++){
-        if(((i+.5)*side-x)**2+((j+.5)*side-z)**2>82**2)continue;
+        if(((i+.5)*side-x)**2+((j+.5)*side-z)**2>(reach.value+18)**2)continue;
         const key=i+4096*j;
         keep.add(key);
         if(!active.has(key)){

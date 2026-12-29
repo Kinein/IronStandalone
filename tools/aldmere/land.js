@@ -203,6 +203,40 @@ function makeLand(map,anchors,trails=[]){
       height[k]=mix(height[k],b.deck,ramp*ease((end+44)/27));
     });
   }
+  // Greenhollow. Long shoulders enclose the grain fields. Leave a low
+  // saddle at the cart road and a second gap where the south path bends
+  // out of sight. These are real contours, shared with the collision grid.
+  // [east, south, half length, half depth, bearing, lift] in metres.
+  const shoulders=[
+    [-5651,-3688,157,92,-42,33],[-5571,-3649,89,52,22,10],
+    [-5547,-3774,117,63,-23,3],[-5434,-3751,87,68,31,16],
+    [-5374,-3663,123,73,-36,25],[-5245,-3642,123,77,-14,31],
+    [-5244,-3577,47,24,17,7.19],[-5160,-3641,101,64,43,17],[-5054,-3622,89,60,-4,21],
+    [-5603,-3514,151,82,-64,21],[-5664,-3368,94,83,-52,32],
+    [-5587,-3339,133,57,51,13],[-5369,-3470,113,73,-19,17],
+    [-5313,-3368,136,87,-41,32],[-5376,-3294,103,63,38,10],
+    [-5552,-3140,97,46,74,15],[-5398,-3093,144,61,-56,20],
+    [-5630,-2956,133,82,46,26],[-5337,-2862,146,77,-47,27],
+    [-5413,-2695,93,64,29,10],[-5174,-2921,141,96,39,23],
+    [-5076,-2847,95,49,-18,13],[-4991,-2701,119,75,53,24]
+  ];
+  for(const [x,z,w,d,a,lift] of shoulders){
+    const c=Math.cos(a*Math.PI/180),s=Math.sin(a*Math.PI/180);
+    around(x,z,Math.max(w,d),(k,r)=>{
+      const u=(k%n)*step-H-x,v=Math.floor(k/n)*step-H-z;
+      const t=Math.hypot((c*u-s*v)/w,(s*u+c*v)/d);
+      if(t>=1||coast[k]<42||bank[k]<33) return;
+      const taper=ease((coast[k]-42)/70)*ease((bank[k]-33)/80);
+      height[k]+=lift*ease(1-t)*taper;
+    });
+  }
+  // Level the foundations, leaving the field on the other side of the
+  // wall sloping. The stone plinths can take up the last few centimetres.
+  for(const [x,z,radius=12] of [[-5504,-3698],[-5400.24,-3582.75],
+      [-5490,-3450,19],[-5450,-3450,18],[-5130,-3550,10],[-5280,-3490,20]]){
+    const y=ground(x,z);
+    around(x,z,radius+16,(k,r)=>height[k]=mix(y,height[k],ease((r-radius)/16)));
+  }
   for(const a of anchors){
     const shore=['quay','landing','copperquay','saltwind'].includes(a.id);
     const floor=shore?.95:Math.max(ground(a.x,a.z),sea(a.x,a.z)+1);

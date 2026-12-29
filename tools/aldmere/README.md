@@ -34,7 +34,7 @@ You can walk the whole outdoor route without travelling through the atlas. Cave 
 
 ## Finds along the trail
 
-The main route has 32 small sites. The seven branches hold another 17. To find the first three from the wagon, follow the cart track and watch the verges.
+There are 50 small sites. From the wagon, take the uphill fork to the [mill store](../../world.html#field-miller-store) or follow the cart track east to Brackenford. The main route has 32 sites and the seven longer branches hold another 17. Watch for these three along the cart track.
 
 | Distance along the track | What to look for |
 | --- | --- |
@@ -48,7 +48,7 @@ Press **M** to see the items collected during this walk. Leaving the walk or rel
 
 ## Arrange scenery
 
-1. Switch to **Fly** with **F** and choose **Place**. Drag to orbit and scroll to zoom. Click a model to select it or choose **Add scenery** for nine field sets and thirteen individual trees, stumps and rock formations.
+1. Switch to **Fly** with **F** and choose **Place**. Drag to orbit and scroll to zoom. Click a model to select it or choose **Add scenery** for ten field sets and thirteen individual trees, stumps and rock formations.
 2. **Move** or **Copy** previews a field set on the ground. The arrow shows the front. The small gold ring marks the interaction, and mint rings show the space reserved for future spawns. A red outline explains why a site cannot go there. Click the ground to place it. **[** and **]** turn it by 15 degrees. **Esc** cancels a preview or clears the selection.
 3. **Try another arrangement** keeps the location and changes the composition. **Restore** returns a surveyed model or set to its original placement. **Remove** takes a field set or an added piece out of the layout. To bring back a removed original, choose it under **Restore removed sets** in the scenery list. **Undo** also reverses an import.
 4. Edits save in this browser under `aldmere.environment.placements.1`. **Export** downloads `aldmere-placements.json`. **Import** replaces the current layout with a saved one. **Sockets** downloads the current interaction and spawn positions for game development. That second file is a report.
@@ -66,6 +66,7 @@ The procedural ground cover, terrain, roads, bridge spans and cave sets stay fix
 - [build.cjs](build.cjs) reads the planner’s resolved Draft 7 through the same survey entry point as the planner tests. It packages Three.js 0.170.0, the survey, geometry and runtime into the offline HTML, along with the existing Field Walks ground and sky studies. The existing HTML supplies the pinned engine and western geometry on an offline rebuild. For a fresh build without the HTML, install the pinned dependency with `npm install --prefix tools/aldmere --ignore-scripts` and run the Blender export below.
 - [land.js](land.js) interpolates survey coordinates in metres, X east and Z south, on a 10 m terrain grid. Y is elevation. [places.js](places.js) supplies the original pivots. [terrain.js](west/terrain.js) aligns the western placements, masks and thresholds. [path.js](west/path.js) defines the route, side trails and stops. [walk.js](west/walk.js) follows them using the same collision checks as free movement.
 - [field-layout.js](west/field-layout.js) places each field set along a named trail. [field-sites.js](west/field-sites.js) describes the arrangements, clearances and interactions. [placement.js](west/placement.js) manages editor previews, local changes and import.
+- [greenhollow.js](west/greenhollow.js) places the farms, trees, gates and paths around the wagon and Brackenford. [pasture-paint.js](west/pasture-paint.js) paints the tracks, field edges and shadows on the ground. Both pages use these sources. See the [Greenhollow kit](west/README.md#greenhollow) to move a farm or change a model.
 - [roadside.js](west/roadside.js) fills gaps between the surveyed trees with small groves, mossy outcrops, brush and occasional split rails. The spacing allows for a three-second run of about 42 m on open ground. [meadow.js](west/meadow.js) streams grass around the walking camera. Grass and terrain share the same colour bands so you can see the fields from a distance.
 - [paint.js](west/paint.js) and [scenery.js](west/scenery.js) handle the road surfaces, meshes and detail levels. [foliage.js](west/foliage.js) adds leaves to the authored tree crowns. [underground.js](west/underground.js) connects the interior sets. [traveller.js](west/traveller.js) renders the selected character and handles the chase camera. [view.js](view.js) handles streaming terrain, lighting, the first-person camera, atlas, controls and placement.
 
@@ -76,7 +77,7 @@ node tools/aldmere/build.cjs
 node --test tests/aldmere.test.cjs tests/western-walk.test.cjs tests/world-plan.test.cjs tests/poi-constructor.test.cjs
 ```
 
-After editing the western models or exporter, run the following with Blender 5.3, then run the tests above. The intermediate `local-specs/aldmere-game/Western-Route.bin` stays local. The builder checks the embedded source hashes against both saved Blender files.
+After editing the western models or exporter, run the following with Blender 5.3, then run the tests above. The intermediate `local-specs/aldmere-game/Western-Route.bin` stays local. The builder checks the embedded source hashes against the western route, field kit, Greenhollow and Field Walks Blender files.
 
 ```sh
 /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --disable-autoexec -t 5 tools/aldmere/west/Western-Route.blend --python-exit-code 1 --python tools/aldmere/west/export.py

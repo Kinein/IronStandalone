@@ -29,6 +29,9 @@ SOLID = {
     'Trestle table', 'Bench', 'Flour sack', 'Bolt shelf', 'Drying frame', 'Indigo rack',
     'Campfire', 'Last shroud', 'Cut window', 'Copper vat', 'Bare column', 'Column', 'Old sluice',
     'Ore tub', 'Pit props', 'Pit winch', 'Elder', 'Lintel', 'Lantern', 'Cut bank', 'Bridge span',
+    'Grist mill', 'Breached watch', 'Apple loft', 'Drystone', 'Hurdle', 'Hayrick', 'Wash line', 'Dovecote', 'Orchard fork',
+    'Red fold', 'Hay crib', 'Stock trough', 'Wool hurdles', 'Southgate watch',
+    'Rest chapel', 'Lychgate', 'Wheat marker', 'Old tablet',
     'Sun shelf', 'River stones', 'Split slate', 'Lichen tor', 'Moss slab', 'Rock shelter', 'Hollow snag',
     'Nurse log', 'Trail coffer', 'Empty coffer'
 }
@@ -89,6 +92,22 @@ def footprint(key, mesh, coords):
     assert solid.any(), key
     colliders[key] = [round(min_x*unit,4), round(min_z*unit,4), unit, solid.shape[1], solid.shape[0],
                       b64encode(np.packbits(solid,bitorder='little')).decode()]
+    # The camera can see over a bench and past the low corners of a tent.
+    # Trace the uneven silhouettes once, at 5 cm height resolution, using
+    # the existing footprint grid. Flat low pieces use mesh bounds instead.
+    if key in ('Scout tent','Torn shelter','Broken wagon','Campfire','Well',
+               'Watch bell','Hurdle','Wool hurdles','Hay cart','Thorn fence','Hayrick'):
+        tops = np.zeros_like(solid, dtype=np.uint8)
+        start = float(coords[:,1].max())+.15
+        for j,i in zip(*np.nonzero(solid)):
+            ray = ((i+min_x)*unit, start, (j+min_z)*unit)
+            hit = tree.ray_cast(ray, (0,-1,0))[0]
+            if hit is not None:
+                tops[j,i] = int(max(0,min(255,np.ceil(hit.y*20))))
+        # Keep a small margin around thin posts and tent ropes.
+        crown = np.maximum.reduce([np.roll(tops,(j,i),axis=(0,1))
+                                   for j in range(-1,2) for i in range(-1,2)])
+        colliders[key].append(b64encode(crown.tobytes()).decode())
 
 
 def pack(key, mesh, detail=True):
@@ -124,7 +143,7 @@ def pack(key, mesh, detail=True):
                        p=p, f=f, c=c, uniform=uniform, uv=uv, mat=mat)
 
 
-def reduced(key, mesh):
+def reduced(key, mesh, retain=False):
     """Remove small detached leaf tips before simplifying the larger crowns."""
     bm = bmesh.new()
     bm.from_mesh(mesh)
@@ -140,7 +159,7 @@ def reduced(key, mesh):
                 if not other.tag:
                     other.tag = True
                     island.append(other)
-        if len(island) < (12 if key == 'Cedar' else 24):
+        if not retain and len(island) < (12 if key == 'Cedar' else 24):
             hidden.extend(island)
     bmesh.ops.delete(bm,geom=hidden,context='VERTS')
     temp = mesh.copy()
@@ -233,6 +252,40 @@ def field_models(source):
     return kit
 
 
+def pasture_models(source, walks):
+    """Use the existing field walks at their true local pivots. Never bake gallery transforms."""
+    with bpy.data.libraries.load(str(source), link=False) as (library, loaded):
+        loaded.objects = sorted(library.objects)
+    parts = []
+    for obj in loaded.objects:
+        if obj.type != 'MESH' or obj.get('kit') != 'Grist':
+            continue
+        key = obj.name.split('.')[0]
+        pack(key, obj.data)
+        parts.append(key)
+    assert 'Grist mill' in parts and 'Windshaft' in parts
+    shared = ['WindOak','WaysideOak','HillOak','Spelt','FarSpelt','Drystone',
+              'Hedgerow','FarHedgerow','Hayrick','Meadow','CiderCart','Russet',
+              'Daisy','Poppy','Foxglove','WoodSorrel','Thistle','Bramble','Cypress',
+              'Dovecote','Basket','Jug','Scree','Boulder','Moss']
+    with bpy.data.libraries.load(str(walks), link=False) as (library, loaded):
+        loaded.meshes = shared[:]
+    trees = {'WindOak':.79,'WaysideOak':.56,'HillOak':.42,'Russet':.49,'Cypress':.29}
+    # The field walks already have matched low silhouettes. These keep
+    # the small disconnected oak crowns that the older decimator pruned.
+    middle = [key for key in trees if key != 'Russet']
+    with bpy.data.libraries.load(str(walks), link=False) as (_, low):
+        low.meshes = ['Far' + key for key in middle]
+    simplified = dict(zip(middle, low.meshes, strict=True))
+    for key, mesh in zip(shared, loaded.meshes, strict=True):
+        assert mesh, key
+        pack(key, mesh)
+        if key in trees:
+            reduced(key, simplified.get(key,mesh), retain=key in simplified)
+    return dict(pieces=parts, shared=shared, trees=trees, source=sha256(source.read_bytes()).hexdigest(),
+                walks=sha256(walks.read_bytes()).hexdigest())
+
+
 for mesh, key in sorted(LIBRARY.items(),key=lambda entry:entry[1]):
     pack(key,mesh)
     if key in STANDS:
@@ -247,8 +300,10 @@ assert set(LIBRARY.values()) <= {r[0] for rows in [s['items'] for s in sites.val
 atlas = bpy.data.images['brushwork.jpg'].packed_file.data
 field_source = Path(__file__).with_name('Field-Kit.blend')
 field = field_models(field_source)
+pasture = pasture_models(field_source.with_name('Greenhollow.blend'),
+                         field_source.parents[2] / 'fieldwalks' / 'Field-Walks.blend')
 header = dict(format=1,source=sha256(Path(bpy.data.filepath).read_bytes()).hexdigest(),
-              fieldSource=sha256(field_source.read_bytes()).hexdigest(), field=field,
+              fieldSource=sha256(field_source.read_bytes()).hexdigest(), field=field, pasture=pasture,
               materials=MATERIALS, models=sorted(LIBRARY.values()), meshes=meshes, woods=woods,
               sites=sites, rooms=rooms, masks=colliders, brush=[add_block(atlas),len(atlas)])
 meta = json.dumps(header,separators=(',',':'),allow_nan=False).encode()

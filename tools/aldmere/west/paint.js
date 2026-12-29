@@ -93,9 +93,10 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     const paint=new Uint8Array(packed,start+m.c,m.t*(m.uniform?3:9));
     const variety=m.mat==null?null:new Uint8Array(packed,start+m.mat,m.t);
     const pos=new Float32Array(9*m.t),rgb=new Float32Array(9*m.t),surface=new Uint8Array(3*m.t);
-    const tree=!!meta.field[name.replace(/^[~^]/,'')]?.radius||
+    const farm=!!meta.pasture.trees[name.replace(/^[~^]/,'')];
+    const tree=farm||!!meta.field[name.replace(/^[~^]/,'')]?.radius||
       /^[~^]?(Oak|Apple tree|Silver birch|Woodland oak|Cedar|Elder)$/.test(name);
-    const pale=tree&&name.endsWith('birch'),pine=tree&&/(?:cedar|pine)$/i.test(name);
+    const pale=tree&&name.endsWith('birch'),pine=tree&&/(?:cedar|pine|cypress)$/i.test(name);
     for(let i=0;i<faces.length;i++){
       const v=faces[i]*3,base=3*i,f=(i/3)|0,c=m.uniform?f*3:base;
       for(let j=0;j<3;j++){
@@ -103,6 +104,7 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
         rgb[base+j]=linear[paint[c+j]];
       }
       if(variety)surface[i]=variety[f];
+      if(name==='Southgate watch'&&surface[i]===4&&pos[base+1]>14)surface[i]=10;
       // Cool the shadows at the bottom of each crown. Preserve the warm
       // green of new growth on top and the silver bark of the birches.
       if(pale&&rgb[base]>.231&&rgb[base+2]>rgb[base]*.45&&rgb[base+1]<rgb[base]*1.18){
@@ -110,9 +112,12 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
       }else if(tree&&rgb[base+1]>rgb[base]*.87&&rgb[base+2]<rgb[base+1]*(pine?1.13:.77)){
         surface[i]=9;
         const height=(pos[base+1]-m.lo[1])/m.width[1];
-        rgb[base]*=.39+.46*height;
-        rgb[base+1]*=.83+.27*height;
+        rgb[base]*=farm?.48+.32*height:.39+.46*height;
+        rgb[base+1]*=farm?1.12+.13*height:.83+.27*height;
         rgb[base+2]=rgb[base+2]*1.12+.053*rgb[base+1];
+        if(name.endsWith('Cypress')){
+          rgb[base]+=.19*rgb[base+1];rgb[base+2]*=.48;
+        }
       }
     }
     const geometry=new T.BufferGeometry();
@@ -155,14 +160,17 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
   for(const [offset,value] of [[0,1],[.3,.8],[.66,.25],[1,0]])paintShadow.addColorStop(offset,'rgba(0,0,0,'+value+')');
   ink.fillStyle=paintShadow;ink.fillRect(0,0,96,96);
   function shade(x,z,items,force,marks){
-    if(!force&&Math.abs(centre.x-x)<23&&Math.abs(centre.y-z)<23)return;
+    // Quantise in world space so a contact patch already on screen
+    // paints onto exactly the same texels as we enter the next patch.
+    x=24*Math.round(x/24);z=24*Math.round(z/24);
+    if(!force&&centre.x===x&&centre.y===z)return;
     centre.set(x,z);
     pens.setTransform(1,0,0,1,0,0);
     pens.globalAlpha=1;pens.fillStyle='#fff';pens.fillRect(0,0,768,768);
     for(const p of items){
-      if(p.covered||Math.abs(x-p.x)>65||Math.abs(z-p.z)>65||p.mesh.includes(' · ')||p.mesh==='Bridge span')continue;
+      if(p.covered||p.grain||p.border||Math.abs(x-p.x)>65||Math.abs(z-p.z)>65||p.mesh.includes(' · ')||p.mesh==='Bridge span')continue;
       const {width:w,lo}=meta.meshes[p.mesh];
-      const tree=meta.field[p.mesh]?.radius||w[1]>5&&/oak|birch|Cedar|Elder|Apple tree/i.test(p.mesh);
+      const tree=meta.pasture.trees[p.mesh]||meta.field[p.mesh]?.radius||w[1]>5&&/oak|birch|Cedar|Elder|Apple tree/i.test(p.mesh);
       if(w[1]<.28||p.mesh==='Footprints')continue;
       pens.setTransform(6,0,0,6,384+(p.x-x)*6,384+(p.z-z)*6);
       pens.rotate(-p.yaw*Math.PI/180);
@@ -209,8 +217,19 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
   // Numbers correspond to MATERIALS in export.py.
   paint.onBeforeCompile=shader=>{
     shader.uniforms.seconds=time;
-    shader.vertexShader='attribute float finish; varying float coating;\n'+shader.vertexShader
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\n coating=finish;');
+    shader.vertexShader='attribute float finish; varying float coating; uniform float seconds;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        coating=finish;
+        // The metal fittings and mast stay still. The free edge of the
+        // pennant trails the wind, with a much smaller fold at the lacing.
+        if(finish>9.5){
+          float t=seconds*3.43-position.x*1.98;
+          float span=smoothstep(.03,3.86,position.x);
+          transformed.z+=span*(.322*sin(t)+.186*sin(t*.71+.31*position.y));
+          transformed.y+=span*.136*cos(.573*t);
+          coating=4.;
+        }`);
     shader.fragmentShader='varying float coating; uniform float seconds;\n'+shader.fragmentShader
       .replace('#include <opaque_fragment>',`
         float rim=1.-abs(dot(normal,normalize(vViewPosition)));
@@ -401,5 +420,7 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
   function material(key){
     return key.endsWith(' · Lane')?lane:meta.meshes[key].uv==null?distant:paint;
   }
-  return {meta,material,load,floor,road,river,woods,west,time,clouds,shade,shale,imprints};
+  const pasture=westernPasturePaint(T,ground,gravel,shadow,centre);
+  pasture.bind(floor);pasture.bind(road,true);pasture.bind(lane,true);
+  return {meta,material,load,floor,road,river,woods,west,time,clouds,shade,shale,imprints,pasture};
 }

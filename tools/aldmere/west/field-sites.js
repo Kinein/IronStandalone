@@ -2,7 +2,7 @@
 // Geometry, a short approach, ground wear and gameplay sockets move together.
 const fieldTypes={
   sunlace:'Sunlace bank',bells:'Dyer’s bells',caps:'Mooncap stump',copper:'Copper seam',
-  cache:'Hidden coffer',wallow:'Boar wallow',lookout:'Abandoned watch',
+  cache:'Hidden coffer',grist:'Mill store',wallow:'Boar wallow',lookout:'Abandoned watch',
   web:'Webbed copse',wolves:'Wolf scrape'
 };
 const fieldPieces=['Pasture oak','River birch','Bank willow','Terrace cedar','Bent pine','Hollow snag','Nurse log',
@@ -56,6 +56,17 @@ function fieldPattern(type,zone,variant,{wet,place,wear,find,sign}){
     fern(2.27*s,.05,.65);scatter(.89*s,.98,.79);
     wear(0,.1,2.52,1.89,.38);
     find('gather',0,.49,'Gather '+plant.toLowerCase(),[[plant,tilt===2?4:3]]);
+  }else if(type==='grist'){
+    place('Trail coffer',0,-.17,11,.964,'open');
+    place('Packing crate',-.91,-1.06,22,1.07);
+    place('Flour sack',-.97,-.12,-17,.952);
+    place('Flour sack',.15,-1.349,26,1.05);
+    place('Supply barrel',1.23,-.81,31,.93);
+    place('Hedgerow',0,-2.61,4,1.32);
+    place('Rope coil',.964,.066,14,.935);
+    place('Daisies',-1.67,.43,18,1.06);
+    scatter(-.56,1.27,.91);wear(.31,.1,2.51,2.41,.63);
+    find('chest',0,.41,'Open the mill store',[['Silver',9],['Sunlace',2]]);
   }else if(type==='copper'){
     // Keep both pieces at the exact same socket even on sloping ground.
     const a=10*s;

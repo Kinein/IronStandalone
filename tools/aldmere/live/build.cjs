@@ -11,7 +11,7 @@ function bake(page,plan,world){
   const campaign={...survey};delete campaign.chart;
   const js=name=>read(name+'.js').replace(/^if\(typeof module!==.*$/gm,'').trim();
   const math=js("../land").split("function makeLand(")[0].split("const clamp=")[1];
-  const shared=['terrain','path','roadside','field-layout','field-sites','meadow','foliage','paint','scenery','underground'].map(n=>js('../west/'+n));
+  const shared=['terrain','path','roadside','greenhollow','field-layout','field-sites','meadow','foliage','pasture-paint','paint','scenery','underground'].map(n=>js('../west/'+n));
   const parts={
     survey:'const Qe=(()=>{\n  const legacy=buildAldmere();\n  return {...legacy,legacy,...'+json(campaign)+',chart:'+json(survey.chart)+'};\n})();',
     terrain:js('ground')+'\nif(Qe.chart)Oo=chartTerrain(Oo,createTerrain(Qe.legacy,a0),Qe,{Va,Xn,qe,at,wt});',

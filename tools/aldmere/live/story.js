@@ -63,10 +63,6 @@ function westernCampaign(g){
     else f[id]=true;
     if(id==='rendezvous'||id==='sheet')stitchStarted=g.time;
     if(id==='drain'&&!w.underground.drained)w.underground.drain();
-    if(id==='pennant'){
-      const flag=west.sites.get('scouts').items.find(p=>p.mesh==='Stolen colours');
-      if(flag)flag.covered=true;
-    }
     if(id==='bow'&&task.mob)progress.drop=projected('raiders',task.mob.pos.x,task.mob.pos.z);
     if(id==='letter')delete progress.drop;
     if(task.q!=null){
@@ -146,7 +142,7 @@ function westernCampaign(g){
     g.endWalkPreview();releaseFieldLook(g);g.player.autorun=false;
     g.teleport(p.x,p.z,{});
     g.player.yaw=p.yaw;
-    Object.assign(g.camRig,{yaw:p.yaw,pitch:p.pitch??.16,dist:5.68,distT:5.68,pivY:null,colD:null});
+    Object.assign(g.camRig,{yaw:p.yaw,pitch:p.pitch??.16,dist:target==='wagon'?7.26:5.68,distT:target==='wagon'?7.26:5.68,pivY:null,colD:null});
     g.camera.fov=50;g.camera.updateProjectionMatrix();g.camRig.update(0,{});
     g.atmo.init=false;g.updateAtmosphere(1);
     w.show(g.player.pos,true);g.canvas.focus();
@@ -188,6 +184,10 @@ function westernCampaign(g){
   }
   function rebuild(){
     revision++;tasks=[];actions=[];
+    if(w.country.pasture.reflect(f)){
+      w.bodies.refresh();
+      if(g.player&&!w.interior)w.show(g.player.pos,true);
+    }
     objectives=westernObjectives(progress).map(bind);
     if(!interior){
       for(const [enter,[u,v]] of Object.entries(portals)){
@@ -287,7 +287,6 @@ function westernCampaign(g){
     const site=fields.sites.get(id);
     if(site)fields.take(site);
   }
-  if(f.pennant)for(const item of west.sites.get('scouts').items)if(item.mesh==='Stolen colours')item.covered=true;
   w.bodies.refresh();
   rebuild();
   const api={progress,origin,placement,position,actors,title,ends,next,guiding,track,travel,kill,hurt,update,

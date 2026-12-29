@@ -1,3 +1,26 @@
+/* Keep the line to the mill and the camp clear when a new zone is announced. */
+/* Keep the ten travel positions available without two walls of opaque
+   buttons over the horizon. Retain the game's small-screen arrangement. */
+@media(min-width:1280px){
+  #hud.inPasture #fieldTravel:not([hidden]){
+    display:flex;gap:0;top:7px;left:48%;
+    padding:3px 4px;box-shadow:0 2px 6px #21191232;
+    border:1px solid #d5bd8578;border-radius:6px;
+    background:linear-gradient(#24332ff0,#141e22e6)
+  }
+  #hud.inPasture #fieldTravel .sbtn{border:0;border-radius:3px;padding:4px 7px;font-size:10px;gap:4px}
+  #hud.inPasture #fieldTravel .sbtn:not(:hover,:focus-visible,[aria-current]){
+    background:none;box-shadow:none
+  }
+  #hud.inPasture #fieldTravel span{font-size:12px}
+  #hud.inPasture #fieldTravel .sbtn:is(:hover,:focus-visible){
+    background:#fbebbd22;outline:1px solid #e6c576b0
+  }
+}
+#hud.inPasture #zoneText{top:clamp(54px,7%,84px);text-shadow:0 2px 6px #152719,0 1px 3px #453220}
+#hud.inPasture #zoneText h1{font-size:clamp(22px,2.4vw,36px);color:#fff3cb}
+#hud.inPasture #zoneText p{font-size:15px;margin-top:3px}
+@media(max-width:1279px){#hud.inPasture #zoneText{top:86px}}
 #hud.inCavern #mailGuide,#hud.inCavern .grave-guide{display:none}
 #hearthTools #expeditionWagon{display:flex;color:#f9deb0;border:1px solid #d5ab62b3;border-radius:5px;background:#52371edf;box-shadow:0 2px 6px #0005;font:600 16px Alegreya Sans,sans-serif;padding:9px 13px;white-space:nowrap}
 #hearthTools #walkFromHall{background:none;border-color:transparent;font-size:14px;box-shadow:none}

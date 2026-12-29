@@ -8,12 +8,14 @@ function makeWest(map,land,anchors,pieces,library){
   const sites=new Map(),interiors=new Map(),stands=[],modelSet=new Set(library.models);
   const canopies=new Map([['Silver birch',.193],['Woodland oak',.49],['Oak',.49],['Cedar',.284],['Apple tree',.308]]);
   for(const [name,info] of Object.entries(library.field))if(info.radius)canopies.set(name,info.radius);
+  for(const [name,radius] of Object.entries(library.pasture?.trees||{}))canopies.set(name,radius);
   const dressing=new Set(['Tuft','Daisies','Rose campion','Fern','Rock chips','Paving','Road stone','Footprints']);
-  const masks=new Map(Object.entries(library.masks).map(([name,[x,z,unit,w,h,bits]])=>
-    [name,{x,z,unit,w,h,bits:Uint8Array.from(atob(bits),c=>c.charCodeAt(0))}]));
+  const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+  const masks=new Map(Object.entries(library.masks).map(([name,[x,z,unit,w,h,bits,crown]])=>
+    [name,{x,z,unit,w,h,bits:unpack(bits),crown:crown&&unpack(crown)}]));
   const rooms=new Set(['Open house','Translator','Lodge','Dye house']);
   const entry={
-    wagon:[3.44,7.61,.417,.047],scouts:[2.13,6.83,.356,.072],boars:[.08,7.57,.045,.1],
+    wagon:[3.44,7.61,.489,.059],scouts:[2.13,6.83,.356,.072],boars:[.08,7.57,.045,.1],
     raiders:[.2,8.85,.039,.08],greenhollow:[1.2,10.94,.118,.008],
     dry:[2.05,9,.231,-.053],spring:[.8,9,.215,-.04],den:[.88,8.18,.09,-.05],
     sleeper:[.45,7.74,.026,.186],silk:[.91,8.92,.109,-.041],birch:[1.59,6.74,.17,-.028],
@@ -75,6 +77,17 @@ function makeWest(map,land,anchors,pieces,library){
     for(const [x,y,z,yaw,w,h] of points)
       stands.push({west:true,mesh,x,y,z,yaw,size:[w,h,w],fixed:true,stand:true});
   }
+  // Attach a detail to an existing authored model without changing any
+  // saved placement indices. Moving the owner then carries it along.
+  function attach(parent,mesh,x,z,turn=0,k=1,y=0){
+    const row=[mesh,x,y,z,turn,k,k,k];
+    const p={...piece(row,parent.group,parent),fixed:true};
+    parents.set(p,parent);
+    if(!children.has(parent))children.set(parent,[]);
+    children.get(parent).push([p,row]);
+    placed.push(p);
+    return p;
+  }
   function owner(p){return parents.has(p)?owner(parents.get(p)):p;}
   function relocate(p,initial){
     p.y=land.ground(p.x,p.z)+initial.y-land.ground(initial.x,initial.z);
@@ -107,27 +120,38 @@ function makeWest(map,land,anchors,pieces,library){
         const mask=masks.get(mesh);
         if(!r&&!mask)continue;
         const extent=mask?Math.hypot(mask.w*size[0],mask.h*size[2])*mask.unit:Math.max(size[0],size[2])*r+.3;
-        const item={p,r,mask,cos:Math.cos(yaw*radians),sin:Math.sin(yaw*radians),extent};
-        for(let i=Math.floor((x-extent)/cell);i<=Math.floor((x+extent)/cell);i++)
-          for(let j=Math.floor((z-extent)/cell);j<=Math.floor((z+extent)/cell);j++){
+        const model=library.meshes[mesh];
+        const rise=model?model.lo[1]+model.width[1]:Infinity;
+        const top=p.y+rise*size[1];
+        // Low evergreen branches project well beyond the slender trunk.
+        const cameraRadius=mesh==='Cypress'?Math.max(extent,size[0]*1.3+.21):extent;
+        const item={p,r,mask,top,cameraRadius,cos:Math.cos(yaw*radians),sin:Math.sin(yaw*radians),extent};
+        for(let i=Math.floor((x-cameraRadius)/cell);i<=Math.floor((x+cameraRadius)/cell);i++)
+          for(let j=Math.floor((z-cameraRadius)/cell);j<=Math.floor((z+cameraRadius)/cell);j++){
             const k=i+stride*j;
             if(!bins.has(k))bins.set(k,[]);
             bins.get(k).push(item);
           }
       }
     }
-    function blocked(x,z){
-      for(const {p,r,mask,cos,sin,extent} of at(x,z)){
+    // Player and actor clearance stays two-dimensional. For the camera
+    // also check the height at the ray sample, in world metres.
+    function blocked(x,z,eye){
+      for(const {p,r,mask,cos,sin,extent,top,cameraRadius} of at(x,z)){
+        if(eye!==undefined&&eye>top+.13)continue;
         const dx=x-p.x,dz=z-p.z;
-        if(Math.abs(dx)>extent||Math.abs(dz)>extent)continue;
+        const radius=eye===undefined?extent:cameraRadius;
+        if(Math.abs(dx)>radius||Math.abs(dz)>radius)continue;
         if(r){
-          if(dx*dx+dz*dz<extent*extent)return p;
+          if(dx*dx+dz*dz<radius*radius)return p;
         }else{
           const u=Math.round(((dx*cos-dz*sin)/p.size[0]-mask.x)/mask.unit);
           const v=Math.round(((dx*sin+dz*cos)/p.size[2]-mask.z)/mask.unit);
           if(u<0||u>=mask.w||v<0||v>=mask.h)continue;
           const i=u+v*mask.w;
-          if(mask.bits[i>>3]&(1<<(i&7)))return p;
+          if(!(mask.bits[i>>3]&(1<<(i&7))))continue;
+          if(eye!==undefined&&mask.crown&&eye>p.y+mask.crown[i]*p.size[1]*.05+.13)continue;
+          return p;
         }
       }
     }
@@ -144,10 +168,20 @@ function makeWest(map,land,anchors,pieces,library){
       }
       return base;
     }
+    // Sample at eye level so a lane rail won't hide an idle target while
+    // the chapel wall and tent still screen the activity on the far side.
+    function screened(a,b){
+      const dx=b.x-a.x,dz=b.z-a.z,dy=b.y-a.y,d=Math.hypot(dx,dz);
+      for(let i=.72;i<d-.55;i+=.31){
+        const t=i/d;
+        if(blocked(a.x+dx*t,a.z+dz*t,a.y+dy*t+1.54))return true;
+      }
+      return false;
+    }
     refresh();
-    return {blocked,floor,refresh};
+    return {blocked,floor,refresh,screened};
   }
-  return {sites,stands,interiors,placed,entry,spawn,collider,inWest,owner,relocate,canopies,dressing};
+  return {sites,stands,interiors,placed,entry,spawn,collider,inWest,owner,attach,relocate,canopies,dressing};
 }
 
 if(typeof module!=='undefined')module.exports=makeWest;

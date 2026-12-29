@@ -187,9 +187,16 @@ function makeSurvey(prior,pack){
     const keep=wanted&&(!!exact[name]||zone==='bellhaven'||zone==='hrimstead'||zone==='millbrook');
     const [x,z]=keep?raw:fit(zone,...raw,Math.max(9,item.flatten*.85),{edge:['dock','wreck'].includes(item.type)});
     if(item.authored)item.flatten=0;
+    if(name==='Southgate Watch'||name==='Hollow Rest')item.authored=true;
+    // Keep the two existing map and mailbox identities, the encounter
+    // exclusion radii, and the same foundations as in the landscape preview.
+    if(name==='Hollowbrook Pens'||name==='Hollowbrook Camp'){
+      item.authored=true;
+      item.resources=name==='Hollowbrook Pens'?{3:[45,9]}:{4:[-84,-22]};
+    }
     insert(item,x,z);
   }
-  insert({type:'camp',name:'Wagon camp',zone:'greenhollow',flatten:0,authored:true},...sites.wagon.at);
+  insert({type:'camp',name:'Wagon camp',zone:'greenhollow',post:[-3,9],flatten:0,authored:true},...sites.wagon.at);
   insert({type:'keep',name:'Winterlock Gaol',zone:'stonegrave',flatten:0,authored:true},5100,-4840);
   for(const [id,p] of Object.entries(sites)){
     if(['wagon','town','lodge','oak','dyers'].includes(id))continue;
@@ -205,8 +212,9 @@ function makeSurvey(prior,pack){
   sceneryPin('Cedar Post','post',pins.brook.x+4.611,pins.brook.z-73.17);
   const westBridge=bridges.find(b=>b.road==='West road');
   sceneryPin('West road bridge','bridge',westBridge.x,westBridge.y);
+  const wagon=pack.west.spawn('wagon');
   const starts={
-    farm:{zone:'greenhollow',camp:'Wagon camp',x:-5496.56,z:-3612.39,yaw:Math.PI+.417,
+    farm:{zone:'greenhollow',camp:'Wagon camp',x:wagon.x,z:wagon.z,yaw:Math.PI+wagon.yaw,pitch:wagon.pitch,
       name:'Expedition scout',story:'Your expedition came to investigate Brackenford’s shared dream. Bandits stripped the wagon. The captain and provisioner need you.'},
     snow:{zone:'stonegrave',camp:'Winterlock Gaol',x:5100,z:-4816,yaw:Math.PI,
       name:'Prison escapee',story:'Winterlock’s gate is broken. You escaped with the other prisoners. The road off the plateau leads to Pinehollow.'},

@@ -30,6 +30,31 @@ The 13 studies use their own lighting, local terrain and prop arrangements. The 
 | 8 | Spring Mouth, lower sluice | 17 | West road bridge |
 | 9 | Wolf den | | |
 
+## Greenhollow
+
+Open [Greenhollow.blend](Greenhollow.blend) in Blender 5.3 and choose **Asset Browser → Current File**. The gallery holds 21 reusable pieces. The grist mill and its sails have separate origins. Seat **Windshaft** at the hub when reusing the tower. **Red fold** has two open doors, so keep its aisle clear. [Hollow Rest](rest.py) adds the chapel, lychgate and two grave markers. Keep the 3.2 m opening aligned with the path. The buildings and trees in [Field Walks](../../fieldwalks/Field-Walks.blend) share the brush atlas.
+
+[greenhollow.js](greenhollow.js) lays out both the [live game](../../../index.html#wagon) and the [scenery walk](../../../world.html#wagon). Its local offsets start at the quest sites. Use the same group for a landmark, its yard and its approaches. Reserve room around the gates before filling in trees. `west.attach` moves details with their parent when the parent is edited. Fixed roads and field boundaries are authored in source. Hollow Rest and Southgate Watch use the same positions as their map pins in [the live survey](../live/survey.cjs). Change both when moving either location. The [mill store](../../../world.html#field-miller-store) is a movable field set. Keep its saved ID when moving the mill.
+
+[land.js](../land.js) shapes the hills and building pads. The road paint, grass clearances, collision checks and live minimap use the lane survey. After moving a farm, check the approach on foot in both directions. The [live tests](../../../tests/live-expedition.test.cjs) sample the lanes, barn and patrols and check which camp pieces appear after each quest.
+
+### Rebuild the Greenhollow gallery
+
+Run [grist.py](grist.py) from the repository root with a fresh study name. Each step reads the previous file and writes to the study folder. The existing kit stays in place.
+
+```sh
+tool=tools/aldmere/west
+name=mill-study-01
+out=local-specs/greenhollow-field/$name
+blender=("${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" -b --factory-startup --disable-autoexec -t 5 --python-exit-code 1)
+"${blender[@]}" --python "$tool/grist.py" -- build "$name"
+"${blender[@]}" "$out/Study.blend" --python "$tool/grist.py" -- icons "$name"
+"${blender[@]}" "$out/Study.blend" --python "$tool/grist.py" -- finish "$name"
+"${blender[@]}" "$out/Greenhollow.blend" --python "$tool/grist.py" -- verify "$name"
+```
+
+Check the study for scale, seams and open doors. Once approved, copy the verified `Greenhollow.blend` into `tools/aldmere/west`, [export the western kit](../README.md) with `export.py`, run `node tools/aldmere/build.cjs --west` and [refresh the live game](../live/README.md). Layout edits alone only need the two HTML builds and their dependent data.
+
 ## Field kit
 
 Open [Field-Kit.blend](Field-Kit.blend) and choose **Asset Browser → Current File**. Each of the 20 objects has its own mesh, metre-scale origin, preview, region and description. **File → Append → Field-Kit.blend → Object** also works. The game places linked instances independently of the gallery display coordinates.

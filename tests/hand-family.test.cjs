@@ -651,11 +651,11 @@ test("mail directions use the actual post locations, including unvisited distant
   const {api}=fixture();
   const start=api.nearestMapSite(api.terrain.start);
   assert.equal(start.name,"Wagon camp");
-  assert.deepEqual([start.x,start.z],[-5495,-3618]);
+  assert.deepEqual([start.x,start.z],[-5503,-3611]);
   assert.equal(new Set(api.mailboxSites.map(box=>box.key)).size,api.mailboxSites.length);
   for(const site of api.mailboxSites){
     const landmark=api.terrain.landmarks[Number(site.key.split("/")[1])];
-    assert.deepEqual([site.x,site.z],[landmark.x+5,landmark.z+2]);
+    assert.deepEqual([site.x,site.z],landmark.name==="Wagon camp"?[landmark.x-3,landmark.z+9]:[landmark.x+5,landmark.z+2]);
     assert.equal(api.nearestMapSite(site),site);
   }
   const site=api.nearestMapSite({x:-4930,z:-3480});

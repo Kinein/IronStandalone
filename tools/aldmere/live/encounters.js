@@ -103,7 +103,13 @@ function westernActors(g,progress){
         person('sleep'+dx,'Sleeper',new A(x+dx,g.gen.ground(x+dx,z+.15),z+.15),dt);
       }
     }
-    for(const actor of people.values())if(!actor.active)actor.root.removeFromParent();
+    let foot=1;
+    for(const actor of people.values()){
+      if(!actor.active){actor.root.removeFromParent();continue;}
+      const at=actor.root.position;
+      if(!room&&foot<w.feet.length&&at.distanceToSquared(p)<26**2)w.feet[foot++].set(at.x,at.z,.94);
+    }
+    while(foot<w.feet.length)w.feet[foot++].z=0;
   }
   return {update,foes,people,remove};
 }

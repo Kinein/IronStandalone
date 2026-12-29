@@ -4,6 +4,18 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
   const outside=new T.Group(),pickable=[],cache=new Map(),dummy=new T.Object3D();
   const meadow=westernMeadow(T,land,roadside,art,hash,fields);
   const foliage=westernFoliage(T,art,hash);
+  const farms=roadside.pasture;
+  const farmTrees=art.meta.pasture.trees;
+  // Turn around the local windshaft, not the gallery origin. Rotating a
+  // separate, rigid mesh also gives the blades a moving ground shadow.
+  const wind=new T.Group(),mill=farms?.mill;
+  let sails;
+  if(mill){
+    sails=new T.Mesh(art.load('Windshaft'),art.material('Windshaft'));
+    sails.castShadow=sails.receiveShadow=true;
+    sails.position.set(0,10.36,4.68);
+    wind.add(sails);outside.add(wind);
+  }
   outside.add(meadow.group);
   const deg=Math.PI/180,boxes=new Map(),key=(i,j)=>i+j*4096;
   for(const p of roadside.plants){
@@ -25,7 +37,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
     const m=new T.InstancedMesh(geo,leaves?foliage.material:geo.userData.canopy?bark:art.material(name),count);
     m.name=name;
     m.receiveShadow=true;
-    m.castShadow=!leaves&&!name.endsWith(' · Lane')&&name[0]!=='^';
+    m.castShadow=!leaves&&!name.endsWith(' · Lane')&&name[0]!=='^'&&!['FarHedgerow','FarSpelt'].includes(name);
     return m;
   }
   function still(items){
@@ -42,6 +54,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
     return group;
   }
   function groundCover(x,z,add){
+    const local=farms&&land.zone(x,z)?.id==='greenhollow';
     // Reserve the detailed Blender plants for groups of flowers and ferns.
     // The continuous layer between them is drawn by westernMeadow.
     if(!west.inWest(x,z)&&![-40,40].some(u=>[-40,40].some(v=>west.inWest(x+u,z+v))))return;
@@ -52,6 +65,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
       const u=i+hash(i+387,j),v=j+hash(j+149,i);
       if((u-x)**2+(v-z)**2>980||!west.inWest(u,v))continue;
       const gap=roadside.verge(u,v,false,profile);
+      if(local&&(farms.claimed(u,v)||hash(i-89,j)>.23))continue;
       if(gap>.14||roadside.clearing(u,v,17)<16||land.deck(u,v)!=null)continue;
       const edge=profile.edge,centre=gap+edge.width,h=hash(j-23,i+11);
       const coarse=.5+.24*Math.cos(u*.57+v*.49)+.26*Math.sin(u*.87-v*.23);
@@ -73,6 +87,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
       const u=(i+hash(i,j+13))*1.65,v=(j+hash(j,i+31))*1.65;
       const d=(x-u)**2+(z-v)**2,h=hash(j-8,i);
       if(d>1156||h>.56||!west.inWest(u,v)||fields.cover(u,v)>.12)continue;
+      if(local&&(farms.claimed(u,v)||hash(i,j+177)>.31))continue;
       const k=land.index(u,v),gap=roadside.verge(u,v),r=roadside.clearing(u,v,24);
       if(r<13.7||land.bank[k]<3||gap< -1.1||land.deck(u,v)!=null||land.coast[k]<14)continue;
       const wild=land.zone(u,v).id==='whisperwood',s=hash(i+357,j-4);
@@ -89,7 +104,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
   }
   // A little vapour above each copper vat and cookpot. Bind to the mesh
   // pivot so a move in the placement editor carries the plume with it.
-  const pots=west.placed.filter(p=>p.mesh==='Copper vat'||p.mesh==='Campfire');
+  const pots=west.placed.concat(farms?.sets||[]).filter(p=>p.mesh==='Copper vat'||p.mesh==='Campfire');
   const vapour=new T.Group();
   const vapourMat=new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:{seconds:art.time},
@@ -131,6 +146,15 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
   let px=Infinity,pz=Infinity,zoom=-1;
   function show(player,distance,force=false){
     const {x,z}=player;
+    art.pasture.eye.set(x,z);
+    if(sails){
+      wind.visible=Math.abs(x-mill.x)<459&&Math.abs(z-mill.z)<459&&Math.hypot(x-mill.x,z-mill.z,distance*.36)<368;
+      if(wind.visible){
+        wind.position.set(mill.x,mill.y,mill.z);
+        wind.rotation.y=mill.yaw*deg;wind.scale.fromArray(mill.size);
+        sails.rotation.z=-.66+.161*art.time.value;
+      }
+    }
     if(!force&&Math.abs(zoom-distance)<18&&(px-x)**2+(pz-z)**2<36)return;
     px=x;pz=z;zoom=distance;
     const byName=new Map(),extent=Math.min(688,368+distance*.78);
@@ -138,13 +162,23 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
       if(p.covered)return;
       const d=Math.hypot(p.x-x,p.z-z,distance*.36);
       let name=p.mesh;
-      if(p.shrub){
+      if(p.border){
+        if(d>29)return;
+      }else if(p.grain||name==='Hedgerow'){
+        if(d>(p.grain?171:148))return;
+        if(d>(p.grain?23:38))name='Far'+name;
+      }else if(p.shrub){
         if(d>106)return;
         if(d<28)name='~'+name.slice(1);
       }else if(west.canopies.has(name)||name==='Cut bank'||name==='Mossy boulder'){
         const s=p.size[0];
         if(d>extent||name==='Mossy boulder'&&d>72*s)return;
-        if(d>94*s)name='^'+name;
+        if(p.copse&&d>67*s)name='^'+name;
+        else if(p.copse&&d>13*s)name='~'+name;
+        else if(farmTrees[name]){
+          if(d>89*s)name='^'+name;
+          else if(d>(p.station?24:17)*s)name='~'+name;
+        }else if(d>94*s)name='^'+name;
         else if(d>(p.field?43:art.meta.field[name]?22:28)*s&&name!=='Mossy boulder')name='~'+name;
       }else if(west.dressing.has(name)){
         if(d>(name==='Paving'||name==='Road stone'?57:name==='Fern'?23:34))return;
@@ -154,7 +188,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
       }else if(d>225)return;
       if(!byName.has(name))byName.set(name,[]);
       byName.get(name).push(p);
-      if(name[0]!=='^'&&!p.shrub&&(west.canopies.has(p.mesh)||p.mesh==='Elder')&&d<74*p.size[0]){
+      if(name[0]!=='^'&&!p.shrub&&(west.canopies.has(p.mesh)||p.mesh==='Elder')&&d<(farmTrees[p.mesh]?57:74)*p.size[0]){
         const leaves='+'+name;
         if(!byName.has(leaves))byName.set(leaves,[]);
         byName.get(leaves).push(p);
@@ -171,7 +205,9 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
       }
     meadow.show(x,z,distance,force);
     if(distance<60)groundCover(x,z,add);
-    art.shade(x,z,close,force,fields.worn);
+    const marks=farms?fields.worn.concat(farms.worn):fields.worn;
+    art.shade(x,z,close,force,marks);
+    art.pasture.show(x,z,land,west,roadside,marks,force);
     art.imprints.show(fields.nearest(x,z,12));
     for(let i=0;i<pots.length;i++){
       const p=pots[i],plume=vapour.children[i];

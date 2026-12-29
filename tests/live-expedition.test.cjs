@@ -18,7 +18,7 @@ const unpack=encoded=>gunzipSync(Buffer.from(encoded,"base64"));
 const raw=unpack(payload);
 const meta=JSON.parse(raw.toString("utf8",4,4+raw.readUInt32LE(0)));
 const {map}=JSON.parse(unpack(preview.match(/JSON\.parse\(await decode\("([A-Za-z0-9+/=]+)"\)\)/)[1]));
-const {route,west,fields,bodies}=liveLandscape.assemble(gen,meta);
+const {route,west,fields,bodies,country}=liveLandscape.assemble(gen,meta);
 const zone=(x,z)=>gen.survey.zone(x,z)?.id;
 
 test("index carries the continent and the intact western kit alongside every original authored walk",()=>{
@@ -94,8 +94,107 @@ test("the wagon route, alternate paths and authored resources stay traversable",
     }
   }
   const fieldsHere=fields.sockets();
-  assert.ok(fieldsHere.length>=49);
+  assert.ok(fieldsHere.length>=50);
   for(const site of fieldsHere)assert.ok(gen.isWestern(site.x,site.z),site.id);
+});
+
+test("the wagon fork, mill and every new farm drive clear the real collision masks",()=>{
+  const kit=country.pasture;
+  const spawn=west.spawn("wagon"),start=Qe.starts.farm;
+  assert.equal(spawn.x,start.x);assert.equal(spawn.z,start.z);
+  assert.ok(Math.abs(start.yaw-Math.PI-spawn.yaw)<1e-5);
+  assert.equal(start.pitch,spawn.pitch);
+  const post=Qe.landmarks.find(p=>p.name==="Wagon camp");
+  assert.ok(!bodies.blocked(post.x+post.post[0],post.z+post.post[1]));
+  const mill=fields.sites.get("miller-store");
+  assert.ok(Math.hypot(mill.x-kit.mill.x,mill.z-kit.mill.z)<10);
+  assert.equal(mill.node.kind,"chest");
+  const count=kit.lanes.length;
+  assert.equal(count,country.roads.length+kit.drives.length);
+  let length=0;
+  for(const {points,name} of kit.lanes){
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],[u,v]=points[i],d=Math.hypot(u-x,v-z);
+      const n=Math.ceil(d/.21);
+      for(let j=0;j<=n;j++){
+        const a=x+(u-x)*j/n,b=z+(v-z)*j/n;
+        if(a> -4600||b> -2500||b< -3900)continue;
+        if(j)length+=d/n;
+        const here=(name??"farmyard")+" near "+Math.round(a)+", "+Math.round(b);
+        assert.equal(bodies.blocked(a,b)?.mesh,undefined,here);
+        assert.ok(gen.ground(a,b)>gen.waterAt(a,b),here+" flooded");
+      }
+    }
+  }
+  assert.ok(length>5100);
+  // Owning an approach is different from owning an entire building. The
+  // cart can pass down the middle while the side walls remain solid.
+  const fold=kit.sets.find(p=>p.mesh==="Red fold");
+  assert.equal(bodies.blocked(fold.x+3.32,fold.z),fold);
+  for(let z=-6;z<=6;z+=.2){
+    for(const x of [-.872,0,.872])assert.ok(!bodies.blocked(fold.x+x,fold.z+z));
+  }
+  for(const x of [-5500,-5495,-5484,-5479]){
+    for(let z=-3437;z<=-3429;z+=.125)assert.ok(!bodies.blocked(x,z));
+  }
+});
+
+test("Hollow Rest keeps the Grave-Reader, clear gate and sheltered approaches",()=>{
+  const pin=Qe.landmarks.find(p=>p.name==="Hollow Rest");
+  const reader=Qe.spawnGroups.find(g=>g.pool[0]==="grave_reader");
+  const local=(u,v)=>({x:pin.x+u,z:pin.z+v,y:gen.ground(pin.x+u,pin.z+v)});
+  assert.equal(pin.authored,true);
+  assert.deepEqual([reader.x-pin.x,reader.z-pin.z],[16,-17]);
+  assert.ok(!bodies.blocked(reader.x,reader.z));
+  const court=country.pasture.sets.filter(p=>Math.hypot(p.x-pin.x,p.z-pin.z)<16);
+  const chapel=court.find(p=>p.mesh==="Rest chapel");
+  const gate=court.find(p=>p.mesh==="Lychgate");
+  assert.equal(chapel.x,pin.x);
+  assert.equal(gate.x,pin.x);
+  assert.equal(bodies.blocked(chapel.x,chapel.z),chapel);
+  for(const s of [-1,1]){
+    assert.equal(bodies.blocked(gate.x+2.087*s,gate.z),gate);
+    for(let i=-1;i<=1;i+=.1)assert.ok(!bodies.blocked(gate.x+.99*s,gate.z+i));
+  }
+  assert.ok(bodies.screened(local(0,-12),local(0,.1)));
+  assert.ok(!bodies.screened(local(0,12),local(0,1.3)));
+  const bench=court.find(p=>p.mesh==="Bench");
+  assert.equal(bodies.blocked(bench.x,bench.z),bench);
+  assert.equal(bodies.blocked(bench.x,bench.z,bench.y+1.5),undefined);
+  const tent=west.placed.find(p=>p.mesh==="Scout tent"&&p.group==="scouts");
+  // Same part of the sloped tent, one probe at the hem and another
+  // above the edge. The camera clears it while the player goes around.
+  assert.equal(bodies.blocked(-5499,-3223.5),tent);
+  assert.equal(bodies.blocked(-5499,-3223.5,tent.y+1.62),undefined);
+});
+
+test("camp repairs, recovered colours and the village follow saved expedition steps",()=>{
+  const kit=country.pasture;
+  const items=west.placed.concat(kit.sets);
+  const visible=(mesh,group)=>items.some(p=>!p.covered&&p.mesh===mesh&&(!group||p.group===group));
+  const count=mesh=>items.filter(p=>!p.covered&&p.mesh===mesh).length;
+  const original=items.map(p=>p.covered);
+  try{
+    kit.reflect({});
+    assert.equal(kit.reflect({}),false);
+    assert.ok(visible("Stolen colours","scouts")&&!visible("Hide repair","wagon"));
+    assert.ok(!visible("Blue satchel")&&!visible("Wash line"));
+    assert.equal(kit.reflect({pennant:true}),true);
+    assert.equal(count("Stolen colours"),0);
+    const flags={pennant:true,orders:true,supper:true,delivered:true,family:true};
+    assert.equal(kit.reflect(flags),true);
+    assert.ok(!visible("Stolen colours","scouts"));
+    assert.equal(count("Stolen colours"),1);
+    assert.ok(visible("Hide repair","wagon")&&visible("Supper place","wagon"));
+    assert.ok(visible("Blue satchel")&&visible("Wash line"));
+    assert.equal(kit.reflect(JSON.parse(JSON.stringify(flags))),false);
+    assert.equal(kit.reflect({}),true);
+    assert.ok(visible("Stolen colours","scouts")&&!visible("Blue satchel"));
+    assert.equal(count("Stolen colours"),1);
+  }finally{
+    items.forEach((p,i)=>{if(original[i]===undefined)delete p.covered;else p.covered=original[i];});
+    bodies.refresh();
+  }
 });
 
 test("the two Hollowbank jobs, seven errands and the witch investigation are independently resumable",()=>{
