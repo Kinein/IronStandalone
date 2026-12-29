@@ -128,10 +128,10 @@ function fieldSketch(west,kit){
       }
     }
     for(const p of west.placed.concat(kit.sets)){
-      if(!['Grist mill','Red fold','Southgate watch','Apple loft','Breached watch','Dovecote','Cottage','Open house','Translator','Broken wagon','Scout tent'].includes(p.mesh))continue;
+      if(!['Grist mill','Red fold','Southgate watch','Apple loft','Breached watch','Dovecote','Rest chapel','Cottage','Open house','Translator','Broken wagon','Scout tent'].includes(p.mesh))continue;
       c.save();c.translate(p.x,p.z);c.rotate(-p.yaw*Math.PI/180);
       c.strokeStyle='#3c3022';c.lineWidth=1.72;
-      c.fillStyle=p.mesh==='Translator'?'#477381':'#aa5740';
+      c.fillStyle=p.mesh==='Translator'||p.mesh==='Rest chapel'?'#477381':'#aa5740';
       c.fillRect(-4,-3.3,8,6.6);c.strokeRect(-4,-3.3,8,6.6);
       if(p===kit.mill){
         c.rotate(.28);
