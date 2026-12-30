@@ -2,7 +2,7 @@
 // Geometry, a short approach, ground wear and gameplay sockets move together.
 const fieldTypes={
   sunlace:'Sunlace bank',bells:'Dyer’s bells',caps:'Mooncap stump',copper:'Copper seam',
-  cache:'Hidden coffer',grist:'Mill store',wallow:'Boar wallow',lookout:'Abandoned watch',
+  cache:'Hidden coffer',grist:'Mill store',till:'Lockbox',wallow:'Boar wallow',lookout:'Abandoned watch',
   web:'Webbed copse',wolves:'Wolf scrape'
 };
 const fieldPieces=['Pasture oak','River birch','Bank willow','Terrace cedar','Bent pine','Hollow snag','Nurse log',
@@ -56,6 +56,10 @@ function fieldPattern(type,zone,variant,{wet,place,wear,find,sign}){
     fern(2.27*s,.05,.65);scatter(.89*s,.98,.79);
     wear(0,.1,2.52,1.89,.38);
     find('gather',0,.49,'Gather '+plant.toLowerCase(),[[plant,tilt===2?4:3]]);
+  }else if(type==='till'){
+    place('Trail coffer',0,-.17,0,.931,'open');
+    wear(0,.29,1.22,1.046,.428);
+    find('chest',0,.41,'Open lockbox',[['Silver',5]]);
   }else if(type==='grist'){
     place('Trail coffer',0,-.17,11,.964,'open');
     place('Packing crate',-.91,-1.06,22,1.07);
@@ -174,7 +178,7 @@ function westernFields(land,west,layout,country){
     for(const ch of id)value=(value*31+ch.charCodeAt(0))%65521;
     return value;
   }
-  const originals=new Map(layout.map(p=>[p.id,{...p,variant:p.variant??seed(p.id)}]));
+  const originals=new Map(layout.concat(country.pasture?.coffers??[]).map(p=>[p.id,{...p,variant:p.variant??seed(p.id)}]));
   const sites=new Map(),parts=[],worn=[],batches=new Map(),cleared=new Set();
   const types=new Set([...Object.keys(fieldTypes),...fieldPieces]);
   const spent=new Set(),pouch=new Map();
@@ -193,6 +197,13 @@ function westernFields(land,west,layout,country){
     const {id,type,x,z,yaw}=data;
     const zone=land.zone(x,z)?.id;
     const site={id,type,x,z,yaw,label:fieldTypes[type]||type,zone,field:true,items:[],marks:[]};
+    // A lockbox can be carried to or from the lookout in the field
+    // editor. Its support is inferred, never taken from an imported file.
+    const watch=land.brook?.watch;
+    if(type==='till'&&watch?.near(x,z,9)){
+      const u=watch.u(x,z),v=watch.v(x,z);
+      if(u> -5.36&&u<2.82&&v>2.667&&v<3.628)site.height=watch.y+watch.walk;
+    }
     const rad=Math.PI/180,angle=yaw*rad,c=Math.cos(angle),s=Math.sin(angle);
     const at=(u,v)=>({x:x+c*u+s*v,z:z+c*v-s*u});
     function place(mesh,u,v,turn=0,k=1,state){
@@ -200,14 +211,15 @@ function westernFields(land,west,layout,country){
       const bury=west.canopies.has(mesh)?.147:mesh==='Hollow snag'?.235:
         ['Sun shelf','Lichen tor','Moss slab','Split slate','Copper vein','Rock shelter','River stones','Mossy boulder'].includes(mesh)?.111:mesh==='Windfalls'?-.044:.014;
       Object.assign(p,{mesh,field:site,yaw:yaw+turn,west:true,size:[k,k,k],state,
-        y:land.ground(p.x,p.z)-k*bury});
-      if(['Trail coffer','Windfalls','Log pile','Nurse log','Split rail','Thorn fence','Rope coil','Rock chips','Footprints','Side web','Torn sheet'].includes(mesh)){
+        y:(site.height??land.ground(p.x,p.z))-k*bury});
+      if(site.height!=null)p.raised=true;
+      else if(['Trail coffer','Windfalls','Log pile','Nurse log','Split rail','Thorn fence','Rope coil','Rock chips','Footprints','Side web','Torn sheet'].includes(mesh)){
         const a=p.yaw*rad,fx=land.ground(p.x+.5,p.z)-land.ground(p.x-.5,p.z);
         const fz=land.ground(p.x,p.z+.5)-land.ground(p.x,p.z-.5);
         p.pitch=-Math.atan(fx*Math.sin(a)+fz*Math.cos(a))/rad;
         p.roll=Math.atan(fx*Math.cos(a)-fz*Math.sin(a))/rad;
       }
-      if(mesh==='Trail coffer'&&Math.hypot(p.pitch,p.roll)>5){
+      if(!p.raised&&mesh==='Trail coffer'&&Math.hypot(p.pitch,p.roll)>5){
         // A flat stone makes a level bed for the box on a steep hillside.
         p.pitch*=.32;p.roll*=.32;
         site.items.push({...p,mesh:'Paving',state:undefined,size:[1.62,2.36,1.68]});
@@ -216,7 +228,7 @@ function westernFields(land,west,layout,country){
       site.items.push(p);
     }
     function wear(u,v,w,d,strength){
-      site.marks.push({...at(u,v),yaw,w,d,strength,c,s});
+      if(site.height==null)site.marks.push({...at(u,v),yaw,w,d,strength,c,s});
     }
     function find(kind,u,v,prompt,rewards){
       site.node={...at(u,v),kind,prompt,rewards};
@@ -233,6 +245,16 @@ function westernFields(land,west,layout,country){
     fieldPattern(type,zone,variant,{wet:land.bank[land.index(x,z)]<88,place,wear,find,sign});
     // Enter beside the screen of stone, with the latch on the open side.
     site.side=type==='cache'&&variant%3!==2?(variant%2?1:-1):0;
+    if(type==='till'){
+      const source=originals.get(id);
+      if(source?.label){
+        site.label=source.label;
+        site.node.prompt='Open '+source.label;
+        site.node.rewards=source.rewards;
+      }
+      site.approach=at(0,3.14);site.radius=1.27;
+      return site;
+    }
     site.approach=at(-.86*site.side,site.node?4.8:3.2);
     site.radius=site.spawns?6.6:site.node?5.85:west.canopies.has(type)?2.44:2.08;
     // The short run of worn turf ends at the clearing, without painting
@@ -309,16 +331,17 @@ function westernFields(land,west,layout,country){
     return Math.min(1,best);
   }
   function nearest(x,z,extra=0){
-    return batches.get(key(x,z))?.find(s=>s.node&&Math.hypot(s.node.x-x,s.node.z-z)<s.radius+extra);
+    return batches.get(key(x,z))?.find(s=>s.node&&Math.hypot(s.node.x-x,s.node.z-z)<Math.max(2.52,s.radius)+extra);
   }
-  function offer(x,z,blocked){
+  function offer(x,z,blocked,feet){
     const site=nearest(x,z);
     if(!site||spent.has(site.id))return;
+    if(site.height!=null&&(feet==null||Math.abs(feet-site.height)>.78))return;
     const {node}=site,dist=Math.hypot(x-node.x,z-node.z);
     if(dist>(node.kind==='tracks'?3.16:2.51))return;
     // Don't offer a chest from behind the rocks that hide it.
     for(let d=.12;d<dist-.44;d+=.12){
-      if(blocked(x+(node.x-x)*d/dist,z+(node.z-z)*d/dist))return;
+      if(blocked(x+(node.x-x)*d/dist,z+(node.z-z)*d/dist,undefined,site.height))return;
     }
     return site;
   }
@@ -354,7 +377,22 @@ function westernFields(land,west,layout,country){
     if(Math.max(Math.abs(x),Math.abs(z))>6400||!dry(x,z))
       return {issue:'Choose dry ground in the three western regions'};
     const site=build({id,type,x,z,yaw,variant});
-    const group=!!site.node,height=land.ground(x,z);
+    const group=!!site.node,height=site.height??land.ground(x,z);
+    if(site.height!=null){
+      // Check the whole route to the latch. A projection of the arches,
+      // fields and plants on the ground below would reject every upper site.
+      const watch=land.brook.watch;
+      const a=site.approach;
+      for(let i=0;i<=26;i++){
+        const u=x+(a.x-x)*i/26,v=z+(a.z-z)*i/26;
+        if(land.deck(u,v,height)!==height||land.brook.highSide(u,v,undefined,height)||
+          Math.abs(watch.v(u,v)-3.163)>.838)
+          return {site,issue:'Keep the lockbox and its approach on the lookout'};
+      }
+      for(const p of others.values())if(id!==p.id&&p.height===height&&Math.hypot(p.x-x,p.z-z)<2.78)
+        return {site,issue:'Too close to '+p.label};
+      return {site};
+    }
     if(country.verge(x,z)<(group?4.4:west.canopies.has(type)?.92:site.radius))
       return {site,issue:'Leave the path clear'};
     if(group&&country.clearing(x,z)<23)return {site,issue:'Leave space around the settlement'};
@@ -421,7 +459,7 @@ function westernFields(land,west,layout,country){
   function sockets(){
     return Array.from(sites.values()).filter(s=>s.node).map(site=>{
       const {id,type,zone,node,yaw,spawns}=site;
-      return {id,type,zone,...node,y:land.ground(node.x,node.z),yaw,spawns,approach:site.approach};
+      return {id,type,zone,...node,y:site.height??land.ground(node.x,node.z),yaw,spawns,approach:site.approach};
     });
   }
   for(const p of originals.values())sites.set(p.id,build(p));

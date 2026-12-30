@@ -64,6 +64,25 @@ function westernFoliage(T,art,hash){
   }
   const tone=new T.CanvasTexture(paint);
   tone.wrapS=tone.wrapT=T.RepeatWrapping;
+  // Don't pull the walking camera into a character's back because one
+  // leafy tip hangs over a path. Cut away only the near sprays and their
+  // underlying crown. Branches, trunks and collision keep their shape.
+  const pathCamera={value:0};
+  function sightline(shader,test){
+    shader.uniforms.pathCamera=pathCamera;
+    shader.vertexShader='varying vec3 atLens;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>', '#include <project_vertex>\n atLens=mvPosition.xyz;');
+    shader.fragmentShader='uniform float pathCamera; varying vec3 atLens;\n'+shader.fragmentShader
+      .replace('#include <clipping_planes_fragment>',`
+        #include <clipping_planes_fragment>
+        if(pathCamera>.5&&${test}&&atLens.z> -5.3){
+          float side=length(atLens.xy*vec2(1.05,.72));
+          float d=length(atLens);
+          float fade=smoothstep(.72,1.08,min(d*.51,side*1.04+max(0.,d-3.74)));
+          if(fade<.01||fade<fract(dot(floor(gl_FragCoord.xy),vec2(.754878,.56984))))discard;
+        }
+      `);
+  }
   const crown=new T.MeshLambertMaterial({vertexColors:true});
   const detailed=new T.MeshLambertMaterial({vertexColors:true,map:art.material('Oak').map});
   detailed.onBeforeCompile=crown.onBeforeCompile=shader=>{
@@ -81,7 +100,8 @@ function westernFoliage(T,art,hash){
       .replace('#include <color_fragment>',`
         #include <color_fragment>
         float tone=texture2D(leafTone,branch.xy*.157).g;
-        if(branch.z>8.5)diffuseColor.rgb*=.29+1.09*tone;
+        if(branch.z>10.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.809,.53),.45);
+        else if(branch.z>8.5)diffuseColor.rgb*=.29+1.09*tone;
         else if(branch.z>7.5){
           // Tiny dark lenticels remain when the raised strips of bark
           // simplify away. Filter the lines at a distance.
@@ -92,9 +112,11 @@ function westernFoliage(T,art,hash){
           diffuseColor.rgb*=1.-band*(.43+.4*shift)*(1.-smoothstep(.27,.75,fwidth(y)));
         }
       `).replace('#include <opaque_fragment>',`
-        if(branch.z>8.5)outgoingLight+=diffuseColor.rgb*.109;
+        if(branch.z>10.5)outgoingLight+=diffuseColor.rgb*.61;
+        else if(branch.z>8.5)outgoingLight+=diffuseColor.rgb*.109;
         #include <opaque_fragment>
       `);
+    sightline(shader,'branch.z>8.5');
   };
   const material=new T.MeshLambertMaterial({map:leaves,side:T.DoubleSide,
     vertexColors:true,alphaTest:.43,alphaToCoverage:true});
@@ -111,13 +133,14 @@ function westernFoliage(T,art,hash){
       .replace('#include <opaque_fragment>',`
         outgoingLight+=diffuseColor.rgb*.085;
         #include <opaque_fragment>`);
+    sightline(shader,'true');
   };
   const generated=new Map();
   function sprays(name){
     if(generated.has(name))return generated.get(name);
     const mid=name.startsWith('~'),key=mid?name.slice(1):name;
     const {position,color,finish}=load(key).attributes;
-    const pine=key==='Cedar'||key==='Terrace cedar'||key==='Bent pine',birch=key.endsWith('birch'),old=key==='Elder';
+    const pine=key==='Cedar'||key==='Terrace cedar'||key==='Bent pine'||key==='Cliff pine'||key==='Scarp yew',birch=key.endsWith('birch'),old=key==='Elder';
     const base=art.meta.pasture.trees[key]?.804:old?1.88:pine?.98:key==='Bank willow'?1.16:birch?1.04:key==='Apple tree'?.96:1.55;
     const pos=[],rgb=[],normals=[],uv=[],faces=[];
     const p=new T.Vector3(),a=new T.Vector3(),b=new T.Vector3(),n=new T.Vector3();
@@ -158,5 +181,5 @@ function westernFoliage(T,art,hash){
     geometry.setIndex(faces);generated.set(name,geometry);
     return geometry;
   }
-  return {sprays,material,crown,detailed};
+  return {sprays,material,crown,detailed,pathCamera};
 }

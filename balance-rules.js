@@ -85,6 +85,12 @@ function validateBalance(data,reference){
   if(data?.xp && typeof data.xp==="object" && !Array.isArray(data.xp) && !Object.hasOwn(data.xp,"pacing")){
     data={...data,xp:{...data.xp,pacing:reference.xp.pacing.map(row=>({...row}))}};
   }
+  // Give existing family balance files the new loaf without modifying
+  // any of the player's saved food values or relaxing other item checks.
+  if(reference.items?.brown_loaf&&data?.items&&typeof data.items==="object"&&!Array.isArray(data.items)&&
+    !Object.hasOwn(data.items,"brown_loaf")){
+    data={...data,items:{...data.items,brown_loaf:{...reference.items.brown_loaf}}};
+  }
   function visit(value,original,path){
     const fail=reason=>{throw Error((path||"Balance file")+" "+reason);};
     if(path==="version"||path==="format"){

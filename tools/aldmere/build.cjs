@@ -35,7 +35,7 @@ function build(repack=false) {
     throw Error('Western survey changed. Run west/export.py and rebuild with --west.');
   if(info.fieldSource!==createHash('sha256').update(fs.readFileSync(file('west/Field-Kit.blend'))).digest('hex'))
     throw Error('Field kit changed. Run west/export.py and rebuild with --west.');
-  for(const [key,asset] of [['source','west/Greenhollow.blend'],['walks','../fieldwalks/Field-Walks.blend']]){
+  for(const [key,asset] of [['source','west/Greenhollow.blend'],['brook','west/Hollowbrook.blend'],['bramble','west/Bramble.blend'],['garth','west/Garth.blend'],['walks','../fieldwalks/Field-Walks.blend']]){
     if(info.pasture?.[key]!==createHash('sha256').update(fs.readFileSync(file(asset))).digest('hex'))
       throw Error(asset+' changed. Run west/export.py and rebuild with --west.');
   }
@@ -46,14 +46,14 @@ function build(repack=false) {
     WEST:'/*western@1*/"'+encode(west)+'"',GROUND:jpeg('causeway'),CLOUDS:jpeg('clouds-study'),
     ROAD:read('west/path.js'),WESTERN:read('west/terrain.js'),WALK:read('west/walk.js'),ROADSIDE:read('west/roadside.js'),
     FIELD_LAYOUT:read('west/field-layout.js'),FIELD_SITES:read('west/field-sites.js'),PLACEMENT:read('west/placement.js'),
-    PASTURE:read('west/greenhollow.js'), MEADOW:read('west/meadow.js'),FOLIAGE:read('west/foliage.js'),SCENERY:read('west/scenery.js'),
+    PASTURE:read('west/pathsheet.js')+'\n'+read('west/hollowbank.js')+'\n'+read('west/waterway.js')+'\n'+read('west/lanes.js')+'\n'+read('west/uplands.js')+'\n'+read('west/byways.js')+'\n'+read('west/valley.js')+'\n'+read('west/greenhollow.js'), MEADOW:read('west/meadow.js'),FOLIAGE:read('west/foliage.js'),SCENERY:read('west/stream.js')+'\n'+read('west/scenery.js'),
     PAINT:read('west/pasture-paint.js')+'\n'+read('west/paint.js'),BELOW:read('west/underground.js'),TRAVELLER:read('west/traveller.js'),
     DATA: encode(data), LAND:read('land.js'), PLACES:read('places.js'), VIEW:read('view.js')};
   const page=read('shell.html').replace(/@@(\w+)@@/g, (_,k)=>{
     if(!(k in parts))throw Error('Missing '+k);
     return parts[k];
   });
-  fs.writeFileSync(output,page);
+  require('./write-page.cjs')(output,page);
   console.log('world.html',Buffer.byteLength(page),'bytes');
 }
 if (require.main===module) build(process.argv.includes('--west'));

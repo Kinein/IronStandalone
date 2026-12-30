@@ -72,13 +72,13 @@ function westernObjectives(progress){
     else if(!f.drag)step(3,'drag','dry',2.4,3.4,'Follow the drag marks','',below.dry[2]);
     else if(!f.divert&&!all(['sentry','torch'])){
       if(!f.sentry&&!f.torch)step(3,'divert','hollowbank',-5.38,-19.62,'Drop the pan to distract the sentries',null,below.divert[2]);
-      fight(3,'sentry','hollowbank',-4.86,-10.51,'Defeat the bridge sentry','bandit',{weapon:'sword'});
-      fight(3,'torch','hollowbank',-4.74,.19,'Intercept the torchbearer','bandit',{weapon:'dagger'});
+      fight(3,'sentry','hollowbank',-4.86,-10.51,'Defeat the bridge sentry','bandit',{name:'Bridge sentry',weapon:'sword'});
+      fight(3,'torch','hollowbank',-4.74,.19,'Intercept the torchbearer','bandit',{name:'Torchbearer',weapon:'dagger'});
     }else if(!f.cache)step(3,'cache','hollowbank',-4.99,6.38,'Recover the blue medicine satchel',null,below.carry[2]);
     else step(3,'delivered','wagon',...cook,'Bring the satchel to the provisioner','Provisioner',below.delivered[2]);
   }
   if(f.orders&&!f.heads){
-    if(!all(heads))[[.48,-4.59,'bow'],[-3.52,.83,'sword'],[3.57,1.19,'axe']].forEach(([u,v,weapon],i)=>
+    if(!all(heads))[[-.782,-3.774,'bow'],[-3.52,.83,'sword'],[3.57,1.19,'axe']].forEach(([u,v,weapon],i)=>
       fight(4,heads[i],'raiders',u,v,'Collect the captains’ heads'+tally(heads),'bandit',
         {weapon,name:['Bow captain','Blade captain','Axe captain'][i],strong:true}));
     if(f.bow&&!f.letter)step(4,'letter','raiders',.48,-4.59,'Pick up the folded letter',null,'You can’t read the handwriting. The translator lives in the blue-roofed cottage in Brackenford.',{drop:true});
@@ -111,7 +111,7 @@ function westernObjectives(progress){
   if(f.mayor&&!f.badges){
     const pack=['wolf1','wolf2','wolf3'];
     if(!all(pack))[[3.41,7.9],[-4.82,5.2],[1.13,1.29]].forEach(([u,v],i)=>
-      fight(9,pack[i],'den',u,v,'Clear the wolves'+tally(pack),'wolf'));
+      fight(9,pack[i],'den',u,v,'Clear the wolves'+tally(pack),'wolf',{name:'Den wolf'}));
     else if(!f.leader)fight(9,'leader','den',.02,-2.21,'Defeat the pack leader','wolf',{boss:true,name:'Hollowfang'});
     else if(!f.hunters)step(9,'hunters','den',.12,2.83,'Search beside the paired boots',null,main[9].clue);
     else town(9,'badges','mayor','Return the hunters’ badges','Anwen','I’ll take their badges. This one belonged to Will. Give it to his brother Tom. He’s just across the lane.');

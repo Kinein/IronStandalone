@@ -83,6 +83,10 @@ function westernMeadow(T,land,country,art,hash,fields){
       const c=Math.cos(angle)*span,s=Math.sin(angle)*span;
       mat.set(c,0,s,x,dx*c-dz*s,height,dx*s+dz*c,y,-s,0,c,z,0,0,0,1);
       color.lerpColors(tones[0],tones[1],band*band).multiplyScalar(.82+.23*patchiness);
+      if(pasture&&z> -2450){
+        const shade=art.pasture.pineShade(x,z);
+        color.r*=1-.626*shade;color.g*=1-.369*shade;color.b+=.011*shade;
+      }
       patch.setMatrixAt(patch.count,mat);
       patch.setColorAt(patch.count++,color);
     }

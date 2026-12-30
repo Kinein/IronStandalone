@@ -1415,6 +1415,11 @@
       "stack": 8,
       "healthPct": 8.5
     },
+    "brown_loaf": {
+      "price": 1,
+      "stack": 6,
+      "healthPct": 5.5
+    },
     "fresh_fish": {
       "price": 4,
       "stack": 8,

@@ -9,9 +9,9 @@ const read=name=>readFileSync(path.join(__dirname,"..",name),"utf8");
 const page=read("index.html"),preview=read("world.html");
 const source=page.match(/<script type="module">([\s\S]*?)<\/script>/)[1].split("function boot(){")[0];
 const storage=new Map();
-const {Qe,gen,liveLandscape,westernStory,westernObjectives,westernScore,westernEnds,expeditionPlaces,
-  setupFamilyData,migrateContinent,save,fieldPacks,quests}=Function("window","document","localStorage",source+
-  "\nreturn {Qe,gen:new Oo(),liveLandscape,westernStory,westernObjectives,westernScore,westernEnds,expeditionPlaces,setupFamilyData,migrateContinent,fieldPacks,quests,save:()=>family};")(
+const {Qe,gen,liveLandscape,westernStory,westernObjectives,westernScore,westernEnds,expeditionPlaces,villageSockets,
+  yl,A,ja,gn,hollowWorker,hollowSight,hollowRanges,hollowStock,pastureModels,x0,y0,ju,hollowAnimal,heroLook,expeditionCast,setupFamilyData,migrateContinent,save,fieldPacks,quests,sceneKit}=Function("window","document","localStorage",source+
+  "\nreturn {Qe,gen:new Oo(),yl,A,ja,gn,hollowWorker,hollowSight,hollowRanges,hollowStock,pastureModels,x0,y0,ju,hollowAnimal,heroLook,expeditionCast,liveLandscape,westernStory,westernObjectives,westernScore,westernEnds,expeditionPlaces,villageSockets,setupFamilyData,migrateContinent,fieldPacks,quests,sceneKit:{Group:_t,Mesh:we,BoxGeometry:dn,Material:Yt},save:()=>family};")(
     {addEventListener(){}},{getElementById(){return {hidden:true};}},{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)});
 const payload=page.match(/<script id="western-scenes"[^>]*>([^<]+)/)[1];
 const unpack=encoded=>gunzipSync(Buffer.from(encoded,"base64"));
@@ -71,6 +71,408 @@ test("index carries the continent and the intact western kit alongside every ori
   assert.ok(Math.hypot(mill.x-town.x,mill.z-town.z)>60&&Math.hypot(mill.x-town.x,mill.z-town.z)<120);
   assert.ok(town.items.some(t=>t.mesh==="Well"));
   assert.equal(town.items.filter(t=>t.mesh==="Watch bell").length,1);
+});
+
+test("Greenhollow keeps each roaming soul, stop and path on reachable ground",()=>{
+  const roster=new yl({gen}).points.filter(m=>m.grp.zone==="greenhollow");
+  const byId=new Map(roster.map(m=>[m.key,m]));
+  assert.equal(byId.size,roster.length,"overlapping keys would share a killed or looted state");
+  // An inexperienced Hand following the deer run from the mill into the
+  // grain should not pull a high-level pack out of the northern hills.
+  const deer=byId.get("hollow/north-lawn/0"),field=byId.get("trail/-5308,-3551/0");
+  assert.ok(deer.level<=2&&field.level<=3);
+  const dx=field.x-deer.x,dz=field.z-deer.z;
+  for(const enemy of roster){
+    if(enemy.level<6)continue;
+    for(const {x,z} of enemy.plan?.points??[enemy]){
+      const t=Math.max(0,Math.min(1,((x-deer.x)*dx+(z-deer.z)*dz)/(dx*dx+dz*dz)));
+      assert.ok(Math.hypot(x-deer.x-dx*t,z-deer.z-dz*t)>28,enemy.key+" on the deer run");
+    }
+  }
+  const {original,residents,story}=hollowRanges;
+  for(const [id,p] of original)assert.equal(byId.get(id)?.plan,p,id);
+  for(const {key,plan} of residents){
+    assert.equal(byId.get(key+"/0")?.plan,plan,key);
+    for(const {x,z} of plan.points){
+      const start=Qe.starts.farm;
+      assert.ok(Math.hypot(x-start.x,z-start.z)>60,key+" crosses the wagon approach");
+    }
+  }
+  const routes=[...story,...original,...residents.map(r=>[r.key,r.plan])];
+  for(const [id,{points,pace}] of routes){
+    assert.ok(points.length>=2||pace==="look",id);
+    for(const [i,p] of points.entries()){
+      assert.ok(p.wait>0&&Number.isFinite(p.wait),id);
+      assert.ok(p.yaw==null||Number.isFinite(p.yaw),id);
+    }
+  }
+  for(const [i,[kind,scale,...path]] of hollowStock().entries()){
+    assert.ok(scale>0&&pastureModels[kind],kind);
+    routes.push([kind+i,{points:path.map(([x,z])=>({x,z}))}]);
+  }
+  for(const [id,{points}] of routes){
+    for(const [i,{x,z}] of points.entries()){
+      const q=points[(i+1)%points.length];
+      const n=Math.max(1,Math.ceil(Math.hypot(q.x-x,q.z-z)/.1));
+      for(let j=0;j<n;j++){
+        const a=x+(q.x-x)*j/n,b=z+(q.z-z)*j/n;
+        const label=id+" at "+a.toFixed(2)+", "+b.toFixed(2);
+        assert.equal(zone(a,b),"greenhollow",label);
+        assert.equal(bodies.blocked(a,b)?.mesh,undefined,label);
+        assert.ok(gen.ground(a,b)>gen.waterAt(a,b),label);
+      }
+    }
+  }
+  for(const {key,x,z} of roster)assert.equal(bodies.blocked(x,z)?.mesh,undefined,key);
+});
+
+test("marked alders, harvest sockets and the field chests retain distinct interactions",()=>{
+  const kit=country.pasture,keys=new Set(),kinds=new Set();
+  for(const {key,x,z,kind,part,height} of kit.resources){
+    assert.ok(!keys.has(key)&&key.startsWith("glen/"),key);
+    keys.add(key);kinds.add(kind);
+    assert.equal(zone(x,z),"greenhollow",key);
+    if(kind===3){
+      assert.equal(part.mesh,"Barked alder");
+      assert.ok(kit.sets.some(p=>p.mesh==="Coppice stool"&&p.x===x&&p.z===z),key);
+    }else{
+      assert.equal(bodies.blocked(x,z,undefined,height)?.mesh,undefined,key);
+      if(height!=null)assert.equal(gen.ground(x,z,height),height,key);
+    }
+    let reachable=false;
+    for(let i=0;i<32&&!reachable;i++){
+      const a=i*Math.PI/16,u=x+1.29*Math.cos(a),v=z+1.29*Math.sin(a);
+      const ground=gen.ground(u,v,height);
+      if(!bodies.blocked(u,v,undefined,height)&&ground>gen.waterAt(u,v)&&
+          (height==null||Math.abs(height-ground)<.56))reachable=true;
+    }
+    assert.ok(reachable,key);
+  }
+  assert.deepEqual([...kinds].sort(),[0,1,2,3,4,5,6]);
+  assert.equal(kit.resources.find(t=>t.kind===6)?.part.mesh,"Brown loaves");
+  for(const p of kit.coffers){
+    const site=fields.sites.get(p.id);
+    assert.deepEqual(site.node.rewards,p.rewards,p.id);
+    assert.equal(site.label,p.label,p.id);
+    assert.equal(fields.preview(fields.record(p.id)).issue,undefined,p.id);
+  }
+});
+
+test("the pine has two usable routes and a real edge to fall from",()=>{
+  const n=gen.survey.brook.log,t=n.turn*Math.PI/180;
+  const point=(u,v)=>[n.x+u*Math.cos(t)+v*Math.sin(t),n.z-u*Math.sin(t)+v*Math.cos(t)];
+  for(const direction of [1,-1])for(const offset of [-.29,0,.29]){
+    let feet=gen.ground(...point(offset,-10*direction));
+    for(let i=-200;i<=200;i++){
+      const v=i*direction*.05,[x,z]=point(offset,v);
+      const next=gen.ground(x,z,feet);
+      assert.equal(bodies.blocked(x,z,undefined,feet)?.mesh,undefined,"deck at "+v);
+      assert.ok(Math.abs(next-feet)<.236,"no step on the way across at "+v);
+      if(Math.abs(v)<8.7)assert.ok(Math.abs(next-n.y+v*n.slope-.026)<.001);
+      feet=next;
+    }
+  }
+  for(const side of [-.312,0,.312])for(let i=-240;i<=240;i++){
+    const u=i*.05,[x,z]=point(u,u*.108+side),bottom=gen.height(x,z);
+    assert.equal(bodies.blocked(x,z,undefined,bottom)?.mesh,undefined,"under the log at "+u);
+    assert.ok(Math.abs(gen.ground(x,z,bottom)-bottom)<.04);
+  }
+  assert.ok(gen.ground(n.x,n.z,n.y)-gen.ground(n.x,n.z)>6);
+  assert.equal(bodies.blocked(n.x,n.z,n.y-.31)?.mesh,"Pine crossing");
+  assert.equal(bodies.blocked(...point(.843,0),undefined,n.y)?.mesh,"Climbing rope");
+  assert.ok(gen.ground(...point(-1.36,0),n.y)<n.y-5);
+});
+
+test("the road and the pool pass under the high walk on Water Stair",()=>{
+  const n=gen.survey.brook.arch;
+  for(const z of [-.98,-.711,-.418]){
+    for(const dir of [1,-1]){
+      const head=dir>0?-13:18;
+      let y=gen.ground(...n.loc(head,z));
+      for(let j=0;j<=620;j++){
+        const u=head+dir*j*.05,[a,b]=n.loc(u,z);
+        const next=gen.ground(a,b,y);
+        assert.equal(bodies.blocked(a,b,undefined,y)?.mesh,undefined,"high walk at "+u);
+        assert.ok(Math.abs(next-y)<.17);
+        if(u>=-9&&u<=15)assert.ok(Math.abs(next-n.y-n.walk)<.008);
+        y=next;
+      }
+    }
+  }
+  for(const u of [-.74,0,1.15,8.068,8.337,8.62]){
+    for(let j=-112;j<120;j++){
+      const v=j*.05,[x,z]=n.loc(u,v),y=gen.height(x,z);
+      assert.equal(bodies.blocked(x,z,undefined,y)?.mesh,undefined,"archway "+u+" at "+v);
+      assert.ok(Math.abs(gen.ground(x,z,y)-y)<.034);
+      assert.ok(gen.waterAt(x,z)-y<1.04,"ford stays wadeable");
+    }
+  }
+  const ladder=n.loc(4.563,3.98);
+  assert.equal(bodies.blocked(...ladder)?.mesh,"Race ladder");
+  assert.equal(bodies.blocked(n.x,n.z,n.y+5.416)?.mesh,"Sun arch");
+  assert.equal(bodies.blocked(n.x,n.z,n.y+2.6),undefined);
+  assert.ok(gen.ground(...n.loc(4.563,1.08),n.y+6.85)>n.y+6.8);
+  assert.equal(bodies.blocked(...n.loc(4.563,-1.47),undefined,n.y+n.walk)?.mesh,"Split rail");
+  assert.equal(bodies.blocked(...n.loc(4.563,-1.47),undefined,n.y+n.walk+1.6),undefined);
+  assert.ok(gen.waterAt(...n.loc(8.43,3.37))>n.y-.4);
+});
+
+test("turning a lookout changes the opening to pass without pulling his patrol",()=>{
+  const plan=hollowRanges.residents.find(p=>p.plan.pace==="watch").plan;
+  const guard={state:"idle",yaw:0,hollow:{plan},pos:{x:0,z:0},game:{}};
+  const stranger={moving:true,pos:{x:0,z:-5}};
+  assert.equal(hollowSight(guard,stranger),false);
+  assert.equal(hollowSight(guard,{...stranger,mount:{}}),true);
+  guard.yaw=Math.PI;
+  assert.equal(hollowSight(guard,stranger),true);
+  guard.yaw=0;
+  stranger.pos.z=-2;
+  assert.equal(hollowSight(guard,stranger),true);
+  assert.equal(hollowSight(guard,{...stranger,stealth:true}),false);
+  guard.game.westlands={bodies:{screened:()=>true}};
+  assert.equal(hollowSight(guard,stranger),false);
+});
+
+test("the Greenhollow outfits follow the existing hands, weapon sockets and feet at both distances",()=>{
+  for(const [kind,id] of Object.entries({
+    redmask:"bandit",collector:"bandit_thug",captain:"bandit",mossfang:"goblin",hexer:"goblin_hexer",deepdelve:"kobold",
+    pathfinder:"Captain",cook:"Provisioner",anwen:"Anwen",scribe:"Translator",
+    herdsman:"Sawyer",picker:"Picker",
+  })){
+    const [role,color]=expeditionCast[id]??[];
+    const mat=y0(),rig=x0(role?heroLook({role,color,face:"oval"}):ju[id].look,mat),skin=hollowAnimal.fit(kind,mat);
+    const model=pastureModels[kind];
+    assert.deepEqual(model.bones.map(b=>b[0]),rig.names);
+    for(const [i,[name,parent,x,y,z]] of model.bones.entries()){
+      const p=parent===-1?[0,0,0]:model.bones[parent].slice(2);
+      assert.equal(rig.bones[i].parent,parent===-1?rig.root:rig.bones[parent]);
+      const origin=rig.rest[i];
+      assert.ok(Math.hypot(origin.x+p[0]-x,origin.y+p[1]-y,origin.z+p[2]-z)<.00015,kind+" "+name);
+    }
+    assert.ok(model.far.corners<model.near.corners*.52);
+    for(const [distance,size] of [[4,"near"],[65,"far"]]){
+      const elbow=rig.bones[rig.B.foreArmR];
+      elbow.rotation.x=0;skin.dress(rig,distance,1);
+      const positions=skin.mesh.geometry.attributes.position,arr=positions.array;
+      assert.equal(positions.count,model[size].corners);
+      assert.ok(Math.abs(Math.min(...arr.filter((_,k)=>k%3===1)))<.001,kind+" sole contact");
+      const rest=arr.slice();
+      elbow.rotation.x=-1.173;skin.dress(rig,distance,2);
+      assert.ok(arr.every(Number.isFinite));
+      let moving=0;
+      for(let j=0;j<arr.length;j+=3){
+        if(Math.hypot(arr[j]-rest[j],arr[j+1]-rest[j+1],arr[j+2]-rest[j+2])>.07)moving++;
+      }
+      assert.ok(moving>55&&moving<positions.count*.25,kind+" "+size+" elbow "+moving);
+    }
+    skin.dispose();
+    for(const m of rig.meshes)m.geometry.dispose();
+    mat.dispose();
+  }
+});
+
+test("the orchard hand stays beside the rail and the herdsman stops for directions along his round",()=>{
+  for(const [worker,role,x,z,pace] of [
+    ["picker","ranger",-5504.31,-3443.12,0],["herdsman","soldier",-5471.62,-3444,6.85],
+  ]){
+    const mat=y0(),rig=x0(heroLook({role,color:"Copper",face:"oval",hair:"crop"}),mat);
+    const g={gen,time:0,player:{pos:new A(x-2,gen.ground(x-2,z),z)}};
+    const position=new A(x,gen.ground(x,z),z);
+    const p={worker,x,z,pace,rig,position,pose:new ja(rig,gn)};
+    const tick=hollowWorker(g,p,mat),camp=new sceneKit.Group();
+    camp.add(rig.root);
+    assert.ok(p.speaker.active);
+    let lo=z,hi=z;
+    function step(){
+      g.time+=.125;
+      tick(.125);
+      const v=rig.root.position;
+      assert.equal(v.x,x);
+      assert.equal(v.y,gen.ground(x,v.z));
+      assert.ok(!bodies.blocked(x,v.z,undefined,v.y),worker+" at "+v.z);
+      assert.ok(Number.isFinite(rig.bones[rig.B.head].rotation.x));
+      lo=Math.min(lo,v.z);hi=Math.max(hi,v.z);
+    }
+    step();
+    const stop=position.clone();
+    p.spoke=g.time;
+    for(let j=0;j<32;j++)step();
+    assert.equal(position.distanceTo(stop),0);
+    for(let j=0;j<271;j++)step();
+    assert.equal(lo,z-pace);assert.equal(hi,z+pace);
+    camp.remove(rig.root);
+    assert.ok(!p.speaker.active);
+    rig.root.traverse(child=>child.geometry?.dispose());mat.dispose();
+  }
+});
+
+test("Bramble Watch has two distinct levels and a lockbox reachable only upstairs",()=>{
+  const n=gen.survey.brook.watch,top=n.y+n.walk,site=fields.sites.get("watch-keeper");
+  for(const z of [2.77,3.16,3.44])for(const direction of [1,-1]){
+    let feet=direction>0?n.y:top;
+    for(let i=0;i<=351;i++){
+      const u=direction>0?-17+i*.05:.55-i*.05;
+      const [x,y]=n.loc(u,z),next=gen.ground(x,y,feet);
+      assert.equal(bodies.blocked(x,y,undefined,feet)?.mesh,undefined,"stair at "+u);
+      assert.ok(Math.abs(next-feet)<.146,"steady step at "+u);
+      feet=next;
+    }
+    assert.ok(Math.abs(feet-(direction>0?top:n.y))<.09);
+  }
+  for(const u of [-.57,0,.57])for(let i=-128;i<=118;i++){
+    const v=i*.05,[x,z]=n.loc(u,v),low=gen.height(x,z);
+    assert.ok(!bodies.blocked(x,z,undefined,low),"pass below at "+u+" / "+v);
+    assert.equal(gen.ground(x,z,low),low);
+    if(v>=-1.11&&v<=3.81){
+      assert.ok(!bodies.blocked(x,z,undefined,top),"lookout at "+u+" / "+v);
+      assert.equal(gen.ground(x,z,top),top);
+    }
+  }
+  assert.equal(bodies.blocked(...n.loc(-1.25,4.32),undefined,top)?.mesh,"Watch trestle");
+  assert.ok(!bodies.blocked(...n.loc(-1.25,4.32),undefined,top+1.15));
+  assert.equal(bodies.blocked(...n.loc(-2.31,4.307),undefined,top+1.15)?.mesh,"Watch canopy");
+  const landing=n.loc(-1.25,4.75);
+  assert.equal(gen.ground(...landing,top),gen.height(...landing));
+  assert.equal(bodies.blocked(n.x,n.z,top-.119)?.mesh,"Watch trestle");
+  assert.equal(site.height,top);
+  const reach=n.loc(1.167,3.192);
+  assert.equal(fields.offer(...reach,bodies.blocked,n.y),undefined);
+  assert.equal(fields.offer(...reach,bodies.blocked,top),site);
+  assert.ok(fields.preview({...fields.record(site.id),yaw:n.turn+24}).issue);
+});
+
+test("the three ladders have usable landings and Southgate keeps a free aisle between desk and glass",()=>{
+  const brook=gen.survey.brook,n=brook.tower,y=n.y+n.walk;
+  assert.equal(brook.ladders.length,3);
+  for(const l of brook.ladders){
+    const {base,u,v,nx,nz,end,top}=l;
+    const grip=(a,b,h,down=false,dir=-1)=>{
+      const [x,z]=base.loc(a,b);
+      return brook.grip(x,base.y+h,z,nx*dir,nz*dir,down);
+    };
+    assert.equal(grip(u,v+.527,.187),l);
+    assert.equal(grip(u,v+.527,.187,false,1),undefined);
+    assert.equal(grip(u+.86,v+.527,.187),undefined);
+    assert.equal(grip(u,end+.45,top,true),l);
+    assert.equal(grip(u,end+.45,top,true,1),undefined);
+    const landing=base.loc(u,end);
+    assert.equal(bodies.blocked(...landing,undefined,base.y+top),undefined);
+    assert.ok(Math.abs(gen.ground(...landing,base.y+top)-base.y-top)<.011);
+  }
+  for(const u of [-.25,0,.25])for(let i=-6;i<48;i++){
+    const [x,z]=n.loc(u,i*.05);
+    assert.equal(bodies.blocked(x,z,undefined,y),undefined);
+    assert.equal(gen.ground(x,z,y),y);
+  }
+  for(const p of [country.pasture.scope,country.pasture.desk]){
+    assert.equal(bodies.blocked(p.x,p.z,undefined,y)?.mesh,p.mesh);
+    assert.equal(bodies.blocked(p.x,p.z,undefined,gen.height(p.x,p.z))?.mesh===p.mesh,false);
+  }
+  assert.equal(bodies.blocked(...n.loc(-2.446,0),undefined,y)?.mesh,"Southgate watch");
+  assert.equal(bodies.blocked(...n.loc(-2.446,0),undefined,y+1.23),undefined);
+  assert.equal(bodies.blocked(...n.loc(0,-2.36),undefined,y+1.23)?.mesh,"Southgate watch");
+  assert.equal(bodies.blocked(...n.loc(1.337,0),y+2.997)?.mesh,"Southgate watch");
+});
+
+test("the mine hoist can be worked on the landing and the loaded skip lowers if interrupted",()=>{
+  const rig=country.pasture.hoist,{winch}=rig,h=gen.survey.brook.hoist;
+  const l=gen.survey.brook.ladders.find(n=>n.base===h);
+  const y=h.y+h.walk;
+  assert.equal(winch.height,y);
+  assert.ok(country.pasture.resources.includes(winch));
+  assert.equal(winch.kind,4);assert.equal(winch.amount,2);
+  assert.ok(Math.abs(gen.ground(winch.x,winch.z)-winch.height)>6);
+  for(let v=-.54;v<1.53;v+=.04){
+    const [x,z]=h.loc(l.u,v*h.scale);
+    assert.equal(bodies.blocked(x,z,undefined,y),undefined);
+    assert.equal(gen.ground(x,z,y),y);
+  }
+  assert.equal(bodies.blocked(...h.loc(0,0),undefined,y)?.mesh,"Ore headframe");
+  assert.equal(bodies.blocked(...h.loc(-2.307*h.scale,0),undefined,y)?.mesh,"Ore headframe");
+  assert.equal(bodies.blocked(...h.loc(-2.307*h.scale,0),undefined,y+1.23),undefined);
+  const scenery=read("tools/aldmere/west/scenery.js").trim();
+  assert.ok(source.includes(scenery));
+  const animate=Function(scenery+"\nreturn westernHoist;")();
+  const outside=new sceneKit.Group(),art={time:{value:0},load:key=>{
+    assert.ok(meta.meshes[key],key);
+    return new sceneKit.BoxGeometry();
+  },material:()=>new sceneKit.Material()};
+  const lift={...rig,winch:{...winch,part:{covered:false}}};
+  const move=animate(sceneKit,art,outside,lift);
+  const part=k=>outside.getObjectByName("Skip "+k);
+  function frame(t,p,empty){
+    art.time.value=t;lift.progress=p;lift.winch.part.covered=empty;
+    move(h.x,h.z);
+    const y=part("tub").position.y;
+    assert.equal(y,part("ore").position.y);
+    assert.ok(Math.abs((7.244-part("ropes").scale.y*4.747)-(y+1.64))<1e-6);
+    return y;
+  }
+  assert.equal(frame(0,0,false),.857);
+  const half=frame(1,.5,false);
+  assert.ok(half>2.82&&half<2.96);
+  assert.ok(frame(1.2,0,false)<half);
+  for(let i=0;i<6;i++)frame(1.4+.2*i,0,false);
+  assert.equal(part("tub").position.y,.857);
+  assert.ok(part("ore").visible);
+  frame(3,.94,false);
+  const top=frame(3.1,0,true);
+  assert.ok(Math.abs(top+1.285-h.walk/h.scale)<.1);
+  assert.equal(frame(3.5,0,true),top);
+  assert.ok(!part("ore").visible);
+  assert.ok(part("wheels").rotation.x< -6&&part("drum").rotation.x>6);
+  for(let i=0;i<13;i++)frame(4+.2*i,0,true);
+  assert.equal(part("tub").position.y,.857);
+  frame(185,0,false);
+  assert.ok(part("ore").visible);
+});
+
+test("the old lime leaves a cart lane, the stile can be walked and its gate can be jumped",()=>{
+  const {stile,bends:{lane}}=country.pasture;
+  for(let v=-25;v<=37;v+=.23){
+    for(const dx of [-1.12,0,1.12]){
+      const [x,z]=lane.loc(lane.centre(v)+dx,v);
+      assert.equal(bodies.blocked(x,z)?.mesh,undefined,"sunken lane "+dx+" at "+v);
+    }
+  }
+  const a=stile.yaw*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  const local=(u,v)=>[stile.x+u*c+v*s,stile.z+v*c-u*s];
+  for(const direction of [1,-1]){
+    for(const offset of [-1.113,-1.016,-.921,-.868,-.752])for(const step of [.036,.13,.258]){
+      let h=gen.ground(...local(offset,1.9*direction)),onWood=false;
+      for(let i=0;i*step<=3.8;i++){
+        const [x,z]=local(offset,direction*(1.9-i*step));
+        assert.equal(bodies.blocked(x,z,undefined,h)?.mesh,undefined,"tread "+offset+" at "+i);
+        const y=gen.ground(x,z,h);
+        assert.ok((y-h)/step<=1.3,"slope solver would slide off tread "+offset+" at "+i);
+        if(Math.abs(y-stile.y-.75)<.061&&y-gen.height(x,z)>.16)onWood=true;
+        h=y;
+      }
+      assert.ok(onWood);
+    }
+  }
+  const gate=local(.61,0);
+  assert.equal(bodies.blocked(...gate,undefined,gen.height(...gate)),stile);
+  assert.equal(bodies.blocked(...gate,undefined,stile.y+1.53),undefined);
+  assert.equal(bodies.blocked(...gate,stile.y+1.53),undefined);
+});
+
+test("Brackenford's market and writing table move with their houses and leave all quest sockets open",()=>{
+  const {shop}=country.pasture,town=west.sites.get("greenhollow");
+  const owner=west.owner(shop.sign),farm=west.owner(shop.stall);
+  assert.equal(owner.mesh,"Translator");
+  assert.equal(farm.mesh,"Open house");
+  assert.equal(west.owner(shop.spill),farm);
+  for(const page of shop.pages)assert.equal(west.owner(page),owner);
+  const fittings=west.placed.filter(p=>meta.pasture.garthPieces.includes(p.mesh));
+  const mask=west.collider(fittings);
+  for(const [name,[u,v]] of Object.entries(villageSockets)){
+    assert.equal(mask.blocked(town.x+u,town.z+v)?.mesh,undefined,name);
+  }
+  const bench=fittings.find(p=>p.mesh==="Writing bench");
+  assert.equal(west.owner(bench),owner);
+  assert.equal(bodies.blocked(bench.x,bench.z),bench);
+  assert.equal(bodies.blocked(bench.x,bench.z,undefined,bench.y+.96),undefined);
 });
 
 test("the wagon route, alternate paths and authored resources stay traversable",()=>{
@@ -179,6 +581,8 @@ test("camp repairs, recovered colours and the village follow saved expedition st
     assert.equal(kit.reflect({}),false);
     assert.ok(visible("Stolen colours","scouts")&&!visible("Hide repair","wagon"));
     assert.ok(!visible("Blue satchel")&&!visible("Wash line"));
+    assert.ok(visible("Madder strip")&&visible("Market spill")&&!visible("Tasting cups"));
+    assert.equal(count("Windblown page"),2);
     assert.equal(kit.reflect({pennant:true}),true);
     assert.equal(count("Stolen colours"),0);
     const flags={pennant:true,orders:true,supper:true,delivered:true,family:true};
@@ -187,6 +591,8 @@ test("camp repairs, recovered colours and the village follow saved expedition st
     assert.equal(count("Stolen colours"),1);
     assert.ok(visible("Hide repair","wagon")&&visible("Supper place","wagon"));
     assert.ok(visible("Blue satchel")&&visible("Wash line"));
+    assert.ok(!visible("Madder strip")&&!visible("Market spill")&&visible("Tasting cups"));
+    assert.equal(count("Windblown page"),0);
     assert.equal(kit.reflect(JSON.parse(JSON.stringify(flags))),false);
     assert.equal(kit.reflect({}),true);
     assert.ok(visible("Stolen colours","scouts")&&!visible("Blue satchel"));

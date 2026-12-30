@@ -72,6 +72,8 @@ function westernCampaign(g){
         id==='hag'?'The last thread falls. Go back to Tom in Brackenford.':id==='chief'?'The chief’s key fits the doors below the cider press.':
         id==='bow'?'A folded letter has fallen from the captain’s coat. Pick it up.':say;
       notify(who,note,8,q);
+      const actor=speaker&&actors.people.get(speaker);
+      if(actor?.skin&&signal&&note){signal.teller=actor;signal.start=g.time;}
       if(completed){
         const p=g.player,portion=task.errand?.16:task.side?.34:q===0?.12:.49;
         const xp=Math.max(15,Math.round(pl(Math.min(15,p.level))*portion));
@@ -150,13 +152,15 @@ function westernCampaign(g){
   function harvest(site){
     if(!site||progress.harvest[site.id])return;
     const {node}=site,p=g.player;
-    if(fields.offer(p.pos.x,p.pos.z,(x,z)=>w.bodies.blocked(x,z))!==site)
+    if(fields.offer(p.pos.x,p.pos.z,w.bodies.blocked,p.pos.y)!==site)
       return g.error('Move beside the find with a clear reach.');
     const copy=new Inventory(p.role);copy.slots=p.inventory.slots.map(slot=>slot&&{...slot});
     const silver=node.rewards?.find(([name])=>name==='Silver')?.[1]??0;
     for(const [name,n] of node.rewards??[]){
       if(name==='Silver')continue;
-      const item=name==='Copper ore'?'iron_ore':'wayleaf';
+      const item={'Copper ore':'iron_ore','Iron ore':'iron_ore','Alder timber':'timber',
+        'Bramble berries':'berries','Fresh river fish':'fresh_fish',
+        'Linen splint':'linen_wrap','Hearth roast':'hearth_roast'}[name]??'wayleaf';
       if(copy.add(item,n)!==n)return g.error('Make room in your bag first.');
     }
     const result=fields.take(site);
@@ -182,6 +186,33 @@ function westernCampaign(g){
     if(obj.room===w.interior?.id)tasks.push(obj);
     return obj;
   }
+  function lookout(){
+    const kit=w.country.pasture,stamp=revision;
+    const available=()=>stamp===revision&&!g.atHome&&!w.interior&&!g.player.dead&&
+      Math.abs(g.player.pos.y-kit.scope.y)<.518&&g.player.grounded&&!g.player.mount;
+    for(const [name,part] of [['glass',kit.scope],['chart',kit.desk]]){
+      const telescope=name==='glass';
+      // Measure reach from the near edge of the page, where the Hand
+      // actually stands. It remains distinct from the eyepiece at their side.
+      const [x,z]=telescope?[part.x,part.z]:gen.survey.brook.tower.loc(-.799,-1.23);
+      const position=new A(x,part.y,z);
+      actions.push({
+        key:'expedition/'+name,position,range:2.38,available,
+        label:telescope?'Look through the brass telescope':progress.survey?'Open the watch chart':'Copy the watch chart',
+        interact(){
+          if(!available()||position.distanceTo(g.player.pos)>2.43)return;
+          if(g.player.inCombat)return g.error('Wait until the watch is quiet.');
+          if(telescope){w.glass.open();return;}
+          if(!progress.survey){
+            progress.survey=true;
+            g.chat('Southgate Watch · Copied the landmarks of Greenhollow to your map.','loot');
+            save();rebuild();
+          }
+          g.ui.toggleMap(true);
+        }
+      });
+    }
+  }
   function rebuild(){
     revision++;tasks=[];actions=[];
     if(w.country.pasture.reflect(f)){
@@ -190,6 +221,7 @@ function westernCampaign(g){
     }
     objectives=westernObjectives(progress).map(bind);
     if(!interior){
+      lookout();
       for(const [enter,[u,v]] of Object.entries(portals)){
         const site=expeditionDoors[enter];
         bind({id:'enter-'+enter,site,u,v,label:'Enter '+names[enter],enter,range:3.47});
@@ -204,9 +236,10 @@ function westernCampaign(g){
       const {id,node,spawns}=site;
       if(!node)continue;
       if(!progress.harvest[id]){
-        const position=new A(node.x,gen.ground(node.x,node.z),node.z),stamp=revision;
+        const position=new A(node.x,site.height??gen.ground(node.x,node.z),node.z),stamp=revision;
         const action={field:site,key:'gather/'+id,position,label:node.prompt,range:node.kind==='tracks'?3.16:2.51,
-          available:()=>stamp===revision&&!g.atHome&&!w.interior&&!progress.harvest[id],
+          available:()=>stamp===revision&&!g.atHome&&!w.interior&&!progress.harvest[id]&&
+            (site.type!=='till'||fields.offer(g.player.pos.x,g.player.pos.z,w.bodies.blocked,g.player.pos.y)===site),
           interact:()=>harvest(site)};
         actions.push(action);
       }else if(spawns)for(const [i,p] of spawns.entries()){
@@ -292,6 +325,11 @@ function westernCampaign(g){
   const api={progress,origin,placement,position,actors,title,ends,next,guiding,track,travel,kill,hurt,update,
     get tasks(){return tasks;},get objectives(){return objectives;},get actions(){return actions;},
     get stagger(){return stagger;},get signal(){return signal;},windowTime,
+    directions(person,name,line){
+      person.spoke=g.time;
+      notify(name,line,7);
+      signal.teller=person.speaker;
+    },
     visible(){return actions.filter(a=>a.available()&&a.position.distanceToSquared(g.player.pos)<130**2);},
     render(){guide?.render();}};
   guide=expeditionGuide(g,api);

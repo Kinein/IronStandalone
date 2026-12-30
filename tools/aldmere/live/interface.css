@@ -17,6 +17,11 @@
     background:#fbebbd22;outline:1px solid #e6c576b0
   }
 }
+/* Keep the protection line in the gap between the task and health bar. */
+#hud.inPasture ~ #conditions{
+  bottom:calc(200px + env(safe-area-inset-bottom));line-height:14px;padding:2px 8px;font-size:12px;
+  max-width:min(91vw,580px);border-color:#d6bb8470;background:#24241bd9;
+}
 #hud.inPasture #zoneText{top:clamp(54px,7%,84px);text-shadow:0 2px 6px #152719,0 1px 3px #453220}
 #hud.inPasture #zoneText h1{font-size:clamp(22px,2.4vw,36px);color:#fff3cb}
 #hud.inPasture #zoneText p{font-size:15px;margin-top:3px}
@@ -89,3 +94,19 @@
   #hearthTools #expeditionWagon{font-size:13px;padding:6px}
 }
 .at-hearth .expeditionTracker,.walk-view :is(.expeditionMarks,.expeditionTracker,.expeditionLine),.switching-hero :is(.expeditionMarks,.expeditionTracker,.expeditionLine){display:none}
+
+/* Southgate. The image in the brass ring is the live valley. */
+.southgateGlass:not([hidden]){
+  position:fixed;inset:0;pointer-events:none;z-index:251;
+  background:radial-gradient(circle at center,transparent 30vmin,#24170823 41vmin,#130d08a1 43.8vmin,
+    #16140e 44vmin,#d59140 44.15vmin,#805134 44.46vmin,#372515 44.5vmin,
+    #eba955 44.91vmin,#271e16 45vmin,#0f1011 46vmin,#0c1012 64vmin);
+  color:#f5dc9c;font:600 clamp(12px,1.58vmin,16px)/1.1 'Alegreya Sans',serif;
+  letter-spacing:.075em;text-align:center;
+}
+.southgateGlass b,.southgateGlass span{
+  position:absolute;display:block;left:0;right:0;white-space:pre-wrap;
+}
+.southgateGlass b{top:1.55vmin;letter-spacing:.13em;font-variant-numeric:tabular-nums}
+.southgateGlass span{bottom:1.52vmin}
+.atSouthgateGlass #hud,.atSouthgateGlass #conditions{visibility:hidden!important}

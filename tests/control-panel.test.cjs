@@ -11,6 +11,18 @@ const api=Function(panel.split("// END CLEAR SIMULATION")[0]+
   "return {balanceDefaults,catalog,validateBalance,simulateClear,zoneCounts,killReward,fallLoss,curveValue,levelPace,paceThresholds}")();
 const defaults=api.balanceDefaults;
 function draft(){return JSON.parse(JSON.stringify(defaults));}
+test("old item lists keep manual edits and gain a stackable loaf",()=>{
+  const data=draft();
+  data.items.hearth_roast.healthPct=6.125;
+  delete data.items.brown_loaf;
+  const copy=api.validateBalance(data,defaults);
+  assert.deepEqual(copy.items.brown_loaf,defaults.items.brown_loaf);
+  assert.notEqual(copy.items.brown_loaf,defaults.items.brown_loaf);
+  assert.equal(copy.items.hearth_roast.healthPct,6.125);
+  assert.equal(data.items.brown_loaf,undefined);
+  assert.equal(game(data).inventoryItems.brown_loaf.health,defaults.items.brown_loaf.healthPct/100);
+});
+
 function game(data,worker=false){
   const ctx={console,document:{getElementById(){return {}},createElement(){return {}},querySelectorAll(){return []}},
     matchMedia:()=>({matches:false}),innerWidth:1280,innerHeight:800};

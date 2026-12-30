@@ -32,7 +32,9 @@ function assemble(gen,meta){
   const land={...gen.survey,
     ground:(x,z)=>gen.height(x,z),
     sea:(x,z)=>gen.waterAt(x,z),
-    deck(x,z){
+    deck(x,z,from){
+      const crossing=gen.survey.brook.deck(x,z,from);
+      if(crossing!==undefined)return crossing;
       const edges=gen.cellAt(x,z)?.br;
       if(!edges)return;
       for(const b of edges)if(b.surveyed){
@@ -77,81 +79,22 @@ function light(g,x,z){
   u.walkSky.value.set(amount,-1,0);
   u.walkTop.value.set(0x3984ce);u.walkRim.value.set(0xcbe5f6);
   const c=new T.Color(),mix=(col,key)=>col.lerp(c.set(key),amount);
+  const shade=art?.pasture.pineShade(x,z)??0;
+  u.hollowAir.value.set(amount,g.time,qe(-5020,-5400,x),shade);
   mix(g.scene.fog.color,0xa0c9e8);
+  if(shade)g.scene.fog.color.lerp(c.set(0x86b9ae),shade*amount);
   u.walkMist.value.copy(g.scene.fog.color).convertLinearToSRGB();
   g.scene.fog.near=Ye(g.scene.fog.near,-13,amount);
-  g.scene.fog.far=Ye(g.scene.fog.far,316,amount);
+  const reach=g.westlands?.glass?.active?433:316-132*shade;
+  g.scene.fog.far=Ye(g.scene.fog.far,reach,amount);
   mix(g.sun.color,0xffe6be);mix(g.hemi.color,0xd4e7ff);
   mix(g.hemi.groundColor,0xb9987e);
+  if(shade)g.hemi.groundColor.lerp(c.set(0x82968e),shade*amount);
   g.sun.intensity=Ye(g.sun.intensity,3.98,amount);
   g.hemi.intensity=Ye(g.hemi.intensity,1.874,amount);
   g.fill.intensity=Ye(g.fill.intensity,.31,amount);
   g.sky.u.sunDir.value.lerp(new T.Vector3(.568,.827,.48).normalize(),amount).normalize();
   return amount;
-}
-// The terrain survey alone cannot resolve a two-metre footpath. Paint the
-// local paths and the handful of large silhouettes at walking scale once.
-// This layer sits under the game's existing task, discovery and actor pins.
-function fieldSketch(west,kit){
-  let paper;
-  const left=-5770,top=-3910,width=1040,height=1360;
-  function paint(){
-    paper=document.createElement('canvas');
-    paper.width=width;paper.height=height;
-    const c=paper.getContext('2d');
-    c.translate(-left,-top);c.lineJoin='round';c.lineCap='round';
-    c.fillStyle='#374d2a55';
-    for(const tree of kit.trees){
-      if(tree.covered)continue;
-      c.beginPath();c.arc(tree.x,tree.z,3.8*tree.size[0],0,Math.PI*2);c.fill();
-    }
-    for(const p of kit.plots){
-      c.save();c.translate(p.x,p.z);c.rotate(-p.yaw*Math.PI/180);
-      c.fillStyle='#e7ba5785';c.fillRect(-p.w,-p.d,p.w*2,p.d*2);
-      c.strokeStyle='#805c354f';c.lineWidth=1;
-      for(let x=3-p.w;x<p.w;x+=4){
-        c.beginPath();c.moveTo(x,-p.d);c.lineTo(x,p.d);c.stroke();
-      }
-      c.restore();
-    }
-    const paths=[];
-    for(const lane of kit.lanes){
-      const path=new Path2D();
-      for(const [x,z] of lane.points)path.lineTo(x,z);
-      paths.push([path,Math.max(1.81,lane.width*.71)]);
-    }
-    for(const edge of [true,false]){
-      c.strokeStyle=edge?'#5c492ad4':'#f9d99d';
-      for(const [path,size] of paths){
-        c.lineWidth=size+(edge?2.45:0);
-        c.stroke(path);
-      }
-    }
-    for(const p of west.placed.concat(kit.sets)){
-      if(!['Grist mill','Red fold','Southgate watch','Apple loft','Breached watch','Dovecote','Rest chapel','Cottage','Open house','Translator','Broken wagon','Scout tent'].includes(p.mesh))continue;
-      c.save();c.translate(p.x,p.z);c.rotate(-p.yaw*Math.PI/180);
-      c.strokeStyle='#3c3022';c.lineWidth=1.72;
-      c.fillStyle=p.mesh==='Translator'||p.mesh==='Rest chapel'?'#477381':'#aa5740';
-      c.fillRect(-4,-3.3,8,6.6);c.strokeRect(-4,-3.3,8,6.6);
-      if(p===kit.mill){
-        c.rotate(.28);
-        c.beginPath();c.moveTo(-8,0);c.lineTo(8,0);c.moveTo(0,-8);c.lineTo(0,8);
-        c.lineWidth=5;c.stroke();c.strokeStyle='#ffedb9';c.lineWidth=2.23;c.stroke();
-      }
-      c.restore();
-    }
-    c.resetTransform();c.globalCompositeOperation='destination-in';
-    for(const [w,h] of [[width,0],[0,height]]){
-      const fade=c.createLinearGradient(0,0,w,h);
-      for(const [a,b] of [[0,0],[.069,1],[.913,1],[1,0]])fade.addColorStop(a,'rgba(0,0,0,'+b+')');
-      c.fillStyle=fade;c.fillRect(0,0,width,height);
-    }
-  }
-  return (ctx,p,metres,r)=>{
-    if(p.x<left-r*metres||p.x>left+width+r*metres||p.z<top-r*metres||p.z>top+height+r*metres)return;
-    if(!paper)paint();
-    ctx.drawImage(paper,p.x-left-r*metres,p.z-top-r*metres,r*2*metres,r*2*metres,0,0,r*2,r*2);
-  };
 }
 
 function install(g){
@@ -167,6 +110,7 @@ function install(g){
   buildTrails(gen,land,country,parent);
   art.west.value=1;
   g.scene.add(inside);inside.visible=false;
+  const glass=surveyGlass(g,country.pasture);
   let interior=null,shown=false;
   function show(p,force=false){
     art.time.value=g.time;
@@ -183,12 +127,50 @@ function install(g){
       if(meadow)art.pasture.feet[0].set(x,z,Math.max(0,1-1.42*Math.abs(p.y-gen.height(x,z))));
       else art.pasture.feet[0].z=0;
       art.woods.value=region==='whisperwood'?1:0;
-      scenery.show(p,0,force||!shown);
+      const hoist=country.pasture.hoist,cast=g.player?.casting;
+      if(hoist)hoist.progress=cast?.node===hoist.winch.key?Math.min(1,cast.t/cast.dur):0;
+      scenery.show(p,0,force||!shown,glass.active,meadow&&g.fieldVisibility);
     }
     shown=active;
   }
-  function blocked(x,z){
-    return interior?!interior.valid(x,z):bodies.blocked(x,z);
+  function blocked(x,z,feet){
+    return interior?!interior.valid(x,z):bodies.blocked(x,z,undefined,feet);
+  }
+  // A built ladder is ordinary passage for every Hand. Share the Ranger's
+  // holds, drop, kick-off and pull-up. Only the supporting line changes.
+  function rungs(p,airborne,down=false){
+    if(interior||p.mount||p.dead||p.swimming||p.gripDelay>0||p.exhausted||p.stam<=1||
+      p.whirlT>=0||p.busyT>0||p.eating||p.rollT>=0||airborne&&p.vy>3)return false;
+    const {x,y,z}=p.pos,l=gen.survey.brook.grip(x,y,z,Math.sin(p.yaw),Math.cos(p.yaw),down);
+    if(!l)return false;
+    const [sx,sz]=l.base.loc(l.u,down?l.end:l.v-l.rake*(y-l.base.y));
+    p.startClimb("mesh",l.nx,l.nz,sx,sz);
+    p.climb.kind="ladder";
+    p.climb.ladder=l;
+    p.climb.pitch=l.pitch;
+    p.climb.backing=down;
+    return true;
+  }
+  function rise(p,step){
+    const l=p.climb.ladder,h=p.pos.y-l.base.y+step*Math.cos(l.pitch);
+    if(step>0&&h>l.top-1.271){
+      const [x,z]=l.base.loc(l.u,l.end);
+      p.startMantle(x,l.base.y+l.top,z,.48);
+      return;
+    }
+    let [x,z]=l.at(h);
+    if(p.climb.backing&&h>l.top-.856){
+      const blend=qe(l.top-.856,l.top,h);
+      const [u,v]=l.base.loc(l.u,l.end+.382);
+      x+=(u-x)*blend;z+=(v-z)*blend;
+    }
+    const y=l.base.y+h;
+    if(step<0&&y<gen.ground(x,z)+.07){
+      p.pos.set(x,gen.ground(x,z),z);
+      p.standFromClimb(p.pos.y);
+      return;
+    }
+    p.pos.set(x,y,z);
   }
   function constrain(p,x,z){
     const target=p.pos;
@@ -197,13 +179,14 @@ function install(g){
     if(!interior&&Math.abs(dx)+Math.abs(dz)>12)return;
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.19));
     if(steps>80)return;
+    const feet=p===g.player?target.y:undefined;
     let u=x,v=z;
     for(let i=0;i<steps;i++){
       const a=u+dx/steps,b=v+dz/steps;
-      if(!blocked(a,b)){u=a;v=b;}
-      else if(!blocked(a,v))u=a;
-      else if(!blocked(u,b))v=b;
-      else if(!interior&&blocked(u,v)){u=a;v=b;}
+      if(!blocked(a,b,feet)){u=a;v=b;}
+      else if(!blocked(a,v,feet))u=a;
+      else if(!blocked(u,b,feet))v=b;
+      else if(!interior&&blocked(u,v,feet)){u=a;v=b;}
       else break;
     }
     target.x=u;target.z=v;
@@ -215,9 +198,63 @@ function install(g){
       if(interior){
         const {area,origin}=interior;
         if(c*s>3.1||!interior.valid(x,z)&&!area.cameraApron?.(x-origin.x,z-origin.z))return Math.max(.59,s-.22);
-      }else if(bodies.blocked(x,z,a.y+c*s)&&a.y+c*s<gen.height(x,z)+4)return Math.max(.72,s-.28);
+      }else{
+        const y=a.y+c*s;
+        if(bodies.blocked(x,z,y)&&(y<gen.height(x,z)+4||land.brook.highSide(x,z,y)||land.brook.watch.near(x,z,16)))return Math.max(.72,s-.28);
+      }
     }
     return r;
+  }
+  // Let a stationary Hand see the low silhouette in front of their boots.
+  // Choose one clear side per exchange, even during a sidestep or hit.
+  // Never write to the yaw and pitch used by movement or mouse aiming.
+  const frame={focus:null,sign:1,weight:0,yaw:0,pitch:0};
+  function shoulder(rig,keys,dt,a){
+    const p=g.player;
+    const speaker=!p.autoAttack&&(g.expedition?.actors?.nearby||g.expedition?.signal?.teller);
+    const m=speaker?.active?speaker:p.autoAttack?p.target:null;
+    const target=m&&(m===speaker?m.root.position:m.pos);
+    if(interior||!show.meadow||p.dead||p.mount||p.swimming||p.glide||p.climb){
+      frame.focus=null;frame.weight=0;return;
+    }
+    const {yaw,pitch,dist}=rig;
+    let weight=0;
+    const manual=keys.rmb||keys.lmb||keys.fwd||keys.back||keys.left||keys.right||keys.strafeL||keys.strafeR;
+    // Looking through a low cottage door has already brought the view
+    // close to the speaker. Never pull the lens back through the doorway.
+    const tight=speaker&&cameraLimit(a,-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),
+      -Math.cos(yaw)*Math.cos(pitch),dist)<dist*.65;
+    if(target&&!tight&&!m.dead&&!manual&&!p.moving&&p.grounded&&dist>2.42&&dist<11.2){
+      const dx=target.x-p.pos.x,dz=target.z-p.pos.z,r=Math.hypot(dx,dz);
+      const side=dz*Math.sin(yaw)-dx*Math.cos(yaw),front=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+      if(r<5.4&&front>r*.57){
+        if(!frame.focus&&frame.weight<.01){
+          const sign=side<-.09?-1:1;
+          const room=s=>{
+            const angle=yaw+s*.504,co=Math.cos(angle),si=Math.sin(angle);
+            const aim={x:a.x-s*co*.448,y:a.y-.267,z:a.z+s*si*.448};
+            return cameraLimit(aim,-si,.25,-co,dist);
+          };
+          frame.sign=room(sign)>=dist*.72?sign:Math.abs(side)<.28&&room(-sign)>=dist*.72?-sign:0;
+          frame.focus=m;
+        }
+        if(frame.focus===m&&frame.sign){
+          const align=qe(.795,.27,Math.abs(side)/r)*qe(-.36,-.12,pitch)*qe(.59,.245,pitch);
+          weight=align*qe(5.4,2.77,r)*qe(2.42,3.54,dist)*qe(11.2,6.12,dist);
+          if(speaker)weight*=.922*qe(4.471,2.751,r)*qe(.654,.14,Math.abs(side)/r);
+        }
+      }
+    }
+    if(frame.focus!==m||!m||manual||p.moving)frame.focus=null;
+    frame.weight+=(weight-frame.weight)*(1-Math.exp(-dt*(manual?14:4.7)));
+    const k=frame.weight;
+    if(k<.002)return;
+    const turn=frame.yaw=yaw+frame.sign*.504*k;
+    frame.pitch=pitch+Math.max(0,.248-pitch)*k;
+    const side=frame.sign*.448*k;
+    const x=a.x-side*Math.cos(turn),z=a.z+side*Math.sin(turn);
+    if(!bodies.blocked(x,z,a.y-.267*k)){a.x=x;a.y-=.267*k;a.z=z;}
+    return frame;
   }
   // Chambers live above their own entrance. The atlas and compass stay in
   // the correct zone. A save always reopens on the safe side of the door.
@@ -247,6 +284,9 @@ function install(g){
     Object.assign(g.camRig,{yaw:g.player.yaw,pitch:.16,dist:4.7,distT:4.7,colD:null,pivY:null});
     show(g.player.pos,true);
   }
-  return {...survey,scenery,underground,sketch:fieldSketch(west,country.pasture),feet:art.pasture.feet,show,constrain,cameraLimit,blocked,open,close,get interior(){return interior;}};
+  const atlas=greenhollowSketch(west,country.pasture,land);
+  const chart=greenhollowChart(g,atlas,country.pasture);
+  return {...survey,scenery,underground,glass,chart,sketch:atlas.sketch,feet:art.pasture.feet,show,rungs,rise,constrain,cameraLimit,shoulder,blocked,open,close,get interior(){return interior;}};
 }
-return {load,assemble,install,light};
+const bend=key=>greenhollowBend(Qe.roads.concat(Qe.chart.paths),key);
+return {load,assemble,install,light,bend};

@@ -43,14 +43,14 @@ test('the game opens the same self-contained western walk from the hall and map'
   assert.match(game,/if\(this\.westernWalk\?\.open\)return/);
   assert.match(game,/event\.source!==frame\.contentWindow/);
   assert.ok(!page.includes('@@'));
-  for(const name of ['paint','pasture-paint','greenhollow','terrain','path','walk','roadside','meadow','foliage','traveller','scenery','underground','field-layout','field-sites','placement']){
+  for(const name of ['paint','pasture-paint','hollowbank','waterway','lanes','uplands','byways','valley','stream','greenhollow','terrain','path','walk','roadside','meadow','foliage','traveller','scenery','underground','field-layout','field-sites','placement']){
     assert.ok(page.includes(readFileSync(file('tools/aldmere/west/'+name+'.js'),'utf8')),name);
   }
   assert.equal(meta.format,1);
   assert.equal(meta.source,createHash('sha256').update(readFileSync(file('tools/aldmere/west/Western-Route.blend'))).digest('hex'));
   assert.equal(new Set(meta.models).size,84);
   assert.equal(meta.fieldSource,createHash('sha256').update(readFileSync(file('tools/aldmere/west/Field-Kit.blend'))).digest('hex'));
-  for(const [key,path] of [['source','aldmere/west/Greenhollow.blend'],['walks','fieldwalks/Field-Walks.blend']]){
+  for(const [key,path] of [['source','aldmere/west/Greenhollow.blend'],['brook','aldmere/west/Hollowbrook.blend'],['walks','fieldwalks/Field-Walks.blend']]){
     assert.equal(meta.pasture[key],createHash('sha256').update(readFileSync(file('tools/'+path))).digest('hex'));
   }
   const visible=new Set(west.placed.concat(pasture.sets).map(p=>p.mesh));
@@ -250,6 +250,7 @@ test('moving a furnished house carries its fittings and mask, and restore is rev
   const home=west.placed.find(p=>p.mesh==='Translator');
   const quill=west.placed.find(p=>p.mesh==='Quill'&&west.owner(p)===home);
   const sill=west.placed.find(p=>p.mesh==='Worn sill'&&west.owner(p)===home);
+  const sign=pasture.shop.sign,initial={...sign};
   const original={...home},item={...quill},step={...sill};
   const distance=()=>Math.hypot(home.x-quill.x,home.z-quill.z);
   const span=distance();
@@ -265,6 +266,7 @@ test('moving a furnished house carries its fittings and mask, and restore is rev
     assert.ok(Math.abs(distance()-span)<1e-7);
     assert.ok(Math.abs(quill.x-home.x-(item.z-original.z))<1e-7);
     assert.ok(Math.abs(sill.x-home.x-(step.z-original.z))<1e-7);
+    assert.ok(Math.abs(sign.x-home.x-(initial.z-original.z))<1e-7);
     assert.equal(wall(),undefined);
     collision.refresh();
     assert.equal(wall(),home);
@@ -273,6 +275,7 @@ test('moving a furnished house carries its fittings and mask, and restore is rev
     west.relocate(home,original);
     assert.deepEqual(quill,item);
     assert.deepEqual(sill,step);
+    assert.deepEqual(sign,initial);
   }
 });
 
@@ -344,14 +347,17 @@ test('both Hollowbank levels, the five den chambers and the root pool are traver
 
 test('each field entrance can be reached from its own trail and walked straight into',()=>{
   const counts={},trails=new Map();
-  assert.equal(fields.sites.size,layout.length);
-  for(const {id,approach:road,trail,mark} of layout){
+  assert.equal(layout.length,50);
+  assert.equal(pasture.coffers.length,10);
+  assert.equal(fields.sites.size,layout.length+pasture.coffers.length);
+  for(const {id,approach:road,trail,mark} of layout.concat(pasture.coffers)){
     const site=fields.sites.get(id),a=site.approach;
     assert.equal(fields.preview(fields.record(id)).issue,undefined,id);
     if(!trails.has(trail))trails.set(trail,[]);
     trails.get(trail).push(mark);
     counts[site.node.kind]=(counts[site.node.kind]||0)+1;
-    const pass=(x,z)=>!bodies.blocked(x,z)&&ground(x,z)>land.sea(x,z)&&west.inWest(x,z);
+    const pass=(x,z)=>!bodies.blocked(x,z,undefined,site.height)&&ground(x,z)>land.sea(x,z)&&west.inWest(x,z)&&
+      (site.height==null||land.deck(x,z,site.height)===site.height);
     assert.ok(pass(a.x,a.z),id);
     // Walk the ground between each path and the short final approach. A
     // screened chest may need a detour around a tree or a large boulder.
@@ -363,12 +369,12 @@ test('each field entrance can be reached from its own trail and walked straight 
     for(let d=0;d<4.2;d+=.08){
       const x=a.x-d*Math.sin(yaw),z=a.z-d*Math.cos(yaw);
       assert.ok(pass(x,z),id+' obstructed');
-      if(fields.offer(x,z,bodies.blocked)===site){found=true;break;}
+      if(fields.offer(x,z,bodies.blocked,site.height)===site){found=true;break;}
     }
     assert.ok(found,id+' missing prompt');
   }
-  assert.deepEqual(counts,{gather:15,mine:10,chest:13,tracks:12});
-  assert.equal(trails.size,9);
+  assert.deepEqual(counts,{gather:15,mine:10,chest:13+pasture.coffers.length,tracks:12});
+  assert.equal(trails.size,10);
   for(const trail of path.tracks.filter(t=>t.branch))assert.ok(trails.get(trail.name)?.length>=2,trail.name);
   const marks=trails.get('Western route');
   assert.equal(marks.length,32);
@@ -377,9 +383,9 @@ test('each field entrance can be reached from its own trail and walked straight 
 
 test('spawn positions with real floor and clearance are data only',()=>{
   const nodes=fields.sockets(),species={};
-  assert.equal(nodes.length,50);
+  assert.equal(nodes.length,50+pasture.coffers.length);
   for(const {id,x,y,z,kind,spawns,type,species:who} of nodes){
-    assert.equal(land.ground(x,z),y);
+    assert.equal(id==='watch-keeper'?land.deck(x,z,y):land.ground(x,z),y);
     if(kind!=='tracks'){assert.equal(spawns,undefined);continue;}
     species[who]=(species[who]||0)+spawns.length;
     for(const a of spawns){
@@ -418,7 +424,7 @@ test('harvesting removes only the crop, opening changes the lid and every find p
     assert.deepEqual(remain,initial.filter((m,i)=>items[i].state!=='take')
       .map(m=>m==='Trail coffer'?'Empty coffer':m),id);
   }
-  assert.equal(run.spent.size,50);
+  assert.equal(run.spent.size,50+pasture.coffers.length);
   assert.deepEqual(run.sockets(),sockets);
   assert.deepEqual(run.changes(),[]);
   assert.equal(fields.spent.size,0);
@@ -489,9 +495,9 @@ test('layout changes move each clearing, its wear and its gameplay coordinates a
 test('all six field arrangements keep the approach, harvest and spawn positions open',()=>{
   try{
     for(let variant=0;variant<6;variant++){
-      assert.ok(fields.restore(layout.map(({id})=>({...fields.record(id),variant}))));
+      assert.ok(fields.restore(layout.concat(pasture.coffers).map(({id})=>({...fields.record(id),variant}))));
       bodies.refresh();
-      for(const {id,approach:a,items,node,yaw,spawns} of fields.sites.values()){
+      for(const {id,approach:a,items,node,yaw,spawns,height} of fields.sites.values()){
         const label=id+' arrangement '+variant;
         if(node.kind==='gather')for(const p of items.filter(p=>p.state==='take'))
           assert.ok(!bodies.blocked(p.x,p.z),label+' embedded in stone or timber');
@@ -502,8 +508,8 @@ test('all six field arrangements keep the approach, harvest and spawn positions 
         let ready=false;
         for(let d=0;d<4.2;d+=.08){
           const x=a.x-d*Math.sin(yaw*Math.PI/180),z=a.z-d*Math.cos(yaw*Math.PI/180);
-          assert.ok(!bodies.blocked(x,z),label+' blocked approach');
-          if(fields.offer(x,z,bodies.blocked)?.id===id){ready=true;break;}
+          assert.ok(!bodies.blocked(x,z,undefined,height),label+' blocked approach');
+          if(fields.offer(x,z,bodies.blocked,height)?.id===id){ready=true;break;}
         }
         assert.ok(ready,label);
       }

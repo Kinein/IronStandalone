@@ -8,6 +8,7 @@ const art=await westernPaint(T,renderer,await westData,groundSource,cloudSource)
 const west=makeWest(map,land,anchors,pieces,art.meta),route=westernPath(map,west);
 const country=westernRoadside(map,land,west,route,hash);
 greenhollow(land,west,country,hash);
+const localInk=greenhollowSketch(west,country.pasture,land);
 const fields=westernFields(land,west,westernLayout(route),country);
 const bodies=west.collider(west.placed.concat(country.plants),fields);
 const scenery=westernScenery(T,land,art,west,country,hash,fields);
@@ -129,10 +130,14 @@ const meadowColors={
 const tiles=new Map(),tileSize=200;
 function tileAt(x,z){
   const tile=new T.Group(),pos=[],rgb=[],wp=[],wc=[],faces=[],wet=[];
-  const c=new T.Color(),stride=tileSize/land.step+1;
+  // Match the stream and the narrow bench above the orchard to the
+  // two-metre triangles in the live game.
+  const fine=land.brook.fineTile(x+100,z+100);
+  const unit=fine?2:land.step;
+  const c=new T.Color(),stride=tileSize/unit+1;
   for(let j=0;j<stride;j++)for(let i=0;i<stride;i++){
-    const u=x+i*land.step,v=z+j*land.step,k=land.index(u,v);
-    const y=land.height[k],w=land.water[k],reg=land.zone(u,v),d=land.coast[k];
+    const u=x+i*unit,v=z+j*unit,k=land.index(u,v);
+    const y=fine?land.ground(u,v):land.height[k],w=land.water[k],reg=land.zone(u,v),d=land.coast[k];
     const variation=noise(u,v,37)*.13+hash(u,v)*.1+noise(u,v,94)*.21;
     c.copy(landColors[reg?.id]||beach);
     if(!reg?.steep&&d<93)c.lerp(beach,ease((90-d)/39));
@@ -313,6 +318,8 @@ function travel(id,write=true,position=null){
   inside.visible=!!cave;outside.visible=!cave;
   const start=field?{...field.approach,yaw:field.yaw*rad,pitch:.16,dist:17}:west.spawn(id);
   walking=!!(area||start);dirty=true;
+  climbing=null;
+  player.footY=field?.height;
   const g=towns.get(id);
   if(area){
     const [x,z,yaw,pitch]=area.start;
@@ -348,14 +355,15 @@ function descend(id){
   returnPoint=entry;
 }
 function surface(x,z){
+  if(climbing&&x===player.x&&z===player.z)return player.footY;
   if(area)return area.height(x,z);
-  return land.deck(x,z)??bodies.floor(x,z,Math.max(land.ground(x,z),land.sea(x,z)));
+  return land.deck(x,z,walking?player.footY:undefined)??bodies.floor(x,z,Math.max(land.ground(x,z),land.sea(x,z)));
 }
 function valid(x,z,fromX=player.x,fromZ=player.z){
   if(area)return area.valid(x,z);
   if(Math.abs(x)>6400||Math.abs(z)>6400)return false;
   if(!walking)return true;
-  if(bodies.blocked(x,z))return false;
+  if(bodies.blocked(x,z,undefined,player.footY))return false;
   if(land.deck(x,z)==null&&land.sea(x,z)>land.ground(x,z)+.71)return false;
   if(Math.abs(surface(x,z)-surface(fromX,fromZ))>1.16)return false;
   for(const p of near){
@@ -370,6 +378,7 @@ function valid(x,z,fromX=player.x,fromZ=player.z){
   return true;
 }
 function toggleCamera(){
+  climbing=null;
   guide.stop();
   if(!walking&&!cave){
     const {x,z}=player;
@@ -453,7 +462,7 @@ function updateLabels(now){
   const bridge=!area&&land.deck(x,z)!=null&&Math.hypot(x-map.bridges[0].x,z-map.bridges[0].y)<87;
   $('region').textContent=cave?(cave==='webs'?'Silkwood':cave==='roots'?'Deepwood':'Greenhollow'):'Aldmere   /   '+(reg?.name||'Open sea');
   $('name').textContent=cave?(cave==='webs'?'Spider den':cave==='roots'?'Root Room':'Hollowbank Caves'):
-    bridge?'West road bridge':a?.name||field?.label||country.verge(x,z,true)||reg?.biome||'Outer waters';
+    bridge?'West road bridge':localInk.district(x,z)?.name||a?.name||field?.label||country.verge(x,z,true)||reg?.biome||'Outer waters';
   $('where').textContent=cave?area.label(x,z):walking?'':Math.abs(Math.round(x))+(x<0?' W　':' E　')+Math.abs(Math.round(z))+(z<0?' N　':' S　')+Math.round(surface(x,z))+' m';
   $('camera').textContent=walking?'Fly':'Walk';
   $('mode').hidden=!!cave||walking;
@@ -480,13 +489,14 @@ function updateLabels(now){
     offer('Enter '+(a.id==='spiders'?'spider den':'Hollowbank'),()=>descend({dry:'hollowbank',spring:'sluice',spiders:'webs'}[a.id]));
   else if(walking&&a?.id==='oak'&&Math.hypot(x-a.x+2.87,z-a.z-.443)<4.4)
     offer('Descend into the Root Room',()=>descend('roots'));
-  else if(walking&&field&&fields.offer(x,z,bodies.blocked))offer(field.node.prompt,()=>{
+  else if(walking&&field&&fields.offer(x,z,bodies.blocked,player.footY))offer(field.node.prompt,()=>{
     const result=fields.take(field);
     if(!result)return;
     notice(result);
     if(field.node.kind==='chest')bodies.refresh();
     scenery.show(player,0,true);dirty=true;
   });
+  if(climbing){label='Climb · W     Descend · S';action=null;}
   $('prompt').textContent=label;
   $('prompt').style.pointerEvents=label?'auto':'none';
 }
@@ -510,6 +520,28 @@ if(parent!==window){
   $('leave').hidden=false;
   $('leave').onclick=()=>parent.postMessage('aldmere.closeWalk','*');
 }
+// The scenery walk has no combat or stamina. It does use the world's
+// actual ladder sockets, including the pull-up over each top rung.
+let climbing;
+function onLadder(f,dt){
+  if(!walking||area||!f)return false;
+  const p=player;
+  if(!climbing){
+    climbing=land.brook.grip(p.x,p.footY??surface(p.x,p.z),p.z,-Math.sin(p.yaw),-Math.cos(p.yaw),f<0);
+    if(!climbing)return false;
+  }
+  const {base,u,top,end,at}=climbing;
+  const h=(p.footY??surface(p.x,p.z))-base.y+dt*f*2.85;
+  const [x,z]=at(h),[a,b]=base.loc(u,end);
+  const t=ease(clamp((h-top+1.191)/1.191,0,1));
+  p.x=mix(x,a,t);p.z=mix(z,b,t);
+  p.footY=base.y+Math.min(top,h);
+  if(h>=top&&f>0||p.footY<=land.ground(p.x,p.z)+.053&&f<0){
+    climbing=null;
+    p.footY=surface(p.x,p.z);
+  }
+  return true;
+}
 const keys=new Set();
 let cameraHeight=null;
 function frame(now){
@@ -519,7 +551,9 @@ function frame(now){
   const f=key('KeyW')-key('KeyS'),s=key('KeyD')-key('KeyA');
   const sprint=key('ShiftLeft')||key('ShiftRight');
   if(!dialog.open&&!document.hidden){
-    if(f||s){
+    if(onLadder(f,dt)||climbing){
+      guide.stop();dirty=true;
+    }else if(f||s){
       guide.stop();
       const d=(walking?4.7:cave?9:Math.max(22,player.dist*.9))*dt*(sprint?3:1)/Math.hypot(f,s);
       const n=Math.max(1,Math.ceil(d/(walking?.131:.5))),c=Math.cos(player.yaw),v=Math.sin(player.yaw);
@@ -528,6 +562,7 @@ function frame(now){
         if(valid(x,z)){player.x=x;player.z=z;}
         else if(valid(x,player.z))player.x=x;
         else if(valid(player.x,z))player.z=z;
+        if(walking&&!area)player.footY=surface(player.x,player.z);
       }
       dirty=true;
     }
@@ -536,13 +571,14 @@ function frame(now){
       guide.look();player.yaw+=turn*dt*1.83;
       player.pitch=clamp(player.pitch+tilt*dt*1.24,walking?-1.35:.045,1.52);dirty=true;
     }
-    if(guide.update(dt,sprint))dirty=true;
+    if(!climbing&&guide.update(dt,sprint))dirty=true;
   }
   if(dirty||!dialog.open&&!document.hidden&&(walking&&runner.active()||now-(frame.draw||0)>100)){
     frame.draw=now;
     if(!cave){streamTiles();streamScenery();scenery.show(player,walking?0:player.dist);}
     const {x,z,yaw,pitch,dist}=player;
     const floor=surface(x,z);
+    player.footY=walking&&!area?floor:undefined;
     if(!walking||cameraHeight==null||Math.abs(cameraHeight-floor)>1)cameraHeight=floor;
     else cameraHeight=mix(cameraHeight,floor,1-Math.exp(-dt*21));
     const y=cameraHeight+(walking?1.7:2.2);
@@ -632,6 +668,7 @@ function drawAtlas(){
   }
   ctx.textAlign='center';ctx.font='600 13px system-ui';ctx.lineWidth=3;
   if(localMap){
+    localInk.sketch(ctx,{x:bounds.x+bounds.w*.5,z:bounds.z+bounds.w*.5},1/scale,atlas.width*.5);
     ctx.beginPath();ctx.setLineDash([5,4]);
     for(const track of route.tracks.filter(t=>t.branch)){
       const [x,z]=track.points[0];

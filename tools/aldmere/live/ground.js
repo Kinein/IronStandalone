@@ -2,6 +2,8 @@
 // The old survey supplies only the terrain underneath authored dioramas.
 // Each one has a rigid translation. Never stretch a stair, cascade or bridge.
 function chartTerrain(Original,legacy,Qe,tools){
+  // Local watershed
+  const brook=hollowbrook();
   const {Va,Xn,qe,at,wt}=tools;
   const {chart,vistas}=Qe,{n,step,half}=chart,m=2*n+1;
   const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
@@ -54,7 +56,7 @@ function chartTerrain(Original,legacy,Qe,tools){
         return p+q<=1?a[k]*(1-p-q)+a[k+1]*p+a[k+m]*q:
           a[k+m+1]*(p+q-1)+a[k+m]*(1-p)+a[k+1]*(1-q);
       }
-      grid={cells,height,water,coast,bank,index,read,tile,n:m,step:step/2,zone:(x,z)=>area(tile(x,z))};
+      grid={brook,cells,height,water,coast,bank,index,read,tile,n:m,step:step/2,zone:(x,z)=>area(tile(x,z))};
     }
     return grid;
   }
@@ -182,7 +184,7 @@ function chartTerrain(Original,legacy,Qe,tools){
     }
     waterAt(x,z,ice=false){
       const g=getGrid(),c=this.cellAt(x,z);
-      let level=g.read(g.water,x,z);
+      let level=brook.water(x,z)||g.read(g.water,x,z);
       if(!c)return level;
       for(const p of c.patch){
         if(!coverage(p,x,z))continue;
@@ -255,12 +257,12 @@ function chartTerrain(Original,legacy,Qe,tools){
         }
       }
       this.wl=Math.max(water,ice);this.iceL=ice;
-      return h;
+      return brook.cut(x,z,h);
     }
     ground(x,z,from){
       if(this.interior?.contains(x,z))return this.interior.floor(x,z);
-      const y=super.ground(x,z,from);
-      return this.western?.floor(x,z,y)??y;
+      const y=brook.deck(x,z,from)??super.ground(x,z,from);
+      return this.western?.floor(x,z,y,from)??y;
     }
     protectedPlot(x,z){
       const c=this.cellAt(x,z);

@@ -9,7 +9,7 @@ function makeWest(map,land,anchors,pieces,library){
   const canopies=new Map([['Silver birch',.193],['Woodland oak',.49],['Oak',.49],['Cedar',.284],['Apple tree',.308]]);
   for(const [name,info] of Object.entries(library.field))if(info.radius)canopies.set(name,info.radius);
   for(const [name,radius] of Object.entries(library.pasture?.trees||{}))canopies.set(name,radius);
-  const dressing=new Set(['Tuft','Daisies','Rose campion','Fern','Rock chips','Paving','Road stone','Footprints']);
+  const dressing=new Set(['Tuft','Daisies','Rose campion','Fern','Rock chips','Paving','Road stone','Footprints','Wheelstone','Pear drift','Brake']);
   const unpack=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
   const masks=new Map(Object.entries(library.masks).map(([name,[x,z,unit,w,h,bits,crown]])=>
     [name,{x,z,unit,w,h,bits:unpack(bits),crown:crown&&unpack(crown)}]));
@@ -110,6 +110,14 @@ function makeWest(map,land,anchors,pieces,library){
   function collider(list,fields){
     const bins=new Map(),stride=4096,cell=12,code=(x,z)=>Math.floor(x/cell)+stride*Math.floor(z/cell);
     const at=(x,z)=>bins.get(code(x,z))||[];
+    // A boot can settle on a rail, the crown of a wall or a plank.
+    // Trees and tall architecture retain their full-height silhouettes.
+    const vaults=new Set(['Bench','Packing crate','Supply barrel','Split rail','Hurdle','Wool hurdles',
+      'Thorn fence','Garden gate','Log pile','Nurse log','Flour sack','Drystone','Hay cart','Stock trough',
+      'Trestle table','Moss slab','River stones','Old tablet','Trail coffer','Empty coffer','Chopping block',
+      'Sun shelf','Split slate','Hayrick','Washer rail','Skid log','Saw block','Marl','Fallen cart','Riven slate',
+      'High shelf','Shield and pack','Pump trough','Rail stop','Blast face','Blue schist','Lost hour',
+      'Charcoal basket','Cleaved billets','Bakeboard','Boundary wall','Lane stile','Writing bench','Kiln jars']);
     function refresh(){
       bins.clear();
       for(const p of fields?list.concat(fields.parts):list){
@@ -125,7 +133,17 @@ function makeWest(map,land,anchors,pieces,library){
         const top=p.y+rise*size[1];
         // Low evergreen branches project well beyond the slender trunk.
         const cameraRadius=mesh==='Cypress'?Math.max(extent,size[0]*1.3+.21):extent;
-        const item={p,r,mask,top,cameraRadius,cos:Math.cos(yaw*radians),sin:Math.sin(yaw*radians),extent};
+        const vault=mask&&vaults.has(mesh)&&land.zone(x,z)?.id==='greenhollow';
+        const pitch=(p.pitch||0)*radians,roll=(p.roll||0)*radians;
+        // A high slab over the adit can share the footprint of a path.
+        // Test its underside at the height of the eye or the traveller.
+        const lower=p.raised?p.y+model.lo[1]*size[1]:-Infinity;
+        const item={p,r,mask,top,lower,cameraRadius,vault,cos:Math.cos(yaw*radians),sin:Math.sin(yaw*radians),extent};
+        if(vault){
+          item.dx=Math.sin(roll)*Math.cos(pitch);item.dz=-Math.sin(pitch);
+          item.dy=Math.cos(roll)*Math.cos(pitch)*size[1];
+          item.rise=rise;
+        }
         for(let i=Math.floor((x-cameraRadius)/cell);i<=Math.floor((x+cameraRadius)/cell);i++)
           for(let j=Math.floor((z-cameraRadius)/cell);j<=Math.floor((z+cameraRadius)/cell);j++){
             const k=i+stride*j;
@@ -134,29 +152,78 @@ function makeWest(map,land,anchors,pieces,library){
           }
       }
     }
-    // Player and actor clearance stays two-dimensional. For the camera
-    // also check the height at the ray sample, in world metres.
-    function blocked(x,z,eye){
-      for(const {p,r,mask,cos,sin,extent,top,cameraRadius} of at(x,z)){
+    function tile(body,dx,dz){
+      const {mask,cos,sin,p}=body;
+      const u=Math.round(((dx*cos-dz*sin)/p.size[0]-mask.x)/mask.unit);
+      const v=Math.round(((dx*sin+dz*cos)/p.size[2]-mask.z)/mask.unit);
+      if(u<0||u>=mask.w||v<0||v>=mask.h)return -1;
+      const i=u+v*mask.w;
+      return mask.bits[i>>3]&(1<<(i&7))?i:-1;
+    }
+    function cap(body,i,dx,dz){
+      const {mask,cos,sin,p}=body;
+      // The proximity pass includes a narrow fringe outside the vertical
+      // rays. A missing ray there is air, even beside a high gatepost.
+      if(mask.crown&&!mask.crown[i])return -Infinity;
+      let h=mask.crown?mask.crown[i]*.05:body.rise;
+      // The player tests rise / distance before the collision pass.
+      // A discrete 45 cm tread reads as a cliff at walking speed. Fit
+      // the soles through the lower and upper boards in stile space,
+      // leaving the tall posts and the adjacent gate on the mesh mask.
+      if(p.mesh==='Lane stile'&&h<=.8){
+        const u=(dx*cos-dz*sin)/p.size[0];
+        if(u> -1.39&&u<-.44){
+          const v=Math.abs((dx*sin+dz*cos)/p.size[2]);
+          h=Math.max(0,Math.min(.75,.45+.76*(.575-v),1.065*(1-v)));
+        }
+      }
+      return p.y+body.dy*h+body.dx*(dx*cos-dz*sin)+body.dz*(dx*sin+dz*cos);
+    }
+    function footing(body,h,feet){
+      // Three treads rise in two short steps. The gate alongside the
+      // stile still requires a jump, including when approached uphill.
+      const tread=body.p.mesh==='Lane stile'&&h<=body.p.y+.8*body.p.size[1];
+      return feet>=h-(tread?.458:.085);
+    }
+    // Eye height is for sight lines. Feet are only supplied by the live
+    // movement solver. Pathfinding and ground-only actors still see fences.
+    function blocked(x,z,eye,feet){
+      const rail=land.brook?.highSide(x,z,eye,feet);
+      if(rail)return rail;
+      for(const body of at(x,z)){
+        const {p,r,mask,extent,top,cameraRadius}=body;
         if(eye!==undefined&&eye>top+.13)continue;
+        // Beyond the heavy footings, the three-dimensional surfaces in
+        // highSide take over from the tower's ground-level footprint.
+        if((p.mesh==='Southgate watch'||p.mesh==='Ore headframe')&&(eye??feet)>p.y+1.92)continue;
         const dx=x-p.x,dz=z-p.z;
         const radius=eye===undefined?extent:cameraRadius;
         if(Math.abs(dx)>radius||Math.abs(dz)>radius)continue;
         if(r){
           if(dx*dx+dz*dz<radius*radius)return p;
         }else{
-          const u=Math.round(((dx*cos-dz*sin)/p.size[0]-mask.x)/mask.unit);
-          const v=Math.round(((dx*sin+dz*cos)/p.size[2]-mask.z)/mask.unit);
-          if(u<0||u>=mask.w||v<0||v>=mask.h)continue;
-          const i=u+v*mask.w;
-          if(!(mask.bits[i>>3]&(1<<(i&7))))continue;
-          if(eye!==undefined&&mask.crown&&eye>p.y+mask.crown[i]*p.size[1]*.05+.13)continue;
+          const i=tile(body,dx,dz);
+          if(i<0)continue;
+          if(p.raised&&(eye??((feet??land.ground(x,z))+1.94))<body.lower)continue;
+          if(body.vault&&(feet!==undefined||eye!==undefined)){
+            const h=cap(body,i,dx,dz);
+            if(footing(body,h,feet)||eye>h+.13)continue;
+          }else if(eye!==undefined&&mask.crown&&eye>p.y+mask.crown[i]*p.size[1]*.05+.13)continue;
           return p;
         }
       }
     }
-    function floor(x,z,base){
-      for(const {p,cos,sin} of at(x,z)){
+    function floor(x,z,base,feet){
+      for(const body of at(x,z)){
+        const {p,cos,sin}=body;
+        if(feet!==undefined&&body.vault){
+          const dx=x-p.x,dz=z-p.z;
+          const i=tile(body,dx,dz);
+          if(i>=0){
+            const h=cap(body,i,dx,dz);
+            if(footing(body,h,feet))base=Math.max(base,h);
+          }
+        }
         if(!rooms.has(p.mesh))continue;
         const dx=x-p.x,dz=z-p.z;
         const u=(dx*cos-dz*sin)/p.size[0],v=(dx*sin+dz*cos)/p.size[2];

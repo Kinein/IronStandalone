@@ -178,7 +178,9 @@ function expeditionGuide(g,api){
       if(!p||step.mob?.dead)continue;
       const d=Math.hypot(p.x-pos.x,p.z-pos.z);
       if(d>(step===task?70:18))continue;
-      const screen=g.ui.project(p.x,p.y+(step.species?(step.mob?.height??1.7)+.62:step.speaker?1.89:1.04)+.37,p.z);
+      const actor=step.speaker&&api.actors.people.get(step.speaker);
+      const head=actor?.skin?2.151*actor.rig.meta.H:step.speaker?1.89:1.04;
+      const screen=g.ui.project(p.x,p.y+(step.species?(step.mob?.height??1.7)+.62:head)+.37,p.z);
       if(!screen||screen.y<61||screen.y>innerHeight-107||screen.x<20||screen.x>innerWidth-20)continue;
       recent.push(step);
       let node=points[used++];

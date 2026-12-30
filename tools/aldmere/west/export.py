@@ -33,7 +33,23 @@ SOLID = {
     'Red fold', 'Hay crib', 'Stock trough', 'Wool hurdles', 'Southgate watch',
     'Rest chapel', 'Lychgate', 'Wheat marker', 'Old tablet',
     'Sun shelf', 'River stones', 'Split slate', 'Lichen tor', 'Moss slab', 'Rock shelter', 'Hollow snag',
-    'Nurse log', 'Trail coffer', 'Empty coffer'
+    'Nurse log', 'Trail coffer', 'Empty coffer',
+    'Washer rail', 'Skid log', 'Saw block', 'Marl', 'Fallen cart', 'Riven slate', 'Log shelter', 'Ore windlass',
+    'Bee house', 'Picker ladder', 'Crook light', 'High shelf', 'Windthrow', 'Shield and pack', 'Windpump', 'Pump trough',
+    'Red Sail fork', 'Ore headframe', 'Rail stop', 'Alder flume', 'Blast face', 'Blue schist', 'Wolf oak', 'Sun wheel', 'Lost hour',
+    'Charcoal kiln', 'Ash awning', 'Charcoal basket', 'Cleaved billets',
+    'Watch glass', 'Chart desk', 'Sheaf oven', 'Hearth hook', 'Oven shelter', 'Bakeboard',
+    'Boundary wall', 'Lane stile', 'Rook ward', 'Writing bench', 'Cider stall', 'Kiln jars'
+}
+
+# The old river walk and the new road share the same Drystone pivot.
+# A far copy only changes what is submitted to the GPU. Footprints,
+# picking indices and all working Blender meshes stay at full detail.
+VILLAGE_LODS = {
+    # distance in metres, triangle budget
+    'Drystone': (37, 292), 'Boundary wall': (42, 834),
+    'High shelf': (44, 582), 'Blue schist': (41, 640), 'Bramble': (24, 1780),
+    'Cottage': (61, 4600), 'Open house': (59, 5150), 'Translator': (64, 5620)
 }
 data = bytearray()
 meshes = {}
@@ -96,7 +112,13 @@ def footprint(key, mesh, coords):
     # Trace the uneven silhouettes once, at 5 cm height resolution, using
     # the existing footprint grid. Flat low pieces use mesh bounds instead.
     if key in ('Scout tent','Torn shelter','Broken wagon','Campfire','Well',
-               'Watch bell','Hurdle','Wool hurdles','Hay cart','Thorn fence','Hayrick'):
+               'Watch bell','Hurdle','Wool hurdles','Hay cart','Thorn fence','Hayrick',
+               'Split rail','Drystone','Garden gate','Log pile','Nurse log','Moss slab',
+               'River stones','Sun shelf','Split slate','Stock trough','Empty coffer','Chopping block',
+               'Washer rail','Skid log','Saw block','Marl','Fallen cart','Riven slate','High shelf','Windthrow','Shield and pack','Pump trough',
+               'Rail stop','Alder flume','Blast face','Blue schist','Wolf oak','Ore headframe','Lost hour',
+               'Charcoal kiln','Charcoal basket','Cleaved billets','Bakeboard','Chart desk','Watch glass',
+               'Boundary wall','Lane stile','Rook ward','Writing bench','Cider stall','Kiln jars'):
         tops = np.zeros_like(solid, dtype=np.uint8)
         start = float(coords[:,1].max())+.15
         for j,i in zip(*np.nonzero(solid)):
@@ -104,9 +126,12 @@ def footprint(key, mesh, coords):
             hit = tree.ray_cast(ray, (0,-1,0))[0]
             if hit is not None:
                 tops[j,i] = int(max(0,min(255,np.ceil(hit.y*20))))
-        # Keep a small margin around thin posts and tent ropes.
+        # At a fence, use the same boot radius for support and for the
+        # solid slice. A short ray fringe is sufficient at tent ropes.
+        radius = 1 if key in ('Scout tent','Torn shelter','Broken wagon','Campfire','Well','Watch bell') else 3
         crown = np.maximum.reduce([np.roll(tops,(j,i),axis=(0,1))
-                                   for j in range(-1,2) for i in range(-1,2)])
+                                   for j in range(-radius,radius+1) for i in range(-radius,radius+1)
+                                   if radius == 1 or i*i+j*j <= radius*radius])
         colliders[key].append(b64encode(crown.tobytes()).decode())
 
 
@@ -141,9 +166,13 @@ def pack(key, mesh, detail=True):
         mat = add_block(np.array(kinds, dtype='u1')[fetch(triangles,'material_index',1,np.int32)])
     meshes[key] = dict(n=len(points), t=len(triangles), lo=list(lo), width=list(width),
                        p=p, f=f, c=c, uniform=uniform, uv=uv, mat=mat)
+    if key in VILLAGE_LODS:
+        distance, budget = VILLAGE_LODS[key]
+        meshes[key]['range'] = distance
+        reduced(key, mesh, retain=True, levels=[('~', budget)])
 
 
-def reduced(key, mesh, retain=False):
+def reduced(key, mesh, retain=False, levels=None):
     """Remove small detached leaf tips before simplifying the larger crowns."""
     bm = bmesh.new()
     bm.from_mesh(mesh)
@@ -170,13 +199,13 @@ def reduced(key, mesh, retain=False):
     decimate = model.modifiers.new('Silhouette','DECIMATE')
     temp.calc_loop_triangles()
     initial = len(temp.loop_triangles)
-    for mark, budget in [('~',1150),('^',194)]:
+    for mark, budget in levels or [('~',1150),('^',194)]:
         if mesh.name.endswith('boulder') and mark == '~':
             continue
         decimate.ratio = min(1.,budget/max(1,initial))
         target = model.evaluated_get(bpy.context.evaluated_depsgraph_get())
         simplified = target.to_mesh()
-        pack(mark + key, simplified, False)
+        pack(mark + key, simplified, key in VILLAGE_LODS and key != 'Bramble')
         target.to_mesh_clear()
     bpy.data.objects.remove(model, do_unlink=True)
     bpy.data.meshes.remove(temp)
@@ -282,7 +311,31 @@ def pasture_models(source, walks):
         pack(key, mesh)
         if key in trees:
             reduced(key, simplified.get(key,mesh), retain=key in simplified)
+    def gallery(name, expected, canopies):
+        path = source.with_name(name + '.blend')
+        with bpy.data.libraries.load(str(path), link=False) as (library, loaded):
+            loaded.objects = sorted(library.objects)
+        pieces = []
+        for obj in loaded.objects:
+            if obj.type != 'MESH' or obj.get('kit') != name:
+                continue
+            key = obj.name.split('.')[0]
+            assert key not in meshes, key
+            pack(key, obj.data)
+            pieces.append(key)
+            if key in canopies:
+                trees[key] = canopies[key]
+                reduced(key, obj.data)
+        assert len(pieces) == expected, (name, len(pieces))
+        return sha256(path.read_bytes()).hexdigest(), pieces
+
+    brook, brook_pieces = gallery('Hollowbrook', 69, {
+        'Barked alder':.206, 'Late pear':1.074, 'Cliff pine':.581, 'Scarp yew':.583})
+    bramble, bramble_pieces = gallery('Bramble', 25, {'Crest oak':1.427, 'Briar apple':.506})
+    garth, garth_pieces = gallery('Garth', 25, {'Summer lime':1.636})
     return dict(pieces=parts, shared=shared, trees=trees, source=sha256(source.read_bytes()).hexdigest(),
+                brook=brook, brookPieces=brook_pieces, bramble=bramble, bramblePieces=bramble_pieces,
+                garth=garth, garthPieces=garth_pieces,
                 walks=sha256(walks.read_bytes()).hexdigest())
 
 

@@ -277,6 +277,484 @@ function makeLand(map,anchors,trails=[]){
       if(Math.abs(dx*c+dz*s)<=b.length*.5+.4&&Math.abs(dz*c-dx*s)<4.71)return b.deck+.16;
     }
   }
-  return {zone,ground,sea,deck,index,road,bank,coast,step,n,water,height};
+  const brook=hollowbrook();
+  brook.lane.fit(map.roads.find(r=>r.name==='Wagon track'));
+  return {zone,ground:brook.refine(ground),sea:(a,b)=>brook.water(a,b)||sea(a,b),
+    deck:(a,b,from)=>brook.deck(a,b,from)??deck(a,b),index,road,bank,coast,step,n,water,height,brook};
+}
+
+// The same little watershed is sampled in the game, trials, map and
+// walking preview. Each knot gives an offset and wetted half-width in metres.
+// The two-metre lattice deliberately matches the player's collision surface.
+function hollowbrook(){
+  const x=-5452.36,z=-3332,heading=-4.5,deckY=65.59;
+  const knots=[[23,5.6,1.3],[18,6.1,2.38],[12.5,4.31,1.91],[9.1,2.9,1.87],
+    [6.8,2.26,3.54],[4.3,.96,2.89],[.3,.03,2.12],[-4,.36,2.23],
+    [-9,1.33,1.91],[-14,-.27,2.74],[-18,-4.58,2.33],[-18.6,-10,1.88],
+    [-20.4,-13.1,1.92],[-25,-15.7,2.65],[-29.12,-19.57,2.094],[-31,-26.91,2.36],
+    [-34.4,-32.8,1.74],[-40.3,-35.6,2.45],[-43.37,-39.42,3.12],
+    [-44,-44.75,5.38],[-48.97,-49.74,7.276],[-54.9,-51,4.61]];
+  const spans=knots.slice(1).map(([a,b,r],i)=>{
+    const [u,v,w]=knots[i],dx=a-u,dz=b-v;
+    return {u,v,w,dx,dz,dr:r-w,q:1/(dx*dx+dz*dz)};
+  });
+  const inReach=(a,b)=>a>x-66&&a<x+52&&b>z-65&&b<z+22;
+  const cap=t=>t<0?0:t>1?1:t;
+  const ease=t=>(t=cap(t),t*t*(3-2*t));
+  function bank(a,b){
+    if(!inReach(a,b))return 1000;
+    const u=a-x,v=b-z;
+    let gap=1e3;
+    for(const p of spans){
+      const dx=u-p.u,dz=v-p.v;
+      if(Math.abs(dx)>20||Math.abs(dz)>20)continue;
+      const t=cap((p.dx*dx+p.dz*dz)*p.q);
+      const h=dx-t*p.dx,k=dz-t*p.dz;
+      gap=Math.min(gap,Math.sqrt(h*h+k*k)-p.w-p.dr*t);
+    }
+    return gap;
+  }
+  function stage(a,b){
+    const u=a-x,v=b-z;
+    const downstream=Math.max(0,-u-.63*v);
+    // A lip above the crossing, a small fall, two shallow riffles,
+    // then a nearly still watering pool in the scoop below the pens.
+    return 65.044+1.54*ease((u-7.23)/1.92)+.839*ease((u-10.4)/14.6)
+      -.46*ease(downstream/14.24)-.294*ease((downstream-8.73)/3.12)
+      -.61*ease((downstream-12.31)/21.59)-.48*ease((downstream-38.26)/2.54)
+      -.873*ease((downstream-37.3)/30.56);
+  }
+  const sin=Math.sin(heading*Math.PI/180),cos=Math.cos(heading*Math.PI/180);
+  // A second crossing to the flowers below the spring. The tops of
+  // the exposed shingle use the same coordinates as the Blender stones.
+  const stones=[[3.026,-1.23,1.07,-23,.097],[3.32,-.292,.974,41,.127],
+    [3.515,.512,.838,78,.083],[3.48,1.439,1.131,-31,.117],[3.749,2.367,.849,41,.065],
+    [4.041,3.271,.98,73,.147]];
+  function deck(a,b,from){
+    if(from!=null&&hoist.near(a,b,5))return highHoist(a,b,from);
+    if(from!=null&&tower.near(a,b,5))return highTower(a,b,from);
+    if(from!=null&&watch.near(a,b,18))return highWatch(a,b,from);
+    if(from!=null&&log.near(a,b,11))return highPath(a,b,from);
+    if(from!=null&&arch.near(a,b,19))return highRace(a,b,from);
+    const dx=a-x,dz=b-z;
+    if(dx>2.31&&dx<4.8&&dz>-2&&dz<4.1){
+      for(const [u,v,k,,h] of stones)if((dx-u)**2+(dz-v)**2<(.581*k)**2)return stage(x+u,z+v)+h;
+    }
+    if(Math.abs(dx)>1.57||Math.abs(dz)>3.2)return;
+    const u=Math.abs(dx*cos-dz*sin),v=Math.abs(dx*sin+dz*cos);
+    if(u<1.173&&v<3.12)return deckY-.088*ease((v-2.5)/.62);
+  }
+  // Carve a traversable bench across the natural 1 in 2 cross-slope.
+  // Keep the rise along the path and feather into the untouched flanks.
+  const ridge={x:-5001.08628,z:-2721.39381,turn:-40.02248};
+  const rc=Math.cos(ridge.turn*Math.PI/180),rs=Math.sin(ridge.turn*Math.PI/180);
+  const onRidge=(a,b)=>Math.abs(a-ridge.x)<56&&Math.abs(b-ridge.z)<56;
+  function saddle(a,b,h){
+    const dx=a-ridge.x,dz=b-ridge.z;
+    const u=dx*rc-dz*rs,v=dx*rs+dz*rc;
+    if(Math.abs(v)>48||u< -26||u>14)return h;
+    const side=u+v*v*(.00416+.0000097*v);
+    const blend=(1-ease((Math.abs(v)-22)/26))*(1-ease((Math.abs(side)-2.94)/10.53));
+    const level=116.546-v*v*(.00655-.00000168*v*v)+side*.047;
+    return h+(level-h)*blend;
+  }
+  // A low crown carries the split marker above the descending lane.
+  // Leave the far tree on a separate, shallower shelf in the meadow.
+  const mark=(a,b)=>Math.abs(a+4900)<33&&Math.abs(b+2957)<32;
+  function pearBank(a,b,h){
+    const u=a+4913.694,v=b+2949.257;
+    const mound=1-ease((Math.hypot(u,v*.931)-1.732)/4.792);
+    const rise=1-ease((Math.hypot(a+4892.992,(b+2961.617)*.831)-4)/12.6);
+    return h+(1.156-.108*u+.054*v)*mound+rise*.629;
+  }
+  // Back the three excavations with the land they were cut into. Keep
+  // their original thresholds level. A low lip holds a shallow pool
+  // under the flume, away from the dry route to the sluice wheel.
+  const ledges=[
+    {x:-5390,z:-2375,h:13.33,skew:1},
+    {x:-4730,z:-2100,h:11.86,skew:-1},
+    {x:-5250,z:-1990,h:9.78,skew:-1}
+  ];
+  const spring=ledges[1],poolY=76.108;
+  function cistern(a,b){
+    const u=a-spring.x,v=b-spring.z;
+    if(u< -24||u> -3||v< -.3||v>15)return 100;
+    const west=(u+11.631)*.82,east=u+7.82;
+    return Math.min(Math.hypot(west,v-6.426)-4.343,
+      Math.hypot(east*.839,v-7.41)-2.892)+.268*Math.cos(.784*u+.524*v);
+  }
+  function apron(a,b){
+    if(b< -2431||b> -1941||a> -4673||a< -5447)return;
+    for(const ledge of ledges)
+      if(Math.abs(a-ledge.x)<54&&b<ledge.z+42&&b>ledge.z-55)return ledge;
+  }
+  function hills(a,b,y){
+    const ledge=apron(a,b);
+    if(!ledge)return y;
+    const u=a-ledge.x,v=b-ledge.z;
+    const face=Math.abs(u),cross=1-ease((face-11)/41);
+    const neck=ease((face-4)/13);
+    const rise=1-ease((v+17-neck*(5.2+1.512*Math.sin(.356*u)))/11.673);
+    const back=1-ease((-v-19)/33);
+    const ledgeTop=ledge.h+1.317*Math.sin(.123*u-.146*v)+.681*Math.sin(.36*u+.098*v);
+    const shoulder=1.916*ease((face-14)/18)*(1-ease((v-2)/16))*(.84+.43*Math.cos(.17*v+u*.181));
+    y+=cross*back*(rise*ledgeTop+shoulder+ledge.skew*.09*u*rise);
+    if(ledge===spring){
+      const d=cistern(a,b);
+      if(d<2.61)y+=(poolY-.626+.831*ease((d+1.263)/2.4)-y)*(1-ease((d-1)/1.61));
+    }
+    return y;
+  }
+  // Rotated working coordinates for surfaces that a player can pass both
+  // over and under. Use the same origin for the survey and the meshes.
+  function frame(x,z,turn){
+    const c=Math.cos(turn*Math.PI/180),s=Math.sin(turn*Math.PI/180);
+    return {x,z,turn,loc:(u,v)=>[x+u*c+v*s,z-u*s+v*c],u:(a,b)=>(a-x)*c-(b-z)*s,v:(a,b)=>(a-x)*s+(b-z)*c,
+      near:(a,b,r)=>Math.abs(a-x)<r&&Math.abs(b-z)<r};
+  }
+  // The crown and the road use one pivot. A column is solid below
+  // the deck except in the two semicircular bores of the aqueduct.
+  const arch=Object.assign(frame(-4943.06094,-2154.98258,-84.682),{
+    y:87.354,walk:6.137,waterY:87.057,
+    stone:{mesh:'Sun arch'},lip:{mesh:'High race'},ladder:{mesh:'Race ladder'}
+  });
+  function basin(u,v){
+    if(u<3||u>19||v< -4||v>19)return 100;
+    return Math.min(Math.hypot((u-8.787)*1.194,(v-4.478)*.714)-3.934,
+      Math.hypot((u-11.582)*.892,(v-8.492)*.934)-3.413,
+      Math.hypot((u-8.411)*1.34,v+.443)-2.456)+.163*Math.sin(.984*u+.427*v);
+  }
+  function waterway(a,b,h){
+    const u=arch.u(a,b),v=arch.v(a,b);
+    // The farm is on the long sunny shoulder beyond the main bore.
+    // The dressed sill, table feet and hearth all take the same datum.
+    if(v< -10){
+      const lawn=Math.hypot((u+3.241)*1.276,v+35.769);
+      const blend=1-ease((lawn-8.961)/15.318);
+      h+=(arch.y+1.673+.03*(v+35.769)*ease((lawn-7.128)/12.832)-h)*blend;
+    }
+    // A natural causeway behind each pier. Keep both uphill paths open
+    // so the ladder is a shortcut and the crown is accessible on foot.
+    const side=u<0?-1:1;
+    const run=side<0?-u-9.14:u-15.133;
+    const curve=v+1.05+side*2.744*Math.sin(run*.197);
+    const head=arch.y+arch.walk;
+    const depth=1-ease((Math.abs(curve)-3.782)/14.66);
+    const abutment=ease((run+4.943)/4.376)*(1-ease((run-3.991)/(side<0?16.29:21.88)));
+    const grade=head-.07+.023*curve+.317*Math.sin(.29*run)*ease(run/3.5);
+    const lane=1-ease((Math.abs(v)-3.811)/8.67);
+    const approach=arch.y+u*.026-.009*v;
+    h+=lane*(1-ease((Math.abs(u)-5.187)/5.977))*(approach-h);
+    h+=depth*abutment*(grade-h);
+    const d=basin(u,v);
+    if(d<3.729){
+      const bed=arch.waterY-.787+.918*ease((d+1.646)/2.431);
+      h+=(bed-h)*(1-ease((d-1.339)/2.39));
+    }
+    return h;
+  }
+  function highRace(a,b,from){
+    const u=arch.u(a,b),v=arch.v(a,b),y=arch.y+arch.walk;
+    if(u< -9.43||u>15.46||v< -1.68||v>1.91||from<y-.512)return;
+    const landing=Math.abs(u-4.565)<.72;
+    if(v>.096){
+      if(landing&&from>y+.391)return y+.693;
+      if(v<1.516&&from>y+.389)return y+.548;
+    }
+    if(v<.29)return y;
+  }
+  function archSide(a,b,eye,feet){
+    const u=arch.u(a,b),v=arch.v(a,b);
+    if(u< -9.625||u>15.674||v< -1.923||v>4.214)return;
+    const view=eye!==undefined;
+    const y=(view?eye:feet??arch.y)-arch.y;
+    if(y>=arch.walk-.476){
+      if(v>-.028&&v<1.83&&y<arch.walk+(Math.abs(u-4.565)<.72?.584:.425))return arch.lip;
+      return;
+    }
+    const pad=view?0:.277;
+    if(Math.abs(u-4.563)<.627+pad&&v>1.427&&v<3.951-.289*Math.max(0,y)+pad)return arch.ladder;
+    if(v>1.674+pad||v< -1.684-pad)return;
+    const d=Math.abs(u),e=Math.abs(u-8.34);
+    const ceiling=d<3.092-pad?1.921+Math.sqrt(3.18**2-d*d):
+      e<2.227-pad?1.746+Math.sqrt(2.32**2-e*e):-Infinity;
+    if(y+(view?.11:1.817)>ceiling)return arch.stone;
+  }
+  const log=Object.assign(frame(-5339.31,-2136.17,100.836),{
+    y:60.681,slope:.069,wood:{mesh:'Pine crossing'},cord:{mesh:'Climbing rope'}
+  });
+  const hewn=v=>log.y-v*log.slope+.026;
+  function cleft(a,b,h){
+    const u=log.u(a,b),v=log.v(a,b);
+    // Sleeper ends bed into each bank. Behind the far end is a small
+    // terrace, with room to turn a mount and another exit on the left.
+    const blend=(1-ease((Math.abs(u)-3.4)/6.7))*(1-ease((Math.abs(v+3.57)-12.3)/6.71));
+    const level=hewn(v)-.106+.024*Math.sin(u*.842);
+    h+=blend*(level-h);
+    const bend=v-u*.219+.374*Math.sin(u*.632);
+    const d=Math.abs(bend+.266*Math.cos(u*.847));
+    const fade=(1-ease((Math.abs(u)-7.62)/14.43))*(1-ease((d-6.47)/1.82));
+    // The cleft runs out at either end. Its steep sides leave a long,
+    // straight walk below the trunk before rising onto the forest floor.
+    const bed=54.214+.051*u+.288*Math.cos(u*.751+v*.39);
+    return h+fade*(bed-h)*(1-ease((d-2.158)/5.426));
+  }
+  function highPath(a,b,from){
+    if(from==null||!log.near(a,b,11))return;
+    const u=log.u(a,b),v=log.v(a,b),top=hewn(v);
+    if(Math.abs(v)<8.932&&Math.abs(u-.082*Math.sin(.53*v))<.842+.012*v&&from>top-.46)return top;
+  }
+  // Bramble Watch is a T. The short head looks out over the gate,
+  // the longer limb rests against the intact wall of the high pier.
+  const watch=Object.assign(frame(-5484.1,-3234.49,136),{
+    y:68.82,walk:5.544,stair:{mesh:'Watch stair'},gallery:{mesh:'Watch trestle'},roof:{mesh:'Watch canopy'}
+  });
+  const stairRise=u=>Math.max(0,Math.min(watch.walk,(u+16.45)*.55));
+  function onWatch(u,v){
+    return u>=-6.2&&u<=3.64&&v>1.828&&v<4.508||Math.abs(u)<1.17&&v> -1.768&&v<1.871;
+  }
+  function highWatch(x,z,from){
+    const u=watch.u(x,z),v=watch.v(x,z);
+    if(u< -16.45||u>3.64||v< -1.768||v>4.508)return;
+    const h=from-watch.y;
+    if(onWatch(u,v)&&h>watch.walk-.46)return watch.y+watch.walk;
+    if(u< -6.2&&v>1.96&&v<4.36){
+      const step=stairRise(u);
+      if(h>step-.67)return watch.y+step;
+    }
+  }
+  function watchSide(x,z,eye,feet){
+    const u=watch.u(x,z),v=watch.v(x,z);
+    if(u< -16.521||u>4||v< -1.996||v>5.071)return;
+    const view=eye!==undefined,h=(view?eye:feet??watch.y)-watch.y;
+    const pad=view?0:.268;
+    if(u< -6.15&&v>1.934-pad&&v<4.391+pad){
+      // A low handrail is solid up to the top rail. Both sides can be
+      // vaulted, including a jump from downhill onto the first steps.
+      const rise=stairRise(u);
+      const side=Math.abs(Math.abs(v-3.18)-1.12)<.116+pad;
+      if(h<rise+(side?.854:view?0:-.64)||feet==null&&!view)return watch.stair;
+    }
+    const above=h-watch.walk;
+    if(above<-.458){
+      if(v>3.516&&v<4.998&&u> -6.747){
+        const half=(h<1.361?.451:.21)+pad;
+        if(Math.abs(v-4.268)<half&&Math.min(Math.abs(u+5.989),Math.abs(u+3.831),
+            Math.abs(u+1.984),Math.abs(u-2.775))<half)return watch.gallery;
+      }
+      if(onWatch(u,v)&&above>(view?-.611:-2.42))return watch.gallery;
+      return;
+    }
+    if(view&&onWatch(u,v)&&above<.094)return watch.gallery;
+    if(u> -6.614&&u< -1.692&&v>1.314&&v<5.048){
+      if(view&&above>2.376&&above<4.63-.824*Math.abs(v-3.16))return watch.roof;
+      if(above<2.786&&Math.abs(Math.abs(v-3.18)-1.126)<.142+pad&&
+        Math.abs(Math.abs(u+4.153)-1.837)<.14+pad)return watch.roof;
+    }
+    if(above>.882)return;
+    const d=.105+pad;
+    if(u> -6.221&&u<3.632&&Math.abs(v-4.327)<d||
+       v>1.931&&v<4.346&&Math.abs(u-3.455)<d||
+       u> -6.26&&u< -4.211&&Math.abs(v-2.015)<d||
+       Math.abs(u)<1.24&&Math.abs(v+1.606)<d)return watch.gallery;
+  }
+  // Timber tower above the south road. The lower bracing is walked
+  // around at ground level. The ladder crosses the eaves at the open bay.
+  const tower=Object.assign(frame(-5130,-3550,-141),{
+    y:66.496,walk:7.867,wood:{mesh:'Southgate watch'}
+  });
+  // Dry Mouth. Coordinates for the timberwork, the ladder and the
+  // gathering socket use the same headframe axes as mouths.py.
+  const hoistScale=1.084;
+  const hoist=Object.assign(frame(ledges[0].x-8.128,ledges[0].z+6.621,16),{
+    scale:hoistScale,y:64.959,walk:6.1385*hoistScale,wood:{mesh:'Ore headframe'}
+  });
+  function highHoist(x,z,from){
+    if(from<hoist.y+hoist.walk-.447)return;
+    const u=Math.abs(hoist.u(x,z))/hoist.scale,v=Math.abs(hoist.v(x,z))/hoist.scale;
+    if(u<2.438&&u>.826&&v<1.606)return hoist.y+hoist.walk;
+  }
+  function hoistSide(x,z,eye,feet){
+    const u=hoist.u(x,z)/hoist.scale,v=hoist.v(x,z)/hoist.scale,r=Math.abs(u),s=Math.abs(v);
+    const view=eye!==undefined,h=((view?eye:feet??hoist.y)-hoist.y)/hoist.scale;
+    const pad=view?.041:.216;
+    if(r>2.772||s>3.061)return;
+    const rail=hoist.wood;
+    // Keep a clear drop zone below the moving load.
+    if(h<2.33&&u*u+(v-.536)**2<(.71+pad)**2)return rail;
+    if(h<5.713){
+      if(Math.abs(u+1.837)<.444+pad&&Math.abs(v-(2.706-.14754*h))<.114+pad)return rail;
+      if(r<2.518&&r>.73&&s<1.632&&h>(view?5.614:4.012))return rail;
+      if(h>1.75&&s<1.58+pad&&Math.abs(r-(1.879-.075*h))<.31+pad)return rail;
+      return;
+    }
+    const above=h-6.1385;
+    if(view&&(above<.03&&s<1.61&&r<2.44||s<2.172&&r<2.437&&
+        above>1.812&&above<3.19-.337*r))return rail;
+    if(above>2.198)return;
+    if(v<-.96+pad&&v>-1.29-pad&&r<1.641+pad)return rail;
+    if(Math.abs(v-1.071)<.237+pad&&Math.abs(u-(u<0?-1.053:1.415))<.241+pad)return rail;
+    if(r<1.175+pad&&s<.518+pad)return rail;
+    if(above<.964&&s<1.52+pad&&(
+        Math.abs(r-2.308)<.106+pad||v>1.319-pad&&u>.911-pad))return rail;
+  }
+  const ladders=[
+    {base:arch,u:4.563,v:3.795,rake:.2885,end:1.08,top:6.83},
+    {base:tower,u:0,v:3.986,rake:.15,end:1.998,top:tower.walk},
+    {base:hoist,u:-1.837*hoistScale,v:2.706*hoistScale,rake:.14754,end:.806*hoistScale,top:hoist.walk}
+  ];
+  for(const l of ladders){
+    const t=l.base.turn*Math.PI/180;
+    l.nx=Math.sin(t);l.nz=Math.cos(t);
+    l.pitch=Math.atan(l.rake);
+    l.at=h=>l.base.loc(l.u,l.v+.382-l.rake*h);
+  }
+  function grip(x,y,z,dx,dz,down=false){
+    for(const l of ladders){
+      const b=l.base;
+      if(!b.near(x,z,10))continue;
+      const h=y-b.y;
+      if(down){
+        // Back onto a ladder deliberately. Running or jumping out through
+        // the opening still drops the Hand clear of it.
+        const v=b.v(x,z)-l.end;
+        if(Math.abs(h-l.top)<.179&&Math.abs(b.u(x,z)-l.u)<.54&&v>.294&&v<.826&&
+            dx*l.nx+dz*l.nz<-.766)return l;
+        continue;
+      }
+      if(h<-.5||h>l.top-1||Math.abs(b.u(x,z)-l.u)>.691||dx*l.nx+dz*l.nz>-.61)continue;
+      const gap=b.v(x,z)-(l.v-l.rake*h);
+      if(gap>-.161&&gap<.752)return l;
+    }
+  }
+  function highTower(x,z,from){
+    if(from>=tower.y+tower.walk-.456&&Math.abs(tower.u(x,z))<2.642&&
+       Math.abs(tower.v(x,z))<2.642)return tower.y+tower.walk;
+  }
+  function towerSide(x,z,eye,feet){
+    const u=Math.abs(tower.u(x,z)),v=tower.v(x,z),d=Math.abs(v),r=Math.max(u,d);
+    const view=eye!==undefined,h=(view?eye:feet??tower.y)-tower.y;
+    if(r>4.913)return;
+    const pad=view?0:.262;
+    if(h<tower.walk-.451){
+      if(u<.608+pad&&Math.abs(v-(3.986-.15*h))<.142+pad)return tower.wood;
+      if(r<2.667&&h>tower.walk-(view?.437:2.256))return tower.wood;
+      // The posts taper inward above the four masonry footings.
+      if(h>1.92&&u<2.246+pad&&d<2.246+pad&&Math.abs(r-(1.797-.033*h))<.251+pad)return tower.wood;
+      return;
+    }
+    const above=h-tower.walk;
+    if(view&&(above<.06&&r<2.663||above>2.612&&above<5.976-.972*r&&r<3.41))return tower.wood;
+    if(above>2.84||r>2.709+pad)return;
+    if(Math.abs(v+2.338)<.086+pad&&u<2.481+pad||
+       Math.abs(u-2.338)<.142+pad&&Math.abs(d-2.338)<.142+pad)return tower.wood;
+    if(above<.946&&Math.abs(r-2.456)<.105+pad&&(v<2.045||u>.711-pad))return tower.wood;
+  }
+  function highSide(a,b,eye,feet){
+    if(hoist.near(a,b,6))return hoistSide(a,b,eye,feet);
+    if(tower.near(a,b,7))return towerSide(a,b,eye,feet);
+    if(watch.near(a,b,18))return watchSide(a,b,eye,feet);
+    if(arch.near(a,b,19))return archSide(a,b,eye,feet);
+    if(!log.near(a,b,11))return;
+    const u=log.u(a,b),v=log.v(a,b);
+    if(Math.abs(v)>8.95||Math.abs(u)>1.47)return;
+    const top=hewn(v),r=.972+.016*v,side=u-.095*Math.sin(.53*v);
+    if(eye!==undefined){
+      if(Math.abs(side)<r&&eye>top-1.383*r&&eye<top+.19)return log.wood;
+      return;
+    }
+    if(feet==null)return;
+    if(Math.abs(v)<7.69&&side>r-.307&&side<r+.208&&feet>top-.72&&feet<top+.91)return log.cord;
+    if(Math.abs(side)<r+.072&&feet<top-.46&&feet>top-1.31*r-1.72)return log.wood;
+  }
+  // A hollow way between two old orchards. Both ends are tangential to
+  // the planned road. Retain the through line on the ten-metre survey,
+  // then cut the soil, retaining walls and running surface at local scale.
+  const lane=frame(-4992.449,-3513.936,-117.7941114);
+  lane.centre=v=>{
+    const lead=.24+.69*ease((v-31.71)/16.34),end=.58-.34*ease((v+28.91)/14);
+    return lead+5.33*ease((45-v)/23.85)-7.546*ease((21.15-v)/22.735)+
+      4.094*ease((-1.585-v)/14.15)-(1.878+.24-end)*ease((-12.565-v)/16.335);
+  };
+  lane.fit=road=>{
+    if(!road||road.detour!=null)return;
+    const points=road.points;
+    const i=points.findIndex(([x,z])=>Math.abs(x+5035.38)<1&&Math.abs(z+3535.53)<1);
+    const j=points.findIndex(([x,z])=>Math.abs(x+4967.14)<1&&Math.abs(z+3499.94)<1);
+    if(i<0||j<=i)return;
+    const old=points.slice(i,j+1),way=[old[0]];
+    const length=list=>list.slice(1).reduce((d,[x,z],k)=>d+Math.hypot(x-list[k][0],z-list[k][1]),0);
+    for(let v=46;v>=-26;v-=2)way.push(lane.loc(lane.centre(v),v));
+    way.push(old.at(-1));
+    road.detour=length(way)-length(old);
+    points.splice(i,j+1-i,...way);
+  };
+  function hollowWay(a,b,h){
+    const u=lane.u(a,b),v=lane.v(a,b),x=u-lane.centre(v);
+    if(v< -34||v>51||Math.abs(x)>39)return h;
+    const g=ease((v+31.7)/22.6)*ease((49.7-v)/21.4);
+    // Stand on the bank and look down on the wheels. A lower lip beside
+    // the stile opens directly onto the crop without a drop back down.
+    const sweeping=ease((Math.abs(x)-2.483)/4.983);
+    const shelf=x<0?1.376+.514*ease((v-1.11)/15.4):.686+.217*Math.sin((v-2)*.104);
+    const fall=1-ease((Math.abs(x)-13.2)/16.1);
+    const crown=66.925-.018*v+3.46*ease((14.61-v)/49.44);
+    const target=crown-.414+sweeping*(.414+shelf);
+    return h+(target-h)*g*fall;
+  }
+  // A level, trampled shelf on the grain road. One frame and one sill
+  // height for all the removable pieces under the awning.
+  const oven=Object.assign(frame(-5357.11875,-3554.37338,-42.555),{y:76.456});
+  const refined=(a,b)=>lane.near(a,b,65)||oven.near(a,b,13)||inReach(a,b)||onRidge(a,b)||mark(a,b)||apron(a,b)||log.near(a,b,28)||arch.near(a,b,63);
+  const fineTile=(a,b)=>Math.abs(a-x)<170&&Math.abs(b-z)<170||
+    Math.abs(a-ridge.x)<164&&Math.abs(b-ridge.z)<164||
+    Math.abs(a+4900)<165&&Math.abs(b+2957)<165||
+    lane.near(a,b,174)||oven.near(a,b,146)||log.near(a,b,157)||arch.near(a,b,194)||ledges.some(p=>Math.abs(a-p.x)<166&&Math.abs(b-p.z)<166);
+  function cut(a,b,h){
+    if(lane.near(a,b,65))return hollowWay(a,b,h);
+    if(oven.near(a,b,13)){
+      const u=Math.abs(oven.u(a,b)+1.426),v=Math.abs(oven.v(a,b)-.179);
+      return h+(oven.y-h)*(1-ease((u-5.156)/4.684))*(1-ease((v-3.61)/3.466));
+    }
+    if(log.near(a,b,28))return cleft(a,b,h);
+    if(arch.near(a,b,63))return waterway(a,b,h);
+    if(mark(a,b))return pearBank(a,b,h);
+    if(!inReach(a,b))return onRidge(a,b)?saddle(a,b,h):hills(a,b,h);
+    const u=a-x,v=b-z;
+    // The iron cut is an open bench in the same hill as the spring.
+    // Leave room to stand below the rope, with a walk-up on either side.
+    if(u>23&&u<49){
+      const blend=ease((u-24.25)/5.8)*(1-ease((u-39.6)/8.5))*(1-ease((Math.abs(v-4.81)-5.8)/6.7));
+      const ledge=69.823+.054*(u-31)+.088*(v-3.634)+2.126*ease((u-34.56)/2.411);
+      h+=(ledge-h)*blend;
+    }
+    const d=bank(a,b);
+    if(d>5.85)return h;
+    const width=.57+.18*Math.cos(u*.642+v*.63)+.104*Math.sin(u*1.1-v*.4);
+    const depth=.315+.167*ease((-d-1)/2)+.368*ease((-d-3.68)/2.84);
+    let bed=stage(a,b)-depth+(.452+depth)*ease((d+1.23)/(1.958+width*.46));
+    // Undercut the lip to keep the 2 m terrain triangles beneath the fall.
+    bed-=.427*(1-ease((Math.abs(u-7.5)-1.28)/1.2))*(1-ease((d+.85)/1.63));
+    const apron=(1-ease((Math.abs(u)-1.9)/2.24))*ease((Math.abs(v)-1.29)/1.48);
+    bed+=(deckY-.112-bed)*apron;
+    return bed+(h-bed)*ease((d-1.15)/4.7);
+  }
+  function water(a,b){
+    if(arch.near(a,b,21))return basin(arch.u(a,b),arch.v(a,b))<1.32?arch.waterY:0;
+    if(!inReach(a,b))return cistern(a,b)<1.07?poolY:0;
+    if(bank(a,b)>1.8)return 0;
+    return stage(a,b);
+  }
+  function refine(ground){
+    const sample=(a,b)=>cut(a,b,ground(a,b));
+    return (a,b)=>{
+      if(!refined(a,b))return ground(a,b);
+      const u=Math.floor(a/2)*2,v=Math.floor(b/2)*2;
+      const i=(a-u)*.5,j=(b-v)*.5;
+      return i+j<=1?sample(u,v)*(1-i-j)+sample(u+2,v)*i+sample(u,v+2)*j:
+        sample(u+2,v+2)*(i+j-1)+sample(u,v+2)*(1-i)+sample(u+2,v)*(1-j);
+    };
+  }
+  return {x,z,heading,deckY,deck,cut,stage,water,bank,inReach,refine,knots,stones,fineTile,cistern,poolY,spring,log,highSide,arch,basin,watch,tower,hoist,ladders,grip,oven,lane};
 }
 if(typeof module!=='undefined')module.exports=Object.assign(makeLand,{hash});

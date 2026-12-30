@@ -9,7 +9,7 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
   const paint=new T.CanvasTexture(sheet),origin=new T.Vector2(1e6,1e6);
   paint.flipY=false;paint.anisotropy=4;
   const eye=new T.Vector2();
-  const feet=Array.from({length:6},()=>new T.Vector3(1e5,1e5,0));
+  const feet=Array.from({length:14},()=>new T.Vector3(1e5,1e5,0));
   const uniforms={
     farmEye:{value:eye},farmSheet:{value:paint},farmCentre:{value:origin},farmGrain:{value:gravel},
     farmTurf:{value:ground},farmShade:{value:shadow},farmShadeAt:{value:centre},
@@ -30,18 +30,47 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
     }
     trail.lineTo(x,z);return trail;
   }
+  // A cart drifts between bends. Both wheels follow the axle, including
+  // where a driver cuts the inside corner. Footpaths have no axle marks.
+  const strokes=new WeakMap();
+  function axle(points){
+    const wheels=[];
+    for(let i=1;i<points.length;i++){
+      const [x,z]=points[i-1],[u,v]=points[i];
+      const d=Math.hypot(u-x,v-z);
+      if(d<.01)continue;
+      const n=Math.ceil(d/2.97);
+      for(let j=0;j<n;j++){
+        const a=x+(u-x)*j/n,b=z+(v-z)*j/n;
+        const w=.103*Math.sin(.53*a+.22*b)+.146*Math.cos(.18*a-.32*b);
+        wheels.push([a+w*(v-z)/d,b-w*(u-x)/d]);
+      }
+    }
+    wheels.push(points.at(-1));return wheels;
+  }
   function mark(road){
     const {points,width}=road;
-    const steps=width<2.6,bed=path(points,0);
+    const steps=width<2.7||points.length<4||width===3.21;
+    if(!strokes.has(road)){
+      const line=axle(points);
+      const gauge=Math.min(.793,width*.216);
+      strokes.set(road,{bed:path(points,0),heel:steps?path(line,.017):null,pair:steps?[]:[path(line,gauge),path(line,-gauge)]});
+    }
+    const {bed,pair,heel}=strokes.get(road);
     ink.strokeStyle='#ff0000';
-    // Four nested washes leave a soft shoulder to grow through. Retain
-    // enough verdure at the centre for the wheel tracks to read.
-    for(const [w,a] of [[1.45,.113],[1.21,.154],[.97,.235],[.73,.27],[.53,steps?.29:.09]]){
+    for(const [w,a] of [[1.38,.074],[1.14,.11],[.96,.205],[.807,.297],[.61,steps?.344:.11]]){
       ink.lineWidth=width*w;ink.globalAlpha=a;ink.stroke(bed);
     }
-    if(!steps)for(const side of [-.815,.815]){
-      const track=path(points,side);
-      for(const [w,a,c] of [[1.21,.14,'#ff0000'],[.82,.18,'#ff0000'],[.5,.18,'#00ff00'],[.24,.61,'#00ff00']]){
+    if(heel){
+      // Warm edges of an old tread interrupted by a thinner cool line
+      // where wet boots have worn through to the compact soil.
+      ink.strokeStyle='#00ff00';
+      for(const [w,a] of [[.961,.11],[.53,.145],[.315,.153]]){
+        ink.lineWidth=Math.min(w,width*.61);ink.globalAlpha=a;ink.stroke(heel);
+      }
+    }
+    for(const track of pair){
+      for(const [w,a,c] of [[1.28,.157,'#ff0000'],[.742,.23,'#ff0000'],[.58,.116,'#00ff00'],[.31,.353,'#00ff00'],[.182,.68,'#00ff00']]){
         ink.lineWidth=w;ink.globalAlpha=a;ink.strokeStyle=c;ink.stroke(track);
       }
     }
@@ -128,7 +157,8 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
           vec2 farmUV=(farmPlace-farmCentre)/192.+.5;
           ${ribbon?`
             float coverage=texture2D(farmSheet,farmUV).a;
-            if(coverage*farmWeight>.52)discard;
+            float fleck=.5+.46*sin(farmPlace.x*3.1+farmPlace.y*1.78)*cos(farmPlace.y*2.821);
+            if(coverage*farmWeight>.11+.76*fleck)discard;
           `:`
             diffuseColor.rgb=pastureBed(diffuseColor.rgb,farmPlace,farmUV,farmWeight);
           `}
@@ -136,10 +166,16 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
     };
     material.needsUpdate=true;
   }
+  // The sheltered side of the hills slowly changes from yellow
+  // stubble to bracken. Share the same boundary with grass and sunlight.
+  function pineShade(x,z){
+    const t=Math.max(0,Math.min(1,(1-Math.hypot((x+5339)/223,(z+2114)/317))/.537));
+    return t*t*(3-2*t);
+  }
   const pigment=`
     uniform sampler2D farmGrain,farmTurf,farmShade;
     uniform vec2 farmShadeAt;
-    uniform vec3 farmFeet[6];
+    uniform vec3 farmFeet[14];
     vec3 farmTile(vec2 q,float offset){
       vec2 uv=1.-abs(fract(q*.5)*2.-1.);
       return textureGrad(farmTurf,vec2(offset,0.)+.0055+uv*.489,dFdx(q)*.489,dFdy(q)*.489).rgb;
@@ -150,21 +186,46 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       float light=.085*p.x+.158*p.y+1.4*sin(.076*p.y-.029*p.x);
       float straw=.50+.27*sin(light)+.16*sin(.071*p.x-.092*p.y)+.07*cos(.37*p.x+.43*p.y);
       vec2 wave=vec2(sin(p.x*.84+p.y*1.32),cos(p.y*.77-p.x*.48));
-      vec2 bend=.109*wave+.39*(a.rg-.50)+.071*(b.gb-.5);
+      // The damp tread stays connected. Its edge pulls round roots
+      // and clods in much shorter, less regular arcs.
+      vec2 roots=vec2(sin(.57*p.x+.74*p.y),sin(.62*p.y-.51*p.x));
+      vec2 bend=.098*wave+.126*roots+.49*(a.rg-.50)+.178*(b.gb-.5);
       vec4 mask=texture2D(farmSheet,st+bend/192.);
       float tuft=clamp(straw+.16*wave.x*wave.y+.81*(a.g-.5),0.,1.);
       // Rough, cool grass at the foot of the slope, sunlit straw above.
       vec3 grass=farmTile(p*mat2(.279,.151,-.151,.279),.5);
-      vec3 green=mix(vec3(.076,.144,.052),vec3(.238,.281,.069),smoothstep(.02,.91,tuft));
+      vec3 green=mix(vec3(.086,.176,.052),vec3(.269,.315,.073),smoothstep(.02,.91,tuft));
       green=mix(green,vec3(.358,.223,.060),mask.b*.82);
       green*=vec3(.70,.71,.76)+grass*vec3(1.38,1.42,1.79)+.42*(b.g-.5);
       vec3 clay=farmTile(p*mat2(.263,-.152,.152,.263),0.);
       float warmth=.5+.24*wave.x*wave.y+.26*sin(p.x*1.7-p.y*.94);
-      vec3 dirt=mix(vec3(.279,.168,.087),vec3(.369,.247,.131),warmth);
-      dirt*=(.62+clay*1.44)*(1.+1.19*(a-.5)+.57*(b-.5));
-      float gravel=.89*(a.r-.5)+.51*(b.r-.5)+.08*(warmth-.5);
-      float worn=smoothstep(.15,.838,mask.r+gravel);
-      dirt*=1.-mask.g*(.17+.29*tuft);
+      vec3 dirt=mix(vec3(.328,.182,.087),vec3(.447,.28,.134),warmth);
+      dirt*=(.61+clay*1.37)*(1.+1.25*(a-.5)+.57*(b-.5));
+      // The road is a warm oval in the sun, with a much cooler damp rut.
+      // Compare both banks of the same imprint towards the afternoon sun.
+      vec2 sun=vec2(.114,.096)/192.;
+      float rut=mask.g;
+      float grade=texture2D(farmSheet,st+sun+bend/192.).g-texture2D(farmSheet,st-sun+bend/192.).g;
+      float dry=.43+.19*sin(p.x*.317+p.y*.53)+.22*cos(p.y*.21-p.x*.176)+.16*wave.y;
+      float wear=smoothstep(.041,.6,rut)*(.41+.62*dry+.26*a.r);
+      dirt*=vec3(1.)-wear*vec3(.335,.405,.42);
+      dirt*=1.-.291*grade+.044*wear*wave.y;
+      float gravel=1.09*(a.r-.5)+.57*(b.r-.5)+.086*wave.x+.073*(warmth-.5);
+      float crown=1.-smoothstep(.021,.321,mask.g);
+      float shoulder=smoothstep(.039,.426,mask.r)*(1.-smoothstep(.69,.975,mask.r));
+      float wash=.176*(tuft-.47)+.087*roots.x+.06*wave.x*roots.y;
+      float road=mask.r+gravel+.081*(dry-.5)+shoulder*wash;
+      float worn=smoothstep(.187,.749,road);
+      // A few strokes of living turf break through between dry ruts.
+      worn*=1.-.44*shoulder*crown*smoothstep(.52,.92,tuft+.67*(grass.g-.24));
+      vec3 clayLight=mix(vec3(.942,.84,.83),vec3(1.195,1.173,1.127),dry);
+      dirt*=clayLight*(1.+.117*(b.r-b.b)+.15*(grass.g-.24));
+      // A scuffed verge, in short overlapping strokes, softens the transition
+      // between the golden clay and the long grass under the hedgerow.
+      green=mix(green,vec3(.252,.222,.079)*(.46+grass*2.35),.52*smoothstep(.08,.47,road));
+      float ridge=1.-smoothstep(.463,1.,length((p+vec2(5339.,2114.))/vec2(223.,317.)));
+      green*=mix(vec3(1.),vec3(.503,.688,.824),ridge);
+      dirt=mix(dirt,dirt*vec3(.654,.812,.976)+vec3(.016,.01,.036)*tuft,ridge);
       vec3 fieldColor=mix(green,dirt,worn);
       vec2 local=(p-farmShadeAt)/128.;
       float shade=(1.-texture2D(farmShade,local+.5).r)*(1.-smoothstep(.28,.48,max(abs(local.x),abs(local.y))));
@@ -173,7 +234,8 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       // Anchor feet on the same triangles that receive the paint. The
       // contact softens and vanishes on a jump. No floating shadow quads.
       if(distance(p,cameraPosition.xz)<33.){
-        for(int i=0;i<6;i++){
+        for(int i=0;i<14;i++){
+          if(farmFeet[i].z==0.)break;
           vec2 d=p-farmFeet[i].xy;
           float d2=dot(d,d);
           if(d2<1.53)fieldColor*=1.-farmFeet[i].z*vec3(.82,.78,.62)*
@@ -182,5 +244,5 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       }
       return mix(base,fieldColor,weight*mask.a);
     }`;
-  return {bind,show,feet,eye};
+  return {bind,show,feet,eye,pineShade};
 }

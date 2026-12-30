@@ -38,6 +38,42 @@ Open [Greenhollow.blend](Greenhollow.blend) in Blender 5.3 and choose **Asset Br
 
 [land.js](../land.js) shapes the hills and building pads. The road paint, grass clearances, collision checks and live minimap use the lane survey. After moving a farm, check the approach on foot in both directions. The [live tests](../../../tests/live-expedition.test.cjs) sample the lanes, barn and patrols and check which camp pieces appear after each quest.
 
+### Reusable road and village sets
+
+Three more Blender galleries can be opened individually in **Asset Browser → Current File**. Their objects use the same metre grid as Greenhollow. In the placement files local +Z faces the arriving player, +X is on their right and Y is up. Blender stores those axes as (x, −z, y). The pivots are at ground level or at the specific mounting point named in the asset description.
+
+| Source | Pieces | Examples |
+| --- | ---: | --- |
+| [Hollowbrook.blend](Hollowbrook.blend) | 69 | Bridge rail, orchard shelter, windpump, working ore skip, wolf oak, kiln and aqueduct |
+| [Bramble.blend](Bramble.blend) | 25 | Stairs, watch roof, oven, chart desk and spyglass |
+| [Garth.blend](Garth.blend) | 25 | Summer lime, stile, street sign, writing desk and cider stall |
+
+Start in [valley.js](valley.js) to pick an existing pivot, or name a sample from the appropriate road in `greenhollowWaypoints`. A `bend` follows that road when it moves. Set its clearance to protect the working area before planting trees. Use `piece` for upright objects, `edge` for slope-following ones and `west.attach` for objects that should move with a building. Numeric layout indices are part of saved edits. Preserve the order of the original pieces.
+
+- [lanes.js](lanes.js) places the two roads leaving the wagon, the watches, the hollow way and the village. [byways.js](byways.js) covers the orchard, the boar runs and the camp approaches.
+- [hollowbank.js](hollowbank.js), [uplands.js](uplands.js) and [waterway.js](waterway.js) stage the cave mouths, the high trail, the cleft and the waterworks. The multi-level surfaces, waterline and local grading are in `hollowbrook()` in [land.js](../land.js). The live and preview builds use that same function.
+- [terrain.js](terrain.js) tests a moving character's feet against the height of the object at the contact point. When adding a jumpable piece, opt in to both a footprint in [export.py](export.py) and the low obstacle list in the terrain code. Check the camera, the top, both approaches and the landing.
+- Place herbs, timber and iron with `herb`, `alder` and `vein`. The latter two keep their stump or slate face when depleted. Use `coffer` for an independent chest and supply an accessible approach. Test with [the live patrols](../live/README.md#playing-and-editing-greenhollow) and all six field layouts.
+
+### Rebuild a roadside set
+
+Use a fresh name for each version. The last argument selects the gallery. Use `garth` or `bramble`, or omit the last argument on all four lines for Hollowbrook. To review a rough study first, use `study` in place of `build` with its own name. Compare silhouettes from the same camera before promoting the model.
+
+```sh
+tool=tools/aldmere/west
+name=street-study-01
+out=local-specs/greenhollow-brook/$name
+blender=("${BLENDER:-/Applications/Blender.app/Contents/MacOS/Blender}" -b --factory-startup --disable-autoexec -t 3 --python-exit-code 1)
+"${blender[@]}" --python "$tool/brook.py" -- build "$name" garth
+"${blender[@]}" "$out/Study.blend" --python "$tool/brook.py" -- icons "$name" garth
+"${blender[@]}" "$out/Study.blend" --python "$tool/brook.py" -- finish "$name" garth
+"${blender[@]}" "$out/Garth.blend" --python "$tool/brook.py" -- verify "$name" garth
+```
+
+[wolf.py](wolf.py) and [redmasks.py](redmasks.py) make the posed galleries and both game distances. Use the same Blender command with `--python "$tool/wolf.py" -- game wolf-01`, `--python "$tool/redmasks.py" -- game masks-01`, `--python "$tool/redmasks.py" -- game village-01 crew` or `--python "$tool/redmasks.py" -- game pens-01 field`. Each writes a new study directory. Check both rig distances and preserve the original joint names, attachment points and rest transforms.
+
+After reviewing any changes, copy only the verified gallery or rig exports into the matching location here. Run the western export against `Western-Route.blend`, rebuild the preview with `node tools/aldmere/build.cjs --west` and [refresh the live game](../live/README.md#rebuild). Include `--herds` in the live build when replacing rigs.
+
 ### Rebuild the Greenhollow gallery
 
 Run [grist.py](grist.py) from the repository root with a fresh study name. Each step reads the previous file and writes to the study folder. The existing kit stays in place.

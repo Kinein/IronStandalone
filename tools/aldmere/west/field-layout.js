@@ -15,7 +15,8 @@ function westernLayout(route){
       }
       throw Error('Field placement beyond '+trail);
     }
-    for(const [id,type,mark,across,turn=0,variant] of rows){
+    for(const [id,type,distance,across,turn=0,variant] of rows){
+      const mark=distance+(!trail&&distance>550?route.detour??0:0);
       const p=at(mark),a=at(mark-2),b=at(mark+2);
       const angle=Math.atan2(b.z-a.z,b.x-a.x);
       sites.push({id,type,x:p.x-Math.sin(angle)*across,z:p.z+Math.cos(angle)*across,

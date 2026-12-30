@@ -105,11 +105,27 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
       }
       if(variety)surface[i]=variety[f];
       if(name==='Southgate watch'&&surface[i]===4&&pos[base+1]>14)surface[i]=10;
+      if(name==='Wayward silk')surface[i]=12;
+      if(name==='Charcoal kiln'){
+        const distance=Math.hypot(pos[base]*.937,pos[base+1]-.49,(pos[base+2]-1.874)*1.218);
+        // Share the heat with the brick reveal and individual charred
+        // logs without the cost of a new scene light at every distance.
+        surface[i]=surface[i]===3?127:13+Math.round(96*Math.max(0,1-distance*.684));
+      }
+      if(name==='Hedgerow'||name==='FarHedgerow'){
+        const t=Math.max(0,Math.min(1,(pos[base+1]-m.lo[1])/m.width[1]));
+        const leaf=rgb[base+1];
+        rgb[base]=.014+.103*t*t+leaf*.23;
+        rgb[base+1]=.055+.153*t*t+leaf*.5;
+        rgb[base+2]=.024+.015*t+leaf*.061;
+      }
       // Cool the shadows at the bottom of each crown. Preserve the warm
       // green of new growth on top and the silver bark of the birches.
       if(pale&&rgb[base]>.231&&rgb[base+2]>rgb[base]*.45&&rgb[base+1]<rgb[base]*1.18){
         surface[i]=8;
-      }else if(tree&&rgb[base+1]>rgb[base]*.87&&rgb[base+2]<rgb[base+1]*(pine?1.13:.77)){
+      }else if(name.endsWith('Late pear')&&pos[base+1]>2.5&&rgb[base]>.52&&rgb[base+1]>rgb[base]*.52&&rgb[base+2]>rgb[base]*.21){
+        surface[i]=11;
+      }else if(tree&&(!name.endsWith('alder')||pos[base+1]>2.2)&&rgb[base+1]>rgb[base]*.87&&rgb[base+2]<rgb[base+1]*(pine?1.13:.77)){
         surface[i]=9;
         const height=(pos[base+1]-m.lo[1])/m.width[1];
         rgb[base]*=farm?.48+.32*height:.39+.46*height;
@@ -223,7 +239,16 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
         coating=finish;
         // The metal fittings and mast stay still. The free edge of the
         // pennant trails the wind, with a much smaller fold at the lacing.
-        if(finish>9.5){
+        if(finish>12.5){
+          float t=seconds*6.37+position.z*7.;
+          if(finish>114.)transformed.y+=.018*sin(t+position.x*9.);
+        }else if(finish>11.5){
+          float t=seconds*3.67-position.x*3.012;
+          float span=smoothstep(1.59,4.27,position.x);
+          transformed.z+=span*(.114*sin(t*.71)-.109*cos(t*.817));
+          transformed.y+=span*(.129*sin(t)+.146*cos(.594*t));
+          coating=5.;
+        }else if(finish>9.5){
           float t=seconds*3.43-position.x*1.98;
           float span=smoothstep(.03,3.86,position.x);
           transformed.z+=span*(.322*sin(t)+.186*sin(t*.71+.31*position.y));
@@ -234,7 +259,12 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
       .replace('#include <opaque_fragment>',`
         float rim=1.-abs(dot(normal,normalize(vViewPosition)));
         float glint=max(0.,dot(normal,normalize(vec3(-.25,.84,.42)+normalize(vViewPosition))));
-        if(coating>.5 && coating<2.5) {
+        if(coating>12.5){
+          float flicker=.973+.119*sin(seconds*11.1)+.143*cos(seconds*6.1+coating*.022);
+          float gain=max(0.,(coating-13.)/96.);
+          if(coating>114.)outgoingLight=diffuseColor.rgb*flicker*2.35;
+          else outgoingLight+=vec3(.967,.136,.013)*gain*gain*gain*flicker;
+        }else if(coating>.5 && coating<2.5) {
           vec3 shine=coating>1.5?vec3(1.,.51,.19):vec3(.71,.81,.94);
           outgoingLight+=shine*(.066*rim+.38*pow(glint,26.));
         } else if(coating>2.5 && coating<3.5) {

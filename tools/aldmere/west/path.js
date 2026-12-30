@@ -145,7 +145,10 @@ function westernPath(map,west){
     return {x:b.x+b.ux*distance,z:b.z+b.uz*distance};
   }
   function next(at){return stops.find(stop=>stop.at>at+2.25);}
-  return {blocks,stops,length,tracks,project,point,next};
+  // Survey distances of older field finds south of the town stay fixed
+  // even when a bend is cut into the northern approach.
+  const detour=map.roads.find(r=>r.name==='Wagon track')?.detour??0;
+  return {blocks,stops,length,tracks,project,point,next,detour};
 }
 
 if(typeof module!=='undefined')module.exports=westernPath;

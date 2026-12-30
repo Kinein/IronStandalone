@@ -12,6 +12,9 @@ async function load(){
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   const packed=await new Response(stream).arrayBuffer();
   art=await westernPaint(T,{capabilities:{getMaxAnisotropy:()=>4}},packed,fieldPaving,fieldCloud);
+  // Both banks of the mill use the same orchard and masonry meshes.
+  // Reuse the far silhouettes already packed for the western road.
+  for(const name of ['Russet','Drystone'])fieldKit.set('Far'+name,art.load('~'+name));
 }
 function geometry(positions,colors,indices){
   const g=new T.BufferGeometry();

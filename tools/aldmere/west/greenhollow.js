@@ -1,7 +1,7 @@
 // The farmsteads are laid out in the coordinate system of the existing
 // quest stops. These are working plots, so keep the mill path, stock gates
 // and harvest lanes open even if the underlying forest seed changes.
-function greenhollow(land,west,country,hash){
+function greenhollow(land,west,country,hash,dress=greenhollowVale){
   const {sites,canopies}=west;
   const plots=[],drives=[],sets=[],trees=[],worn=[];
   const rad=Math.PI/180,deg=180/Math.PI;
@@ -21,9 +21,10 @@ function greenhollow(land,west,country,hash){
     }
     return patch;
   }
-  kit.claimed=function(x,z,margin=0){
+  kit.claimed=function(x,z,margin=0,vale=false){
     const cells=patches.get(key(x,z));
     if(cells)for(const p of cells){
+      if(vale&&!p.vale)continue;
       const dx=x-p.x,dz=z-p.z;
       if(Math.abs(p.c*dx-p.s*dz)<p.w+margin&&Math.abs(p.s*dx+p.c*dz)<p.d+margin)return true;
     }
@@ -43,14 +44,16 @@ function greenhollow(land,west,country,hash){
   }
   function grouping(id){
     const a=typeof id==='string'?sites.get(id):id;
-    const loc=(u,v)=>[a.x+u,a.z+v];
+    const turn=a.turn??0;
+    const loc=(u,v)=>turn?along(a.x,a.z,turn*rad,u,v):[a.x+u,a.z+v];
     return {
-      piece:(m,u,v,...t)=>piece(m,...loc(u,v),...t),
-      reserve:(u,v,...t)=>reserve(...loc(u,v),...t),
+      loc,turn,
+      piece:(m,u,v,yaw=0,...t)=>piece(m,...loc(u,v),turn+yaw,...t),
+      reserve:(u,v,w,d,yaw=0)=>reserve(...loc(u,v),w,d,turn+yaw),
       path:(width,points)=>drives.push({width,points:points.map(p=>loc(...p))}),
-      yard:(u,v,w,d,yaw,strength)=>worn.push({x:a.x+u,z:a.z+v,w,d,yaw,strength}),
-      grove:list=>{for(const [mesh,u,v,turn,k,stretch=1] of list){
-        const p=piece(mesh,...loc(u,v),turn,[k,k*stretch,k],-.08*k);
+      yard:(u,v,w,d,yaw,strength)=>{const [x,z]=loc(u,v);worn.push({x,z,w,d,yaw:yaw+turn,strength});},
+      grove:list=>{for(const [mesh,u,v,angle,k,stretch=1] of list){
+        const p=piece(mesh,...loc(u,v),angle+turn,[k,k*stretch,k],-.08*k);
         trees.push(p);
       }},
       // Step the wall down with the hillside. The hedge is on the field side,
@@ -67,6 +70,9 @@ function greenhollow(land,west,country,hash){
             const p=piece(rail?'Split rail':'Drystone',X,Z,yaw*deg,
               [length/n/(rail?3.79:4.01),.81+.21*k,.89+k*.11],rail?-.04:-.08);
             follow(p);
+            // The course follows the rise *along* the boundary. Across
+            // the bank, stonework and fence posts stand close to plumb.
+            p.pitch=Math.max(-3.2,Math.min(3.2,p.pitch));
             if(hedge&&k>.32){
               const [hx,hz]=along(X,Z,yaw,.12,.87*hedge);
               follow(piece('Hedgerow',hx,hz,yaw*deg,[.89+.31*k,1.08+.36*k,.78],-.061));
@@ -76,16 +82,17 @@ function greenhollow(land,west,country,hash){
       },
       grain:(u,v,w,d,yaw,cut=0)=>{
         const [x,z]=loc(u,v);
+        yaw+=turn;
         const plot=reserve(x,z,w,d,yaw);
         Object.assign(plot,{yaw,cut});plots.push(plot);
       },
-      edge:(mesh,u,v,yaw,k=1)=>follow(piece(mesh,...loc(u,v),yaw,k,-.027)),
+      edge:(mesh,u,v,yaw,k=1,dy=-.027)=>follow(piece(mesh,...loc(u,v),turn+yaw,k,dy)),
       // One flower family per patch. Avoid the even decorative ring of
       // daisies, rocks and ferns previously repeated at every clearing.
       border:(mesh,u,v,n,a,r=1)=>{
         for(let j=0;j<n;j++){
           const f=hash(j+301,u),g=hash(v,j+95),s=r*(.53+.47*hash(j+104,u+v));
-          const [x,z]=along(...loc(u,v),a*rad,((j+f)/n-.5)*n*.76*r,(g-.45)*r);
+          const [x,z]=along(...loc(u,v),(a+turn)*rad,((j+f)/n-.5)*n*.76*r,(g-.45)*r);
           piece(mesh,x,z,360*f,s,-.018);
         }
       }
@@ -104,8 +111,7 @@ function greenhollow(land,west,country,hash){
   gate.path(3.21,[[3,7],[2.25,4.58],[1.84,2.38],[.16,1.82],[-2.25,2.77],[-4.82,2.56]]);
   gate.yard(3.465,6.892,2.67,3.98,-19,.66);
   gate.yard(0,1.96,7.34,4.8,0,.92);gate.yard(-3,-74,9.3,8.1,-13,.94);
-  const tower=gate.piece('Grist mill',-4,-78,-12,1,-.38);
-  kit.mill=tower;
+  kit.mill=gate.piece('Grist mill',-4,-78,-12,1,-.38);
   gate.piece('Hay cart',-10.13,-71.26,36,1.12,-.04);
   gate.piece('Flour sack',-7.7,-73.14,-26);
   gate.piece('Flour sack',-7.17,-73.12,-12);
@@ -166,7 +172,6 @@ function greenhollow(land,west,country,hash){
   gate.edge('Log pile',-21.63,42.59,61,1.04);
   gate.border('Daisies',-17.108,46.94,8,64,1.473);
   gate.edge('Hurdle',-26.52,70.561,65,1.24);
-  gate.edge('Lost basket',-24.76,70.92,83,1.18);
   // The sheepfold and relief camp are the old Hollowbrook map pins. Keep
   // the red barn and the two paddocks, with a way through the middle bay
   // from the rick yard to the cart road. The post sits by the east gate.
@@ -294,7 +299,7 @@ function greenhollow(land,west,country,hash){
   rest.reserve(-49,23,12,6,9);
   rest.reserve(23,-42,21,26);
   rest.reserve(31,-72,34,14,19);
-  rest.grove([['WindOak',33.5,-65.94,15,2.371,1.18],
+  rest.grove([['WindOak',35.588,-76.884,15,2.214,1.242],
     ['HillOak',22.4,-77.12,137,1.645],['WaysideOak',41.16,-83.3,-122,1.97],
     ['River birch',47.917,-67.826,113,1.106],['WaysideOak',54.938,-70.8,53,1.902],
     ['HillOak',51.797,-51.705,-37,1.756],['WindOak',57.349,-34.561,161,2.24,1.16]]);
@@ -379,11 +384,11 @@ function greenhollow(land,west,country,hash){
   scout.grove([
     ['WaysideOak',-6.64,2.27,-45,1.81,1.31],['WindOak',-12.5,-11,110,2.09,1.33],
     ['HillOak',1,-18,8,1.95],['WaysideOak',9.4,5.27,119,1.89,1.27],
-    ['WindOak',15,-8.92,162,1.92,1.26],['HillOak',28.14,-23.32,119,1.86],
+    ['WindOak',18.337,-.113,168,1.658,1.128],['HillOak',36.676,-20.413,97,1.65],
     ['HillOak',5,24.65,-95,1.664],['WaysideOak',-17,15.46,86,2.12],
     ['WindOak',11,-43,-4,2.28],['WaysideOak',24.61,-61,138,1.73],
     ['HillOak',41.47,-42.28,104,1.92],['WindOak',58,-62.41,127,1.93],
-    ['HillOak',54.66,-111.5,24,2.13],['WaysideOak',35.12,-135,143,1.92],
+    ['HillOak',60.03,-102.75,24,1.96],['WaysideOak',35.12,-135,143,1.92],
     ['WindOak',49.54,-89.1,52,1.45]
   ]);
   scout.piece('Breached watch',15.9,-14.49,-44,1.109,-.143);
@@ -433,10 +438,60 @@ function greenhollow(land,west,country,hash){
   orchard.yard(0,-2.36,5.48,4.93,24,.731);
   orchard.yard(10.49,-12.56,6.12,5.64,-22,.931);
 
-  // The captains have shut the wide approach with carts. Break the mirror
-  // symmetry of the old tents with a timber pile and an exposed rock face.
+  // Behind the cider carts two wings protect the captains' table.
   const band=grouping('raiders');
-  band.reserve(-7,1,25,25);
+  band.reserve(-4,1,27,26);
+  // Only the captain has a full tent. The robbers unload their plunder
+  // under the lean-to, sorting the dyers' cloth from the cart's contents.
+  // Leave the middle and the two side approaches free for the fight.
+  const raid=sites.get('raiders');
+  for(const p of raid.items){
+    const u=p.x-raid.x,v=p.z-raid.z;
+    function move(a,b,yaw){
+      const initial={...p};
+      p.x=a+raid.x;p.z=b+raid.z;p.yaw=yaw;
+      west.relocate(p,initial);
+    }
+    if(p.mesh==='Scout tent'){
+      if(u>4)p.covered=true;
+      else if(u< -4)move(-8.66,-3.092,51);
+      else move(1.295,-8.126,-14);
+    }
+    if(p.mesh==='Lantern'){
+      if(u>0)move(5.762,-.244,-81);
+      else if(v< -5)move(-1.874,-6.894,-9);
+      else move(-9.882,.116,61);
+    }
+    if(u>0&&p.mesh==='Packing crate')move(u+5.02,v-4.418,p.yaw-27);
+    if(u>0&&p.mesh==='Supply barrel')move(9.417,-2.324,16);
+    if(u>0&&p.mesh==='Flour sack')move(2.518+u,v-.563,p.yaw+33);
+    if(u>7&&p.mesh==='Split rail')p.covered=true;
+  }
+  band.piece('Log shelter',8.568,.209,-81,1.057,-.084);
+  band.edge('CiderCart',12.889,3.184,146,1.014);
+  band.edge('Windfalls',12.178,4.809,81,1.17);
+  band.edge('Broken basket',11.832,4.211,-74,1.094);
+  band.edge('Rope coil',6.247,1.67,-48,.89);
+  band.edge('Shield and pack',-7.062,.422,-35,.973);
+  band.piece('Trail colour',-6.341,-1.272,36,.957);
+  band.edge('Supper place',-1.226,-.538,31,1.136);
+  band.edge('Jug',-1.132,.083,-59,1.043);
+  band.edge('Worn sill',-1.128,-5.431,13,.939);
+  band.wall([[10.665,8.438],[17.398,7.521],[19.631,1.493]],1,true);
+  band.wall([[-7.416,-11.737],[-3.296,-12.294],[4.353,-12.975],[8.778,-10.711]],1,true);
+  band.grove([['Scarp yew',-12.543,-7.271,184,.844],['River birch',-15.612,4.673,-115,1.312],
+    ['Cliff pine',-8.949,-13.751,-28,1.218],['Cliff pine',-12.621,-15.253,84,.951],
+    ['HillOak',5.947,-14.16,-46,2.276],['WindOak',18.193,-3.251,-113,1.741],
+    ['River birch',15.284,-.658,58,1.281],['River birch',13.613,9.341,-27,1.382]]);
+  band.edge('Nurse log',-11.79,7.381,41,1.119);
+  band.edge('Marl',-8.427,-9.116,37,[1.494,.988,1.662]);
+  band.edge('Marl',-13.961,-5.019,64,[1.731,.759,1.218]);
+  band.edge('Brake',-11.324,-.581,13,1.12);
+  band.edge('Brake',-5.826,5.981,63,1.137);
+  band.path(1.961,[[.146,8.317],[.349,4.297],[-.278,1.124],[-.881,.327]]);
+  band.path(1.49,[[.937,2.564],[3.342,2.311],[5.41,.917],[6.518,.378]]);
+  band.yard(7.843,1.491,5.821,3.116,-2,.722);
+  band.yard(-6.145,-1.132,3.473,3.912,31,.683);
   band.edge('Sun shelf',-14.617,-10.421,7,2.471);
   band.edge('Lichen tor',-17.64,-3.34,51,1.418);
   band.edge('Moss slab',-13.25,-2.41,126,1.6);
@@ -471,8 +526,8 @@ function greenhollow(land,west,country,hash){
   gate.grove([['WaysideOak',24.37,26.341,-12,1.836,1.18],['WindOak',38.236,36.73,108,1.966],
     ['HillOak',62.333,3.456,135,2.095],['HillOak',92.54,60.227,-23,1.796],
     ['WaysideOak',135.477,48.084,69,2.344],['WindOak',163.4,96.985,163,1.781],
-    ['HillOak',183.24,102.91,52,1.541],['WindOak',205.217,70.59,111,1.966],
-    ['WaysideOak',224.455,65.409,-19,1.769],['HillOak',244.834,97.779,-103,2.031],
+    ['HillOak',183.24,102.91,52,1.541],['WindOak',200.219,84.63,111,1.691],
+    ['WaysideOak',228.453,57.911,-19,1.533],['HillOak',244.834,97.779,-103,2.031],
     ['WindOak',306.33,46.95,133,2.36],['HillOak',340.72,89.447,74,1.545],
     ['WaysideOak',372.48,51.85,134,2.12],['HillOak',395.419,73.64,-11,2.178]]);
   gate.edge('Sun shelf',183.14,63.26,73,2.311);
@@ -507,9 +562,10 @@ function greenhollow(land,west,country,hash){
 
   // At Southgate the grain fields stop. The watch sits against the drop
   // with an unobstructed view of the road coming in from the orchard.
-  const watch=grouping({x:-5130,z:-3550});
+  const tower=land.brook.tower;
+  const watch=grouping({x:tower.x,z:tower.z});
   watch.reserve(2,1,25,14);
-  watch.piece('Southgate watch',0,0,-141,1,-.114);
+  grouping(tower).piece('Southgate watch',0,0).y=tower.y;
   watch.piece('Lantern',2.642,-4.313,-133,1.098);
   watch.path(2.414,[[-12.28,-11.35],[-9.874,-9.285],[-8.567,-6.899],
     [-6.136,-5.22],[-4.53,-5.11],[-3.059,-4.666]]);
@@ -529,7 +585,7 @@ function greenhollow(land,west,country,hash){
   bank(watch,4.143,2.321,23,5.932,2.311,1.194,'Thistle');
   watch.grove([['Cypress',-9.663,5.442,23,1.12,1.573],
     ['Cypress',-12.217,4.64,-66,.926,1.193],['WindOak',16.798,6.651,171,1.657,1.137],
-    ['WaysideOak',-31.623,6.191,121,1.614],['River birch',-33.451,2.674,15,1.049]]);
+    ['WaysideOak',-31.623,6.191,121,1.614],['River birch',-35.443,9.78,15,1.049]]);
   bank(watch,-8.368,-1.654,34,4.681,2.273,1.427,'Foxglove');
   bank(watch,7.991,-6.633,-8,7.553,1.688,1.47,'Daisy');
   bank(watch,2.466,-4.447,-134,2.371,1.511,.847,'Poppy');
@@ -548,10 +604,10 @@ function greenhollow(land,west,country,hash){
   town.reserve(-91,-51,38,37,-17);
   town.reserve(0,0,23,22);
   town.grove([['WindOak',-24.17,-1,167,2.09,1.09],['WaysideOak',-26.75,-23.21,-47,1.896,1.144],
-    ['HillOak',-46.12,-14.231,88,1.734],['WaysideOak',-64.56,-46.92,-32,1.836,1.13],
-    ['WindOak',-87.38,-33.276,84,1.878],['HillOak',-14.35,20.04,-116,1.672],
+    ['HillOak',-46.12,-14.231,88,1.734],
+    ['HillOak',-14.35,20.04,-116,1.672],
     ['HillOak',-.661,-22.87,-74,1.81]]);
-  town.wall([[-75.83,-32.774],[-59.538,-23.6],[-37.81,-12.289],[-30.21,-7.993]],-1);
+  town.wall([[-49.107,-18.308],[-37.81,-12.289],[-30.21,-7.993]],-1);
   town.wall([[-26.511,-5.634],[-24.202,-3.624],[-20.09,-2.36]],0,true);
   town.wall([[-33.83,-22.166],[-24.21,-17.811],[-16.739,-16.338]],1,true);
   town.grain(-57.95,-7.771,15.78,11.71,-23,.118);
@@ -629,8 +685,6 @@ function greenhollow(land,west,country,hash){
   bank(gate,5.69,-11.01,-32,7.94,1.39,1.45,'Daisy');
   bank(gate,-5.51,-5.617,-17,7.3,1.86,1.39,'Thistle');
   bank(gate,-4.75,19.1,29,6.3,2.23,1.23,'Daisy');
-  gate.piece('Bramble',-8.99,3.042,-8,1.24);
-  gate.piece('Bramble',9.83,-.784,-112,.974);
   gate.piece('Thistle',-7.92,-.081,17,1.37);
   gate.piece('Thistle',9.32,2.98,7,1.36);
   gate.piece('Basket',-4.178,1.283,86,.88);
@@ -697,6 +751,8 @@ function greenhollow(land,west,country,hash){
   bank(town,10.514,10.325,-7,7.49,1.85,1.31,'Poppy');
   bank(town,6.775,1.463,-26,3.411,1.726,.833,'Thistle');
 
+  dress({land,west,country,kit,grouping,piece,follow,bank,along,hash});
+
   // Story dressing only follows completed actions in the family save.
   // Never start a timer or create a second source of quest truth. The
   // editor shows the untouched camp and the wash line in the village.
@@ -712,8 +768,13 @@ function greenhollow(land,west,country,hash){
   const milestones=[
     ['pennant',flag,false],['orders',newFlag,true],['supper',patch,true],
     ['supper',meal,true],['supper',bowl,true],['delivered',pouch,true],
-    ['family',wash,true],['family',colours,true]
+    ['family',wash,true],['family',kit.linen,true],['family',colours,true],['thorn',kit.strand,false]
   ];
+  if(kit.shop){
+    const {rag,spill,pages,cups,honey}=kit.shop;
+    for(const p of [rag,spill,...pages])milestones.push(['family',p,false]);
+    for(const p of [cups,honey])milestones.push(['family',p,true]);
+  }
   kit.reflect=function(done){
     let changed=false;
     for(const [key,p,after] of milestones){
@@ -738,7 +799,9 @@ function greenhollow(land,west,country,hash){
       const r=hash(Math.floor(x*23),Math.floor(z*9));
       if(mesh==='Mossy boulder'||mesh==='Tuft'||mesh==='Fern'||mesh==='Daisies'||mesh==='Rose campion'){
         const keep=feature.has(id)?(id==='greenhollow'?.12:.027):.32;
-        if(r>keep||Math.hypot(x-p.x,z-p.z)<4.88)item.covered=true;
+        // Keep the cart ruts between the yard fence and the writing bench bare.
+        const wagonway=id==='greenhollow'&&x<p.x-3&&x>p.x-13&&z<p.z-2.85&&z>p.z-8;
+        if(wagonway||r>keep||Math.hypot(x-p.x,z-p.z)<4.88)item.covered=true;
       }
       if(mesh==='Paving'&&id==='wagon')item.covered=true;
       if(mesh==='Road stone'&&id==='greenhollow'&&r>.32)item.covered=true;
@@ -752,6 +815,20 @@ function greenhollow(land,west,country,hash){
   for(const p of country.plants){
     const {x,z,mesh}=p;
     const here=isHere(x,z);
+    if(!p.station&&kit.insideVale(x,z,canopies.has(mesh)?2.63:.21))continue;
+    if(!here&&!p.station&&!p.shrub&&z< -1770&&z> -2440&&x> -5562&&x< -5116&&canopies.has(mesh)){
+      // The south slope rises out of the orchards. Let the drier shoulders
+      // grow firs and leave sheltered pockets of the original hardwoods.
+      const grade=Math.hypot((x+5339)/223,(z+2114)/317);
+      const h=hash(x|0,z|0),sun=Math.sin(x*.074+z*.037)+Math.sin(z*.091);
+      if(grade<1&&h<(1.04-.173*sun)*Math.min(.94,2.4-2.37*grade)&&
+        country.verge(x,z)>4.4&&land.zone(x,z)?.id==='greenhollow'){
+        const family=hash(Math.floor(x/28),Math.floor(z/21))+.258*(h-.52);
+        p.mesh=family<.127?'Bent pine':family<.403?'Cedar':family<.664?'Terrace cedar':'Cliff pine';
+        const k=(p.mesh==='Terrace cedar'?.82:p.mesh==='Cedar'?1.245:1.021)*(.976+hash(x,z)*.537+.185*(1-grade));
+        p.size=[k,k*(1.021+.153*h),k];p.y=ground(x,z)-.098*k;
+      }
+    }
     if(!here||p.station){keep.push(p);continue;}
     if(z< -3706&&z> -3810&&x> -5510+.27*(z+3706)&&x< -5493-.145*(z+3706))continue;
     if(kit.claimed(x,z,canopies.has(mesh)?2.87:.32))continue;
@@ -808,20 +885,128 @@ function greenhollow(land,west,country,hash){
     name:r.name,points:tread(r),width:r.width||2*country.width(r)
   })).concat(drives);
 
+  // Remnants of earlier paving, on the outside of bends and where the
+  // road goes soft. Distances are measured along each individual lane.
+  // Leave stretches of unbroken clay between patches of hard standing.
+  function shoulder(name,works,blooms){
+    const road=kit.lanes.find(r=>r.name===name);
+    const line=road.points;
+    function reach(mark,offset){
+      for(let i=1;i<line.length;i++){
+        const [x,z]=line[i-1],[u,v]=line[i];
+        const d=Math.hypot(u-x,v-z);
+        if(d<.003)continue;
+        if(mark>d){mark-=d;continue;}
+        const a=Math.atan2(z-v,u-x);
+        return [...along(x,z,a,mark,offset),a*deg];
+      }
+    }
+    for(const [mark,side,count] of works){
+      const spread=count>5?1.31:.864;
+      const apron=road.width*(road.width<2.6?.391:.343);
+      for(let i=0;i<count;i++){
+        const h=hash(i+412,mark),k=hash(81-mark,i);
+        const s=(.179+.316*k)*(road.width<2.6?.754:1)*(i===0?1.45:1);
+        const r=i===0?0:Math.sqrt(i/count),angle=i*2.39+mark*3.11;
+        const step=mark+Math.cos(angle)*r*spread;
+        const near=side*(apron+Math.sin(angle)*r*.687+.13*h);
+        const [x,z,a]=reach(step,near);
+        const item=follow(piece(h>.818?'Paving':'Wheelstone',x,z,a-32+123*k,
+          [s,.46+.33*k,s*(.727+.389*h)],-.006+.007*k));
+        item.station=false;
+        if(i===1||h>.888){
+          const [u,v]=reach(step+.174,near-side*.293);
+          const chips=follow(piece('Rock chips',u,v,a+62*h,.277+k*.236,-.007));
+          chips.station=false;
+        }
+
+      }
+    }
+    for(const [mark,offset,colour,n,stretch] of blooms){
+      const [x,z,a]=reach(mark+stretch*.53,offset*1.35);
+      const verge=grouping({x,z});
+      bank(verge,0,0,-a,stretch,.81+n*.042,.931,colour);
+      if(stretch>4.21){
+        bank(verge,...along(0,0,a*rad,-stretch*.46,-.317*offset),12-a,stretch*.49,1.57,.82,colour);
+        bank(verge,...along(0,0,a*rad,stretch*.68,.318*offset),-a,stretch*.32,1.24,.96,null);
+      }
+    }
+  }
+  shoulder('Wagon track',[[9,1,5],[14,-1,3],[28,-1,6],[62,1,3],[95,-1,3],[100,1,6],
+    [109,-1,9],[130,-1,4],[178,1,6],[224,-1,4],[239,1,6],[248,1,2],[301,-1,8],
+    [373,1,7],[385,-1,5],[437,-1,3],[490,1,3],[568,-1,6],[579,1,4],[586,-1,4]],
+    [[7,2.38,'Poppy',9,2.91],[34,-3.18,'Daisy',17,7.23],[59,3.126,'Poppy',26,8.52],
+     [89,-2.61,'Poppy',15,4.7],[104,-2.84,'Poppy',27,7.91],[114,-3.51,'Foxglove',7,2.1],
+     [124,2.66,'Daisy',23,6.45],[186,2.78,'Thistle',11,4.7],[259,-3.6,'Foxglove',11,5.08],
+     [308,3.3,'Daisy',17,4.74],[389,-2.95,'Poppy',26,7.35],[483,3.52,'Daisy',21,5.62],
+     [533,-3.17,'Thistle',12,3.1],[566,2.814,'Poppy',18,4.389]]);
+  shoulder('Scout trail',[[12,1,4],[24,-1,4],[123,1,5],[158,-1,9],[165,1,3],
+    [201,-1,6],[228,-1,2],[239,1,6],[296,-1,3],[303,1,6],[327,1,4],[393,-1,7],[416,1,3]],
+    [[28,2.24,'Poppy',13,3.4],[36,2.75,'Daisy',15,4.6],[136,-2.2,'Foxglove',7,2.94],
+     [161,1.95,'Poppy',11,3.28],[209,-2.129,'Daisy',14,3.12],[267,1.834,'Daisy',16,4.117],
+     [344,-1.77,'WoodSorrel',19,3.461],[385,1.759,'Thistle',9,2.84]]);
+
+  shoulder('Boar run',[[13,1,6],[32,-1,7],[37,1,3],[87,-1,6],[94,-1,3],[131,1,7],
+    [199,1,4],[207,-1,3],[242,1,7],[245,1,2],[259,-1,4],[339,1,5],[401,-1,2],[414,1,5]],
+    [[55,-1.47,'Daisy',14,3.8],[107,1.77,'WoodSorrel',24,5.9],[153,-1.59,'Poppy',11,4.2],
+     [158,-1.927,'Poppy',9,2.52],[224,1.791,'Thistle',7,3.81],[326,1.531,'Daisy',19,6.42]]);
+  shoulder('Camp path',[[21,1,4],[61,-1,6],[73,-1,2],[140,-1,7],[151,1,3],[154,1,6],
+    [181,-1,4],[196,1,5],[222,1,4],[273,-1,7],[328,-1,4],[373,1,2]],
+    [[32,1.674,'Daisy',19,6.836],[85,-1.692,'WoodSorrel',21,4.782],[147,1.892,'Thistle',14,2.611],
+     [201,-1.899,'Foxglove',9,3.87],[225,-1.863,'Foxglove',21,4.672],[276,1.729,'Poppy',23,6.918]]);
+  shoulder('Orchard path',[[37,-1,4],[76,1,8],[127,1,5],[134,1,4],[169,-1,5],[202,-1,7],
+    [261,-1,7],[267,1,2],[342,-1,3],[356,1,6],[398,1,4],[439,-1,8],[449,-1,7],
+    [457,1,3],[501,-1,6],[527,1,3],[541,-1,5],[619,1,5],[663,-1,6],[679,1,7]],
+    [[71,-1.472,'Poppy',9,3.147],[112,1.967,'Daisy',13,4.92],[159,-2.14,'Daisy',16,5.183],
+     [291,-2.137,'Thistle',9,3.813],[375,-1.651,'Foxglove',16,6.811],
+     [435,1.517,'Heartsease',8,3.773],[451,-1.43,'Heartsease',14,4.283],
+     [537,1.713,'Daisy',13,3.925],[633,-1.395,'Heartsease',12,3.211]]);
+
   // Exclude the grass from the new wheel tracks. The roadside sampler
   // already covers the unchanged roads beyond the fork.
-  const links=[];
+  const links=new Map();
+  function store(x,z,w,d,p){
+    for(let i=Math.floor((x-w)/24);i<=Math.floor((x+w)/24);i++)
+      for(let j=Math.floor((z-d)/24);j<=Math.floor((z+d)/24);j++){
+        const cell=i+j*4096;
+        if(!links.has(cell))links.set(cell,[]);
+        links.get(cell).push(p);
+      }
+  }
   const wagon=kit.lanes.find(r=>r.name==='Wagon track');
   const linksToPaint=drives.concat({width:wagon.width,points:wagon.points.slice(0,4)});
   for(const {points,width} of linksToPaint)for(let i=1;i<points.length;i++){
     const [x,z]=points[i-1],[a,b]=points[i],dx=a-x,dz=b-z;
-    links.push({x,z,dx,dz,bx:(x+a)/2,bz:(z+b)/2,d2:dx*dx+dz*dz,w:width*.56});
+    if(dx*dx+dz*dz<.0001)continue;
+    store((x+a)/2,(z+b)/2,Math.abs(dx)/2+9,Math.abs(dz)/2+9,{x,z,dx,dz,d2:dx*dx+dz*dz,w:width*.56});
+  }
+  for(const {x,z,w,d,yaw,strength} of worn){
+    if(strength<.5||!kit.insideVale(x,z,0))continue;
+    const r=Math.max(w,d);
+    store(x,z,r,r,{x,z,w,d,c:Math.cos(yaw*rad),s:Math.sin(yaw*rad)});
+  }
+  // Floorboards and threshold stones keep the meadow outside buildings.
+  // Use local boxes so this travels with a cottage at any orientation.
+  const swept=new Map([['Open house',[3.65,3.187]],['Translator',[3.65,3.187]],
+    ['Cottage',[3.65,3.187]],['Grist mill',[3.864,3.427]],['Charcoal kiln',[2.023,2.067]],
+    ['Oven shelter',[1.664,1.731]],['Sheaf oven',[1.67,1.593]],['Cider stall',[1.852,.928]],
+    ['Log shelter',[2.132,1.696]],['Ash awning',[1.225,1.139]],['Bee house',[1.316,.818]]]);
+  for(const p of west.placed.concat(sets)){
+    const size=swept.get(p.mesh);
+    if(!size)continue;
+    const {x,z,yaw}=p,w=size[0]*p.size[0],d=size[1]*p.size[2],r=Math.hypot(w,d);
+    store(x,z,r,r,{x,z,w,d,c:Math.cos(yaw*rad),s:Math.sin(yaw*rad),box:true});
   }
   kit.track=(x,z)=>{
     let gap=99;
-    for(const p of links){
-      if(Math.abs(x-p.bx)>18||Math.abs(z-p.bz)>18)continue;
+    const paths=links.get(key(x,z));
+    if(paths)for(const p of paths){
       const u=x-p.x,v=z-p.z;
+      if(p.d){
+        const a=(u*p.c-v*p.s)/p.w,b=(u*p.s+v*p.c)/p.d;
+        if(p.box?Math.abs(a)<1&&Math.abs(b)<1:a*a+b*b<.64)return -1;
+        continue;
+      }
       const t=Math.max(0,Math.min(1,(u*p.dx+v*p.dz)/p.d2));
       gap=Math.min(gap,Math.sqrt((u-t*p.dx)**2+(v-t*p.dz)**2)-p.w);
     }
@@ -871,7 +1056,7 @@ function greenhollow(land,west,country,hash){
       if(v< -3706&&u> -5510+.27*(v+3706)&&u< -5493-.145*(v+3706))continue;
       if(!isHere(u,v)||!west.inWest(u,v)||land.bank[land.index(u,v)]<8||
         country.verge(u,v)<4.4||country.clearing(u,v,32)<29)continue;
-      if(kit.track(u,v)<5||plots.some(p=>Math.abs(p.x-u)<p.w&&Math.abs(p.z-v)<p.d))continue;
+      if(kit.track(u,v)<5||kit.insideVale(u,v,2.65)||plots.some(p=>Math.abs(p.x-u)<p.w&&Math.abs(p.z-v)<p.d))continue;
       const species=hash(seed,719),h=hash(seed,83);
       const k=(1.34+.87*h+.59*(1-r))*(r>.88?.79:1);
       const variety=v< -3670&&u< -5511&&species<.26?'WindOak':
@@ -897,4 +1082,4 @@ function greenhollow(land,west,country,hash){
   country.pasture=kit;
   return kit;
 }
-if(typeof module!=='undefined')module.exports=greenhollow;
+if(typeof module!=='undefined')module.exports=(...args)=>greenhollow(...args,require('./valley.js'));
