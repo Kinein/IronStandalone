@@ -10,8 +10,8 @@ const page=read("index.html"),preview=read("world.html");
 const source=page.match(/<script type="module">([\s\S]*?)<\/script>/)[1].split("function boot(){")[0];
 const storage=new Map();
 const {Qe,gen,liveLandscape,westernStory,westernObjectives,westernScore,westernEnds,expeditionPlaces,villageSockets,
-  yl,A,ja,gn,hollowWorker,hollowSight,hollowRanges,hollowStock,pastureModels,x0,y0,ju,hollowAnimal,heroLook,expeditionCast,setupFamilyData,migrateContinent,save,fieldPacks,quests,sceneKit}=Function("window","document","localStorage",source+
-  "\nreturn {Qe,gen:new Oo(),yl,A,ja,gn,hollowWorker,hollowSight,hollowRanges,hollowStock,pastureModels,x0,y0,ju,hollowAnimal,heroLook,expeditionCast,liveLandscape,westernStory,westernObjectives,westernScore,westernEnds,expeditionPlaces,villageSockets,setupFamilyData,migrateContinent,fieldPacks,quests,sceneKit:{Group:_t,Mesh:we,BoxGeometry:dn,Material:Yt},save:()=>family};")(
+  yl,A,ja,gn,hollowWorker,hollowSight,hollowRanges,hollowStock,pastureModels,x0,y0,ju,hollowAnimal,heroLook,expeditionCast,setupFamilyData,migrateContinent,save,fieldPacks,quests,gameBalance,aggroRange,sceneKit}=Function("window","document","localStorage",source+
+  "\nreturn {Qe,gen:new Oo(),yl,A,ja,gn,hollowWorker,hollowSight,hollowRanges,hollowStock,pastureModels,x0,y0,ju,hollowAnimal,heroLook,expeditionCast,liveLandscape,westernStory,westernObjectives,westernScore,westernEnds,expeditionPlaces,villageSockets,setupFamilyData,migrateContinent,fieldPacks,quests,gameBalance,aggroRange:ar.prototype.aggroRange,sceneKit:{Group:_t,Mesh:we,BoxGeometry:dn,Material:Yt},save:()=>family};")(
     {addEventListener(){}},{getElementById(){return {hidden:true};}},{getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,v)});
 const payload=page.match(/<script id="western-scenes"[^>]*>([^<]+)/)[1];
 const unpack=encoded=>gunzipSync(Buffer.from(encoded,"base64"));
@@ -124,6 +124,25 @@ test("Greenhollow keeps each roaming soul, stop and path on reachable ground",()
     }
   }
   for(const {key,x,z} of roster)assert.equal(bodies.blocked(x,z)?.mesh,undefined,key);
+});
+
+test("a new Hand can approach the scouts without bringing the wolves from the stile",()=>{
+  const trail=country.pasture.lanes.find(l=>l.name==="Scout trail").points;
+  const roster=new yl({gen}).points;
+  for(const name of ["stray-wolf","rag-ear"]){
+    const wolf=roster.find(p=>p.key==="hollow/"+name+"/0");
+    const reach=aggroRange.call({level:wolf.level,T:gameBalance.enemies[wolf.type]},{level:1});
+    // Allow a scent detour (up to 2.71 m) plus two metres to either
+    // side of the wheel tracks. Following the shield is still a risk.
+    for(const {x,z} of wolf.plan.points){
+      for(let i=1;i<trail.length;i++){
+        const [a,b]=trail[i-1],[u,v]=trail[i],dx=u-a,dz=v-b;
+        const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)));
+        const distance=Math.hypot(x-a-t*dx,z-b-t*dz);
+        assert.ok(distance>reach+2.71+2,name+" on Scout trail near "+a+", "+b);
+      }
+    }
+  }
 });
 
 test("marked alders, harvest sockets and the field chests retain distinct interactions",()=>{

@@ -35293,8 +35293,10 @@ const hollowRanges=(()=>{
   const fold=pasture([-5490,-3445]);
   fold('lost-calf','boar',1,'root',[-23.284,21.663,2.238,101],[-26.744,22.605,6.382],[-25.135,26.114,3.82]);
   fold('hayfield','boar',1,'root',[-28.638,19.662,5.185,23],[-30.712,21.037,1.182],[-29.018,23.118,4.08]);
-  fold('fold-wolf','wolf_young',2,'scent',[-19.113,41.151,2.607,113],[-14.933,39.118,1.173],[-11.228,36.475,3.576,-146],[-15.426,39.726,.271]);
-  fold('west-bramble','wolf_young',2,'scent',[-23.414,38.215,.73,-34],[-24.6,42.889,3.81],[-29.729,43.46,2.513]);
+  // A single wolf noses out toward the low side of the bend, then
+  // retreats. The high side along the sheep fence offers a way around.
+  fold('fold-wolf','wolf_young',2,'scent',[-19.113,45.151,2.607,113],[-15.933,43.118,1.173],[-13.228,42.575,1.576,-146],[-16.426,42.726,.271]);
+  fold('west-bramble','wolf_young',2,'scent',[-26.414,41.215,.73,-34],[-24.6,42.889,3.81],[-29.729,43.46,2.513]);
 
   // Daylight brings two sentries to the turn in the wall. The third is
   // checking where the orders were stowed. Each has a separate pull.
@@ -35519,8 +35521,10 @@ const hollowRanges=(()=>{
   // One route crosses the quiet meadow. A team looking for a fight can
   // follow the discarded shield to the two wolves behind the trees.
   stile('fallow','stag',1,'graze',[-2.84,5.953,3.772,86],[2.248,7.315,.679],[4.697,9.96,5.137],[3.691,6.378,4.028],[-1.204,7.163,3.101]);
-  stile('stray-wolf','wolf_young',2,'scent',[13.571,14.864,4.37,-99],[11.983,12.472,2.593],[11.873,9.377,.618],[14.163,10.368,3.417],[15.831,13.119,2.93]);
-  stile('rag-ear','wolf',2,'scent',[17.55,9.937,6.283,-36],[18.784,5.214,2.913],[17.398,1.438,.721],[16.27,5.773,3.712]);
+  // Leave room even on a detour for scent. Otherwise a wolf can chase a
+  // new arrival all the way to the scout who guards the gate.
+  stile('stray-wolf','wolf_young',2,'scent',[19.671,14.864,4.37,-99],[18.083,12.472,2.593],[17.973,9.377,.618],[20.263,10.368,3.417],[21.931,13.119,2.93]);
+  stile('rag-ear','wolf',2,'scent',[23.65,9.937,6.283,-36],[24.884,5.214,2.913],[23.498,1.438,.721],[22.37,5.773,3.712]);
 
   // Along the broken hedge above the sunken way. A return to the
   // stubble, then a different stride back to the windfalls.
