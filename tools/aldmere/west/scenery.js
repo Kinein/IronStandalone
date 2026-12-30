@@ -53,6 +53,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
   const meadow=westernMeadow(T,land,roadside,art,hash,fields);
   const foliage=westernFoliage(T,art,hash);
   const farms=roadside.pasture;
+  if(farms)art.pasture.survey(land,west);
   const farmTrees=art.meta.pasture.trees;
   const hoist=westernHoist(T,art,outside,farms?.hoist);
   // Turn around the local windshaft, not the gallery origin. Rotating a
@@ -455,7 +456,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
     if(distance<60)groundCover(x,z,add);
     const marks=farms?fields.worn.concat(farms.worn):fields.worn;
     art.shade(x,z,close,force,marks);
-    art.pasture.show(x,z,land,west,roadside,marks,force);
+    art.pasture.show(x,z,farms,marks,force);
     art.imprints.show(fields.nearest(x,z,12));
     for(let i=0;i<pots.length;i++){
       const p=pots[i],plume=vapour.children[i];

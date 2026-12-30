@@ -1,16 +1,32 @@
 // The two renderers use different terrain meshes. Project the same survey
 // on both, so a lane can run across a tile seam and follow the real slope.
-// One metre always occupies the same six pixels of this moving print.
+// Only the close-up tracks and wear need the moving six-pixels-per-metre sheet.
 function westernPasturePaint(T,ground,gravel,shadow,centre){
   const sheet=document.createElement('canvas'),ink=sheet.getContext('2d');
   sheet.width=sheet.height=1152;
-  const region=document.createElement('canvas'),pen=region.getContext('2d');
-  region.width=region.height=48;
+  // Keep the original four-metre coverage samples fixed across Greenhollow.
+  // The empty border keeps the clamped texture clear on the rest of the island.
+  const cell=4,bounds=new T.Vector4(-6500,-4520,2600,3136);
+  const region=document.createElement('canvas');
+  region.width=bounds.z/cell;region.height=bounds.w/cell;
+  const coverage=new T.CanvasTexture(region);
+  coverage.flipY=false;
+  function survey(land,west){
+    const pen=region.getContext('2d'),mask=pen.createImageData(region.width,region.height);
+    for(let j=0;j<region.height;j++)for(let i=0;i<region.width;i++){
+      const x=bounds.x+(i+.5)*cell,z=bounds.y+(j+.5)*cell;
+      if(land.zone(x,z)?.id!=='greenhollow'||!west.inWest(x,z)||land.bank[land.index(x,z)]<3)continue;
+      mask.data[4*(j*region.width+i)+3]=255;
+    }
+    pen.putImageData(mask,0,0);
+    coverage.needsUpdate=true;
+  }
   const paint=new T.CanvasTexture(sheet),origin=new T.Vector2(1e6,1e6);
   paint.flipY=false;paint.anisotropy=4;
   const eye=new T.Vector2();
   const feet=Array.from({length:14},()=>new T.Vector3(1e5,1e5,0));
   const uniforms={
+    farmRegion:{value:coverage},farmBounds:{value:bounds},
     farmEye:{value:eye},farmSheet:{value:paint},farmCentre:{value:origin},farmGrain:{value:gravel},
     farmTurf:{value:ground},farmShade:{value:shadow},farmShadeAt:{value:centre},
     farmFeet:{value:feet}
@@ -75,61 +91,48 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       }
     }
   }
-  function show(x,z,land,west,country,worn,force){
+  function show(x,z,farms,worn,force){
     // Offset only in whole 16 m steps. Swapping the sheet has no effect
     // on the sub-pixel coverage of any point that remains in view.
     const u=Math.round(x/16)*16,v=Math.round(z/16)*16;
     if(!force&&origin.x===u&&origin.y===v)return;
-    const farms=country.pasture;
-    if(!farms||u> -3900||v> -1390||v< -4520){origin.set(1e6,1e6);return;}
+    if(!farms||u<bounds.x||u>bounds.x+bounds.z||v<bounds.y||v>bounds.y+bounds.w){origin.set(1e6,1e6);return;}
     origin.set(u,v);
-    pen.clearRect(0,0,48,48);
-    pen.fillStyle='#fff';
-    let filled=false;
-    for(let i=0;i<48;i++)for(let j=0;j<48;j++){
-      const a=u+i*4-94,b=v+j*4-94;
-      if(land.zone(a,b)?.id!=='greenhollow'||!west.inWest(a,b))continue;
-      if(land.bank[land.index(a,b)]<3)continue;
-      pen.fillRect(i,j,1,1);filled=true;
-    }
     ink.resetTransform();ink.globalAlpha=1;
-    ink.globalCompositeOperation='source-over';ink.clearRect(0,0,1152,1152);
-    if(filled){
-      ink.fillStyle='#000';ink.fillRect(0,0,1152,1152);
-      ink.setTransform(6,0,0,6,576-u*6,576-v*6);
-      ink.globalCompositeOperation='lighter';
-      ink.lineJoin='round';ink.lineCap='round';
-      for(const road of farms.lanes){
-        if(!road.points.some(([a,b])=>Math.abs(a-u)<125&&Math.abs(b-v)<125))continue;
-        mark(road);
+    ink.globalCompositeOperation='source-over';
+    ink.fillStyle='#000';ink.fillRect(0,0,1152,1152);
+    ink.setTransform(6,0,0,6,576-u*6,576-v*6);
+    ink.globalCompositeOperation='lighter';
+    ink.lineJoin='round';ink.lineCap='round';
+    for(const road of farms.lanes){
+      if(!road.points.some(([a,b])=>Math.abs(a-u)<125&&Math.abs(b-v)<125))continue;
+      mark(road);
+    }
+    for(const p of farms.plots){
+      if(Math.abs(p.x-u)>130||Math.abs(p.z-v)>130)continue;
+      ink.save();ink.translate(p.x,p.z);ink.rotate(-p.yaw*Math.PI/180);
+      ink.fillStyle='#0000ff';
+      for(const m of [1.12,1,.97,.88]){
+        ink.globalAlpha=.18;ink.fillRect(-p.w*m,-p.d*m,2*p.w*m,2*p.d*m);
       }
-      for(const p of farms.plots){
-        if(Math.abs(p.x-u)>130||Math.abs(p.z-v)>130)continue;
-        ink.save();ink.translate(p.x,p.z);ink.rotate(-p.yaw*Math.PI/180);
-        ink.fillStyle='#0000ff';
-        for(const m of [1.12,1,.97,.88]){
-          ink.globalAlpha=.18;ink.fillRect(-p.w*m,-p.d*m,2*p.w*m,2*p.d*m);
-        }
-        ink.globalAlpha=.23;
-        ink.fillRect(-p.w,-p.d,2*p.w,2*p.d*(1-p.cut));
-        ink.restore();
-      }
-      for(const p of worn){
-        if(Math.abs(p.x-u)>116||Math.abs(p.z-v)>116)continue;
-        ink.save();ink.translate(p.x,p.z);ink.rotate(-p.yaw*Math.PI/180);ink.scale(p.w,p.d);
-        const brush=ink.createRadialGradient(0,0,0,0,0,1.22);
-        for(const [r,a] of [[0,1],[.48,.91],[.78,.53],[1,0]])brush.addColorStop(r,'rgba(255,0,0,'+a+')');
-        ink.globalAlpha=p.strength;ink.fillStyle=brush;ink.fillRect(-1.25,-1.25,2.5,2.5);ink.restore();
-      }
-      ink.resetTransform();ink.globalAlpha=1;
-      ink.globalCompositeOperation='destination-in';ink.drawImage(region,0,0,1152,1152);
+      ink.globalAlpha=.23;
+      ink.fillRect(-p.w,-p.d,2*p.w,2*p.d*(1-p.cut));
+      ink.restore();
+    }
+    for(const p of worn){
+      if(Math.abs(p.x-u)>116||Math.abs(p.z-v)>116)continue;
+      ink.save();ink.translate(p.x,p.z);ink.rotate(-p.yaw*Math.PI/180);ink.scale(p.w,p.d);
+      const brush=ink.createRadialGradient(0,0,0,0,0,1.22);
+      for(const [r,a] of [[0,1],[.48,.91],[.78,.53],[1,0]])brush.addColorStop(r,'rgba(255,0,0,'+a+')');
+      ink.globalAlpha=p.strength;ink.fillStyle=brush;ink.fillRect(-1.25,-1.25,2.5,2.5);ink.restore();
     }
     paint.needsUpdate=true;
   }
-  // Everything outside the card, including a bridge or the mill's original
-  // paving, keeps its old material. Use the same fade for the distant road.
+  // Cross-fade the close-up marks with the distant road ribbons. The
+  // underlying meadow depends only on the survey, even beyond the sheet.
   const extent=`
-    uniform sampler2D farmSheet;
+    uniform sampler2D farmRegion;
+    uniform vec4 farmBounds;
     uniform vec2 farmCentre,farmEye;
     varying vec2 farmPlace;
     float farmEnvelope(vec2 xy){
@@ -152,15 +155,14 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
         farmPlace=${ribbon?'field.xz':'(modelMatrix*vec4(transformed,1.)).xz'};`);
       shader.fragmentShader=extent+(ribbon?'':pigment)+'\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
         #include <alphatest_fragment>
-        float farmWeight=farmEnvelope(farmPlace);
-        if(farmWeight>.001){
-          vec2 farmUV=(farmPlace-farmCentre)/192.+.5;
+        float coverage=textureLod(farmRegion,(farmPlace-farmBounds.xy)/farmBounds.zw,0.).a;
+        if(coverage>.001){
+          float detail=farmEnvelope(farmPlace);
           ${ribbon?`
-            float coverage=texture2D(farmSheet,farmUV).a;
             float fleck=.5+.46*sin(farmPlace.x*3.1+farmPlace.y*1.78)*cos(farmPlace.y*2.821);
-            if(coverage*farmWeight>.11+.76*fleck)discard;
+            if(coverage*detail>.11+.76*fleck)discard;
           `:`
-            diffuseColor.rgb=pastureBed(diffuseColor.rgb,farmPlace,farmUV,farmWeight);
+            diffuseColor.rgb=mix(diffuseColor.rgb,pastureBed(farmPlace,detail),coverage);
           `}
         }`);
     };
@@ -173,30 +175,39 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
     return t*t*(3-2*t);
   }
   const pigment=`
-    uniform sampler2D farmGrain,farmTurf,farmShade;
+    uniform sampler2D farmSheet,farmGrain,farmTurf,farmShade;
     uniform vec2 farmShadeAt;
     uniform vec3 farmFeet[14];
     vec3 farmTile(vec2 q,float offset){
       vec2 uv=1.-abs(fract(q*.5)*2.-1.);
       return textureGrad(farmTurf,vec2(offset,0.)+.0055+uv*.489,dFdx(q)*.489,dFdy(q)*.489).rgb;
     }
-    vec3 pastureBed(vec3 base,vec2 p,vec2 st,float weight){
+    vec3 pastureBed(vec2 p,float detail){
       vec3 a=texture2D(farmGrain,p*.107).rgb;
       vec3 b=texture2D(farmGrain,p*mat2(.383,.174,-.174,.383)).rgb;
       float light=.085*p.x+.158*p.y+1.4*sin(.076*p.y-.029*p.x);
-      float straw=.50+.27*sin(light)+.16*sin(.071*p.x-.092*p.y)+.07*cos(.37*p.x+.43*p.y);
+      // Filter the short ripples as a pixel covers more ground at grazing angles.
+      float span=length(fwidth(p));
+      float straw=.50+.27*sin(light)+.16*sin(.071*p.x-.092*p.y);
+      straw+=.07*cos(.37*p.x+.43*p.y)*(1.-smoothstep(.5,3.5,span));
       vec2 wave=vec2(sin(p.x*.84+p.y*1.32),cos(p.y*.77-p.x*.48));
+      float ripple=.16*wave.x*wave.y*(1.-smoothstep(.12,1.25,span));
+      float tuft=clamp(straw+ripple+.81*(a.g-.5),0.,1.);
+      // Rough, cool grass at the foot of the slope, sunlit straw above.
+      vec3 grass=farmTile(p*mat2(.279,.151,-.151,.279),.5);
+      vec3 green=mix(vec3(.086,.176,.052),vec3(.269,.315,.073),smoothstep(.02,.91,tuft));
+      vec3 grain=vec3(.70,.71,.76)+grass*vec3(1.38,1.42,1.79)+.42*(b.g-.5);
+      float ridge=1.-smoothstep(.463,1.,length((p+vec2(5339.,2114.))/vec2(223.,317.)));
+      vec3 tint=mix(vec3(1.),vec3(.503,.688,.824),ridge);
+      vec3 meadow=green*grain*tint;
+      if(detail<=.001)return meadow;
+      vec2 st=(p-farmCentre)/192.+.5;
       // The damp tread stays connected. Its edge pulls round roots
       // and clods in much shorter, less regular arcs.
       vec2 roots=vec2(sin(.57*p.x+.74*p.y),sin(.62*p.y-.51*p.x));
       vec2 bend=.098*wave+.126*roots+.49*(a.rg-.50)+.178*(b.gb-.5);
       vec4 mask=texture2D(farmSheet,st+bend/192.);
-      float tuft=clamp(straw+.16*wave.x*wave.y+.81*(a.g-.5),0.,1.);
-      // Rough, cool grass at the foot of the slope, sunlit straw above.
-      vec3 grass=farmTile(p*mat2(.279,.151,-.151,.279),.5);
-      vec3 green=mix(vec3(.086,.176,.052),vec3(.269,.315,.073),smoothstep(.02,.91,tuft));
-      green=mix(green,vec3(.358,.223,.060),mask.b*.82);
-      green*=vec3(.70,.71,.76)+grass*vec3(1.38,1.42,1.79)+.42*(b.g-.5);
+      green=mix(green,vec3(.358,.223,.060),mask.b*.82)*grain;
       vec3 clay=farmTile(p*mat2(.263,-.152,.152,.263),0.);
       float warmth=.5+.24*wave.x*wave.y+.26*sin(p.x*1.7-p.y*.94);
       vec3 dirt=mix(vec3(.328,.182,.087),vec3(.447,.28,.134),warmth);
@@ -223,8 +234,7 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       // A scuffed verge, in short overlapping strokes, softens the transition
       // between the golden clay and the long grass under the hedgerow.
       green=mix(green,vec3(.252,.222,.079)*(.46+grass*2.35),.52*smoothstep(.08,.47,road));
-      float ridge=1.-smoothstep(.463,1.,length((p+vec2(5339.,2114.))/vec2(223.,317.)));
-      green*=mix(vec3(1.),vec3(.503,.688,.824),ridge);
+      green*=tint;
       dirt=mix(dirt,dirt*vec3(.654,.812,.976)+vec3(.016,.01,.036)*tuft,ridge);
       vec3 fieldColor=mix(green,dirt,worn);
       vec2 local=(p-farmShadeAt)/128.;
@@ -242,7 +252,7 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
             (.51*(1.-smoothstep(.01,.333,d2))+.37*(1.-smoothstep(.0,1.47,d2)));
         }
       }
-      return mix(base,fieldColor,weight*mask.a);
+      return mix(meadow,fieldColor,detail);
     }`;
-  return {bind,show,feet,eye,pineShade};
+  return {bind,survey,show,feet,eye,pineShade};
 }
