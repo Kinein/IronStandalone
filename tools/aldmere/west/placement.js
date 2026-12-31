@@ -129,17 +129,17 @@ function westernPlacement({T,land,west,fields,pieces,scenery,outside,camera,tile
   function ghost(site){
     if(!site){clearPreview();return;}
     // Streams of pointer events update existing instance matrices in place.
-    const signature=site.items.map(p=>p.mesh).join('|');
+    const names=site.items.map(scenery.pieceName),signature=names.join('|');
     if(preview?.name!==signature){
       clearPreview();
-      preview=scenery.still(site.items);
+      preview=scenery.still(site.items.map((p,i)=>({...p,mesh:names[i]})));
       preview.name=signature;
       for(const m of preview.children)m.castShadow=false;
       outside.add(preview);
     }
     for(const m of preview.children){
       let i=0;
-      for(const item of site.items)if(m.name===item.mesh)m.setMatrixAt(i++,scenery.matrix(item));
+      for(let j=0;j<names.length;j++)if(m.name===names[j])m.setMatrixAt(i++,scenery.matrix(site.items[j]));
       m.instanceMatrix.needsUpdate=true;
       m.computeBoundingSphere();
     }

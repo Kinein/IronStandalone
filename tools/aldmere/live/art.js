@@ -2,7 +2,8 @@
 // shared API here. The campaign owns the scene, camera, shaders and RAF.
 const T={BufferAttribute:He,BufferGeometry:Oe,CanvasTexture:Ta,Color:me,DoubleSide:bi,
   DynamicDrawUsage:Ii,Float32BufferAttribute:be,FrontSide:0,Group:_t,InstancedMesh:Ma,
-  Matrix4:Re,MeshBasicMaterial:Rt,MeshLambertMaterial:Yt,Object3D:ft,PointLight:zs,
+  Matrix4:Re,MeshBasicMaterial:Rt,MeshLambertMaterial:Yt,MeshDepthMaterial:uc,RGBADepthPacking:3201,
+  Object3D:ft,PointLight:zs,
   Points:Sa,RepeatWrapping:Ts,SRGBColorSpace:jt,ShaderMaterial:Vt,Sphere:Qt,
   Texture:Xt,Vector2:re,Vector3:A,Vector4:$e,Mesh:we,BoxGeometry:dn};
 let art;

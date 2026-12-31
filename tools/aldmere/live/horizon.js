@@ -46,6 +46,8 @@ vec3 distantHills(vec3 sky,vec3 ray){
       float face=walkNoise2(uv*4.081+h*vec2(12.,-37.))-.5;
       vec3 granite=mix(vec3(.631,.777,.851),vec3(.376,.577,.624),k*.5);
       granite+=vec3(.047,.054,.049)*face;
+      // Recede into the same cool mist as the last row of real trees.
+      granite=mix(granite,vec3(.624,.753,.833),.69*(1.-smoothstep(.001,.131,h)));
       granite=mix(granite,vec3(.493,.676,.687),hollowAir.w*.32);
       float border=(1.-smoothstep(edge-.00127,edge+.00139,h));
       float base=mix(-.11,-.037,coast);

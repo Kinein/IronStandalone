@@ -52,6 +52,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
   const wakes=[new T.Vector4(),new T.Vector4(),new T.Vector4()];
   const meadow=westernMeadow(T,land,roadside,art,hash,fields);
   const foliage=westernFoliage(T,art,hash);
+  const grove=greenhollowGrove(T,land,art,foliage);
   const farms=roadside.pasture;
   if(farms)art.pasture.survey(land,west);
   const farmTrees=art.meta.pasture.trees;
@@ -207,14 +208,20 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
     return dummy.matrix;
   }
   function object(name,count){
-    const leaves=name.startsWith('+');
-    const geo=leaves?foliage.sprays(name.slice(1)):art.load(name);
+    const leaves=name.startsWith('+'),local=name.startsWith('@');
+    const geo=name==='Wolf oak'?grove.arch():local?grove.geometry(name):leaves?foliage.sprays(name.slice(1)):art.load(name);
     const bark=geo.attributes.uv?foliage.detailed:foliage.crown;
-    const m=new T.InstancedMesh(geo,leaves?foliage.material:geo.userData.canopy?bark:art.material(name),count);
+    const m=new T.InstancedMesh(geo,local?grove.material:leaves?foliage.material:geo.userData.canopy?bark:art.material(name),count);
     m.name=name;
     m.receiveShadow=true;
-    m.castShadow=!leaves&&!name.endsWith(' · Lane')&&name[0]!=='^'&&!['FarHedgerow','FarSpelt'].includes(name);
+    if(local)m.customDepthMaterial=grove.depth;
+    m.castShadow=!leaves&&(!local||name[1]<'2')&&!name.endsWith(' · Lane')&&name[0]!=='^'&&!['FarHedgerow','FarSpelt'].includes(name);
     return m;
+  }
+  // Resolve the live tree for the editor's ghost without renaming a
+  // placement. Click targets, saves and the collider use the original key.
+  function pieceName(p){
+    return west.canopies.has(p.mesh)&&grove.choose(p)||p.mesh;
   }
   function still(items){
     const group=new T.Group(),byName=new Map();
@@ -341,7 +348,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
   // and prop in a large batch. The editor keeps its original click order.
   // Cache spheres and matrix slots across changes of scenery around us.
   const batches={root:outside,drawGroups:[]},buffers=new WeakMap();
-  let culling=false;
+  let culling=false,watching=false;
   function batch(mesh){
     let table=buffers.get(mesh);
     if(!table){
@@ -364,6 +371,7 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
   function show(player,distance,force=false,glass=false,clip=false){
     const {x,z}=player;
     art.pasture.eye.set(x,z);
+    grove.update(x,z,distance,glass);
     street(x,z);
     hoist?.(x,z);
     foliage.pathCamera.value=distance<12&&land.zone(x,z)?.id==='greenhollow'?1:0;
@@ -397,8 +405,8 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
         sails.rotation.z=offset+speed*art.time.value;
       }
     }
-    if(!force&&clip===culling&&Math.abs(zoom-distance)<18&&(px-x)**2+(pz-z)**2<36)return;
-    culling=clip;
+    if(!force&&glass===watching&&clip===culling&&Math.abs(zoom-distance)<18&&(px-x)**2+(pz-z)**2<36)return;
+    culling=clip;watching=glass;
     batches.drawGroups.length=0;
     px=x;pz=z;zoom=distance;
     const hollow=farms&&land.zone(x,z)?.id==='greenhollow';
@@ -416,12 +424,19 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
         if(d>(p.grain?171:148))return;
         if(d>(p.grain?23:38))name='Far'+name;
       }else if(p.shrub){
-        if(d>106)return;
-        if(d<28)name='~'+name.slice(1);
+        if(land.zone(p.x,p.z)?.id==='greenhollow'){
+          if(Math.hypot(p.x-x,p.z-z,distance*.36)>116)return;
+          name='@3Hazel';
+        }else{
+          if(d>106)return;
+          if(d<28)name='~'+name.slice(1);
+        }
       }else if(west.canopies.has(name)||name==='Cut bank'||name==='Mossy boulder'){
         const s=p.size[0];
         if(d>extent||name==='Mossy boulder'&&d>72*s)return;
-        if(p.copse&&d>67*s)name='^'+name;
+        const local=pieceName(p);
+        if(local!==name)name=local;
+        else if(p.copse&&d>67*s)name='^'+name;
         else if(p.copse&&d>13*s)name='~'+name;
         else if(farmTrees[name]){
           if(d>89*s)name='^'+name;
@@ -437,7 +452,13 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
       }else if(d>225)return;
       if(!byName.has(name))byName.set(name,[]);
       byName.get(name).push(p);
-      if(name[0]!=='^'&&!p.shrub&&(west.canopies.has(p.mesh)||p.mesh==='Elder'||p.mesh==='Wolf oak')&&d<(farmTrees[p.mesh]?57:74)*p.size[0]){
+      if(name==='Wolf oak'){
+        const crown=grove.choose(p);
+        if(crown){
+          if(!byName.has(crown))byName.set(crown,[]);
+          byName.get(crown).push(p);
+        }
+      }else if(name[0]!=='@'&&name[0]!=='^'&&!p.shrub&&(west.canopies.has(p.mesh)||p.mesh==='Elder')&&d<(farmTrees[p.mesh]?57:74)*p.size[0]){
         const leaves='+'+name;
         if(!byName.has(leaves))byName.set(leaves,[]);
         byName.get(leaves).push(p);
@@ -480,11 +501,15 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
       for(let i=0;i<items.length;i++)m.setMatrixAt(i,matrix(items[i]));
       m.instanceMatrix.needsUpdate=true;
       m.computeBoundingSphere();
-      if(name[0]!=='+'&&items.some(p=>!p.fixed)){
+      // The campaign doesn't edit placements. Cull each tree separately,
+      // including groups containing a manually positioned landmark.
+      if(clip&&name[0]==='@'&&m.count>1)batch(m);
+      else if(name[0]!=='+'&&items.some(p=>!p.fixed)){
         m.userData.items=items;
         pickable.push(m);
       }else if(clip&&m.count>1&&m.count*m.geometry.attributes.position.count>7200)batch(m);
     }
+    grove.prepare(byName);
   }
-  return {outside,still,pickable,show,matrix,wakes,batches};
+  return {outside,still,pieceName,pickable,show,matrix,wakes,batches};
 }

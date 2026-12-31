@@ -13,7 +13,7 @@ function bake(page,plan,world,herds=false){
   const land=js("../land");
   const math=land.split("function makeLand(")[0].split("const clamp=")[1];
   const brook=land.slice(land.indexOf('function hollowbrook()'));
-  const shared=['terrain','path','roadside','pathsheet','hollowbank','waterway','lanes','uplands','byways','valley','greenhollow','field-layout','field-sites','meadow','foliage','pasture-paint','paint','stream','scenery','underground'].map(n=>js('../west/'+n));
+  const shared=['terrain','path','roadside','pathsheet','hollowbank','waterway','lanes','uplands','byways','valley','greenhollow','field-layout','field-sites','meadow','foliage','arbor','sapwood','grove','pasture-paint','paint','stream','scenery','underground'].map(n=>js('../west/'+n));
   // Match the western mesh pack. An ordinary planner rebuild reuses the
   // published bodies even while the artist is working on a newer skin.
   const stored=page.match(/^const pastureModels=(\{[^\n]+\});$/m);

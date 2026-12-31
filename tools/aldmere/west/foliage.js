@@ -181,5 +181,5 @@ function westernFoliage(T,art,hash){
     geometry.setIndex(faces);generated.set(name,geometry);
     return geometry;
   }
-  return {sprays,material,crown,detailed,pathCamera};
+  return {sprays,material,crown,detailed,pathCamera,sightline};
 }

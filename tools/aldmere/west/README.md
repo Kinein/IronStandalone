@@ -32,6 +32,47 @@ The 13 studies use their own lighting, local terrain and prop arrangements. The 
 
 ## Greenhollow
 
+### Trees
+
+Open [Greenhollow-Trees.blend](Greenhollow-Trees.blend) and choose **Asset Browser → Current File**.
+Each Footpath object has its own trunk origin in metres. The Meadow and Ridge scenes use the
+same layout and origins. The gallery and the embedded thumbnails use the painted cutouts.
+If your Blender startup settings override the saved view, use Material Preview or F12.
+In solid mode the outer leaf fans show their supporting faces. The unselectable ground
+belongs to the gallery only. Hazel is displayed with a typical recessed shrub transform.
+Lift Barked alder 0.36 m to pair it with its separate stool.
+
+The [original valley oak study](../../fieldwalks/concepts/valley-oaks.jpg) guides the open
+forks, light crowns and long sideways reach. [arbor.js](arbor.js) holds the shapes. Each knot
+is `[x,y,z,radius]` with Y up, each crown is `[x,y,z,halfWidth,halfHeight,halfDepth]`.
+[sapwood.js](sapwood.js) sweeps the wood, shades overlapping leaves and builds progressively
+subdivided versions of each surface. [grove.js](grove.js) paints the leaf and wood brushes, then
+uses the same approach transition in the lit and shadow passes. Fine geometry folds onto
+the coarser surface before the instance batch changes. A worker prepares adjacent
+resolutions in the background, then releases its memory. Fast travel and browsers
+without workers can build the same buffers on the rendering thread. The movement allowance includes both
+the six-metre scenery refresh and the survey camera zoom. The old western kit still supplies
+the location sockets, interaction targets, companion pieces and collision radii. Greenhollow
+uses a replacement crown on the original Wolf oak arch. Its root passage and quest markings
+stay in the western kit. The alder sits on its separate stool. Hazel is a low understory mesh
+for the recessed shrub placements.
+
+To move a tree, move its existing placement. To change the shape for all placements, edit the
+shared study, then rebuild both pages as below. The Blender file is an editable gallery built
+from that same study. A direct sculpt in a copy stays local to Blender until transferred back
+to the recipe. To regenerate the gallery use Python with Playwright, Chrome, Node and Blender
+5.3. Set `CHROME` and `BLENDER` for installations outside the standard macOS paths. Review the
+new file before replacing the checked-in gallery.
+
+```sh
+python3 tools/aldmere/west/nursery.py /tmp/Greenhollow-Trees.blend
+node tools/aldmere/build.cjs
+node tools/aldmere/live/build.cjs
+node --test tests/western-walk.test.cjs
+```
+
+### The field kit
+
 Open [Greenhollow.blend](Greenhollow.blend) in Blender 5.3 and choose **Asset Browser → Current File**. The gallery holds 21 reusable pieces. The grist mill and its sails have separate origins. Seat **Windshaft** at the hub when reusing the tower. **Red fold** has two open doors, so keep its aisle clear. [Hollow Rest](rest.py) adds the chapel, lychgate and two grave markers. Keep the 3.2 m opening aligned with the path. The buildings and trees in [Field Walks](../../fieldwalks/Field-Walks.blend) share the brush atlas.
 
 [greenhollow.js](greenhollow.js) lays out both the [live game](../../../index.html#wagon) and the [scenery walk](../../../world.html#wagon). Its local offsets start at the quest sites. Use the same group for a landmark, its yard and its approaches. Reserve room around the gates before filling in trees. `west.attach` moves details with their parent when the parent is edited. Fixed roads and field boundaries are authored in source. Hollow Rest and Southgate Watch use the same positions as their map pins in [the live survey](../live/survey.cjs). Change both when moving either location. The [mill store](../../../world.html#field-miller-store) is a movable field set. Keep its saved ID when moving the mill.

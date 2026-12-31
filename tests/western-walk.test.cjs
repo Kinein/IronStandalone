@@ -43,7 +43,7 @@ test('the game opens the same self-contained western walk from the hall and map'
   assert.match(game,/if\(this\.westernWalk\?\.open\)return/);
   assert.match(game,/event\.source!==frame\.contentWindow/);
   assert.ok(!page.includes('@@'));
-  for(const name of ['paint','pasture-paint','hollowbank','waterway','lanes','uplands','byways','valley','stream','greenhollow','terrain','path','walk','roadside','meadow','foliage','traveller','scenery','underground','field-layout','field-sites','placement']){
+  for(const name of ['paint','pasture-paint','hollowbank','waterway','lanes','uplands','byways','valley','stream','greenhollow','terrain','path','walk','roadside','meadow','foliage','arbor','sapwood','grove','traveller','scenery','underground','field-layout','field-sites','placement']){
     assert.ok(page.includes(readFileSync(file('tools/aldmere/west/'+name+'.js'),'utf8')),name);
   }
   assert.equal(meta.format,1);
@@ -93,6 +93,62 @@ test('the game opens the same self-contained western walk from the hall and map'
     assert.equal(unit,.08);
     assert.equal(Buffer.from(data,'base64').length,Math.ceil(w*h/8),name);
   }
+});
+
+test('Greenhollow crowns retain their silhouettes and trunk sockets at the two detail changes',()=>{
+  const sketch=require('../tools/aldmere/west/arbor.js'),bake=require('../tools/aldmere/west/sapwood.js');
+  const trees=west.placed.concat(roadside.plants,fields.parts).filter(p=>!p.covered&&
+    (west.canopies.has(p.mesh)||p.mesh==='Wolf oak')&&land.zone(p.x,p.z)?.id==='greenhollow');
+  const names=new Set(trees.map(p=>p.mesh));
+  assert.ok(trees.length>5000);
+  assert.ok(['WindOak','WaysideOak','HillOak','River birch','Barked alder','Wolf oak'].every(n=>names.has(n)));
+  assert.equal(sketch('Woodland oak'),null); // Deepwood uses its own shapes.
+  // At a batch change, fine triangles either fold onto the remaining
+  // faces or have zero area. Compare the areas AND first moments of that
+  // surface. This catches a different diagonal on a bent limb, or a lost
+  // crown even when the bounds and number of triangles haven't changed.
+  function moments(mesh,folded){
+    const p=folded?mesh.next:mesh.pos,index=mesh.index;
+    let area=0,x=0,y=0,z=0;
+    for(let i=0;i<index.length;i+=3){
+      const a=3*index[i],b=3*index[i+1],c=3*index[i+2];
+      const u=p[b]-p[a],v=p[b+1]-p[a+1],w=p[b+2]-p[a+2];
+      const l=p[c]-p[a],m=p[c+1]-p[a+1],n=p[c+2]-p[a+2];
+      const s=.5*Math.hypot(v*n-w*m,w*l-u*n,u*m-v*l);
+      if(!folded)assert.ok(s>1e-10);
+      area+=s;
+      x+=s*(p[a]+p[b]+p[c])/3;
+      y+=s*(p[a+1]+p[b+1]+p[c+1])/3;
+      z+=s*(p[a+2]+p[b+2]+p[c+2])/3;
+    }
+    return [area,x,y,z];
+  }
+  for(const name of names){
+    const tree=sketch(name);
+    assert.ok(tree,name);
+    let previous;
+    for(const level of [0,1,2]){
+      const mesh=bake(tree,level),n=mesh.surface.length;
+      assert.ok(n>0&&n<65535&&mesh.index.every(i=>i>=0&&i<n),name);
+      for(const k of ['pos','normal','color','next','nextNorm','nextColor','uv','nextV']){
+        assert.equal(mesh[k].length,n*(k==='uv'?2:k==='nextV'?1:3),name);
+        assert.ok(mesh[k].every(Number.isFinite),name);
+      }
+      assert.ok(mesh.surface.some(v=>v===2)&&mesh.surface.some(v=>v===3),name);
+      if(name==='Barked alder')assert.ok(mesh.surface.includes(-1),'axe marks');
+      if(!level&&['Russet','Apple tree','Late pear','Briar apple'].includes(name))
+        assert.ok(mesh.surface.includes(-1),name+' fruit or blossom');
+      if(level===2)assert.ok(mesh.index.length/3<900,name);
+      const current=moments(mesh,false);
+      if(previous)for(let i=0;i<current.length;i++){
+        assert.ok(Math.abs(current[i]-previous[i])<1e-6,name+' change '+level);
+      }
+      previous=moments(mesh,true);
+    }
+  }
+  const hazel=bake(sketch('Hazel'),2);
+  assert.ok(hazel.index.length<=3*100);
+  assert.ok(!hazel.surface.includes(0),'no exposed trunk on a low shrub');
 });
 
 test('only the three story regions replace the old scenery, preserving save indices',()=>{

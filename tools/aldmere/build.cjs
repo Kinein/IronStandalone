@@ -46,7 +46,7 @@ function build(repack=false) {
     WEST:'/*western@1*/"'+encode(west)+'"',GROUND:jpeg('causeway'),CLOUDS:jpeg('clouds-study'),
     ROAD:read('west/path.js'),WESTERN:read('west/terrain.js'),WALK:read('west/walk.js'),ROADSIDE:read('west/roadside.js'),
     FIELD_LAYOUT:read('west/field-layout.js'),FIELD_SITES:read('west/field-sites.js'),PLACEMENT:read('west/placement.js'),
-    PASTURE:read('west/pathsheet.js')+'\n'+read('west/hollowbank.js')+'\n'+read('west/waterway.js')+'\n'+read('west/lanes.js')+'\n'+read('west/uplands.js')+'\n'+read('west/byways.js')+'\n'+read('west/valley.js')+'\n'+read('west/greenhollow.js'), MEADOW:read('west/meadow.js'),FOLIAGE:read('west/foliage.js'),SCENERY:read('west/stream.js')+'\n'+read('west/scenery.js'),
+    PASTURE:read('west/pathsheet.js')+'\n'+read('west/hollowbank.js')+'\n'+read('west/waterway.js')+'\n'+read('west/lanes.js')+'\n'+read('west/uplands.js')+'\n'+read('west/byways.js')+'\n'+read('west/valley.js')+'\n'+read('west/greenhollow.js'), MEADOW:read('west/meadow.js'),FOLIAGE:['foliage','arbor','sapwood','grove'].map(id=>read('west/'+id+'.js')).join('\n'),SCENERY:read('west/stream.js')+'\n'+read('west/scenery.js'),
     PAINT:read('west/pasture-paint.js')+'\n'+read('west/paint.js'),BELOW:read('west/underground.js'),TRAVELLER:read('west/traveller.js'),
     DATA: encode(data), LAND:read('land.js'), PLACES:read('places.js'), VIEW:read('view.js')};
   const page=read('shell.html').replace(/@@(\w+)@@/g, (_,k)=>{
