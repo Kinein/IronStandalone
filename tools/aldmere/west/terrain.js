@@ -113,7 +113,7 @@ function makeWest(map,land,anchors,pieces,library){
     // A boot can settle on a rail, the crown of a wall or a plank.
     // Trees and tall architecture retain their full-height silhouettes.
     const vaults=new Set(['Bench','Packing crate','Supply barrel','Split rail','Hurdle','Wool hurdles',
-      'Thorn fence','Garden gate','Log pile','Nurse log','Flour sack','Drystone','Hay cart','Stock trough',
+      'Fold post','Fold bars','Slate scarp','Thorn fence','Garden gate','Log pile','Nurse log','Flour sack','Drystone','Hay cart','Stock trough',
       'Trestle table','Moss slab','River stones','Old tablet','Trail coffer','Empty coffer','Chopping block',
       'Sun shelf','Split slate','Hayrick','Washer rail','Skid log','Saw block','Marl','Fallen cart','Riven slate',
       'High shelf','Shield and pack','Pump trough','Rail stop','Blast face','Blue schist','Lost hour',

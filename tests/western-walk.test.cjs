@@ -100,7 +100,17 @@ test('Greenhollow crowns retain their silhouettes and trunk sockets at the two d
   const trees=west.placed.concat(roadside.plants,fields.parts).filter(p=>!p.covered&&
     (west.canopies.has(p.mesh)||p.mesh==='Wolf oak')&&land.zone(p.x,p.z)?.id==='greenhollow');
   const names=new Set(trees.map(p=>p.mesh));
-  assert.ok(trees.length>5000);
+  // The starting valley has isolated specimen trees and fighting space.
+  // Don't fill it with the same continuous canopy as Deepwood.
+  assert.ok(trees.length>1500&&trees.length<3000,trees.length+' trees');
+  const {x,z,watch}=land.brook;
+  const near=(a,b,r)=>trees.filter(p=>Math.hypot(p.x-a,p.z-b)<r);
+  const crossing=near(x,z,22);
+  assert.ok(crossing.some(p=>p.mesh==='WindOak')&&crossing.length<=3);
+  assert.ok(near(watch.x,watch.z,26).length<=2,'readable arch and stairs');
+  const orchard=near(x-69,z-78,21).filter(p=>p.mesh==='Late pear');
+  assert.ok(orchard.length>=4&&orchard.length<=6);
+  for(const p of orchard)for(const q of orchard)if(p!==q)assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>8);
   assert.ok(['WindOak','WaysideOak','HillOak','River birch','Barked alder','Wolf oak'].every(n=>names.has(n)));
   assert.equal(sketch('Woodland oak'),null); // Deepwood uses its own shapes.
   // At a batch change, fine triangles either fold onto the remaining
@@ -180,7 +190,7 @@ test('only the three story regions replace the old scenery, preserving save indi
   }
 });
 
-test('a three-second sprint reaches another tree in most directions across open country',()=>{
+test('a three-second sprint crosses open stretches in Greenhollow and reaches trees in Deepwood',()=>{
   // Test from each tree, looking ahead in eight directions. Count a tree
   // within 30 degrees, excluding nearby companions from the same clump.
   const reach=4.7*3*3,cosine=Math.cos(Math.PI/6);
@@ -213,7 +223,8 @@ test('a three-second sprint reaches another tree in most directions across open 
       }
     }
     assert.ok(runs>10000);
-    assert.ok(within/runs>(id==='greenhollow'?.92:.98),id+' '+within+'/'+runs);
+    const fraction=within/runs;
+    assert.ok(id==='greenhollow'?fraction>.4&&fraction<.78:fraction>.98,id+' '+within+'/'+runs);
   }
 });
 
@@ -492,7 +503,7 @@ test('layout changes move each clearing, its wear and its gameplay coordinates a
   const source=fields.record(site.id),initial=JSON.stringify(fields.sockets());
   const house=west.placed.find(p=>p.mesh==='Translator');
   const before=store.original(house);
-  const duplicate={...source,field:'custom-copy',x:a.x-12,z:a.z-15,yaw:0};
+  const duplicate={...source,field:'custom-copy',x:a.x-12,z:a.z-16,yaw:0};
   const solitary={field:'custom-cedar',type:'Terrace cedar',x:a.x+14,z:a.z+2,yaw:94};
   try{
     assert.deepEqual(store.changes(),[]);

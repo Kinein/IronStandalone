@@ -8,20 +8,20 @@ function westernMeadow(T,land,country,art,hash,fields){
     pigment.push(tone*.99,tone,tone*.96);
     normals.push(0,1,0);
   }
-  for(let i=0;i<32;i++){
+  for(let i=0;i<24;i++){
     const a=2.4*i,r=.71*Math.sqrt(hash(i,79)),b=6.28*hash(i,303);
     const x=r*Math.cos(a),z=r*Math.sin(a);
-    const dx=Math.cos(b),dz=Math.sin(b),w=.019+.026*hash(107,i);
-    const h=.31+.54*hash(i,71),bend=.09+.29*hash(i,321),base=pos.length/3;
+    const dx=Math.cos(b),dz=Math.sin(b),w=.014+.0187*hash(107,i);
+    const h=.32+.471*hash(i,71),bend=.118+.27*hash(i,321),base=pos.length/3;
     const tone=.86+.27*hash(709,i);
-    point(x-w*dz,-.074,z+w*dx,.43*tone);
-    point(x+w*dz,-.074,z-w*dx,.43*tone);
-    if(i%4===0){
+    point(x-w*dz,-.074,z+w*dx,.66*tone);
+    point(x+w*dz,-.074,z-w*dx,.66*tone);
+    if(i%2===0){
       point(x+dx*bend*.24-w*dz*.63,h*.61,z+dz*bend*.24+w*dx*.63,tone);
       point(x+dx*bend*.24+w*dz*.63,h*.61,z+dz*bend*.24-w*dx*.63,tone);
       indices.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4);
     }else indices.push(base,base+1,base+2);
-    point(x+dx*bend,h,z+dz*bend,1.36*tone);
+    point(x+dx*bend,h,z+dz*bend,1.275*tone);
   }
   const grass=new T.BufferGeometry();
   grass.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -63,7 +63,7 @@ function westernMeadow(T,land,country,art,hash,fields){
       if(!tones)continue;
       const k=land.index(x,z),edge=country.verge(x,z);
       const pasture=id==='greenhollow'?country.pasture:null;
-      if(pasture&&pasture.track(x,z)<.24)continue;
+      if(pasture&&pasture.track(x,z)<.426)continue;
       if(edge<.06+.29*hash(b,a+924)||land.bank[k]<4||land.coast[k]<18||
         country.clearing(x,z,15)<(pasture?6:14)||land.deck(x,z)!=null)continue;
       const y=land.ground(x,z),dx=land.ground(x+.5,z)-land.ground(x-.5,z);
@@ -72,12 +72,12 @@ function westernMeadow(T,land,country,art,hash,fields){
       const band=country.swath(x,z);
       const patchiness=.5+.22*Math.cos(.38*x+z*.71)+.28*Math.sin(x*.67-z*.31);
       const deep=id==='whisperwood';
-      if(hash(b+37,a)>(deep?.24:.56)+.55*band+.25*patchiness)continue;
+      if(hash(b+37,a)>(deep?.24:pasture?.43:.56)+.55*band+.25*patchiness)continue;
       const cover=fields.cover(x,z);
       if(cover>.84)continue;
       const margin=Math.min(1,.38+edge*.36)*(1-cover);
       // A low grazed sward, with one taller drift on the outer edge.
-      const lush=pasture?.claimed(x,z)?(.39+.28*band):pasture?.83:1;
+      const lush=pasture?.claimed(x,z)?(.416+.22*band):pasture?.785:1;
       const height=(.22+band*.83+patchiness*.32)*(.6+hash(a+453,b)*.5)*margin*(deep?.68:1)*lush;
       const angle=hash(a-15,b)*6.283,span=(1.01+.41*hash(b,a+35))*margin;
       const c=Math.cos(angle)*span,s=Math.sin(angle)*span;

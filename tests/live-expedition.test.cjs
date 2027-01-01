@@ -325,6 +325,59 @@ test("the orchard hand stays beside the rail and the herdsman stops for directio
   }
 });
 
+test("Washer’s Bridge carries a broad dry lane over the full brook with no step at either bank",()=>{
+  const b=gen.survey.brook,t=b.heading*Math.PI/180,c=Math.cos(t),s=Math.sin(t);
+  assert.ok(b.bank(b.x,b.z)<-3);
+  for(const side of [-.9,-.6,0,.7,1.3,1.5])for(const direction of [1,-1]){
+    let feet;
+    for(let i=-150;i<=150;i++){
+      const v=direction*i*.05,x=b.x+side*c+v*s,z=b.z+v*c-side*s;
+      const y=gen.ground(x,z,feet);
+      assert.ok(y>gen.waterAt(x,z),"dry at "+side+" / "+v);
+      assert.ok(!bodies.blocked(x,z,undefined,y),"clear at "+side+" / "+v);
+      if(feet!=null)assert.ok(Math.abs(y-feet)<.11,"step at "+side+" / "+v);
+      if(Math.abs(v)<4.8)assert.ok(Math.abs(y-b.deckY)<.11,"deck at "+side+" / "+v);
+      feet=y;
+    }
+  }
+});
+
+test("the Blue Cut switchback is a two-way walk to the upper yard beside the foreman’s stores",()=>{
+  const {x,z}=gen.survey.brook;
+  const haul=country.pasture.drives.find(d=>Math.hypot(d.points[0][0]-x-31.84,d.points[0][1]-z-10.154)<.05);
+  assert.ok(haul&&haul.width>3);
+  const a=haul.points[0],b=haul.points.at(-1);
+  assert.ok(gen.ground(...b)-gen.ground(...a)>4);
+  for(const side of [-.7,0,.7]){
+    for(let i=1;i<haul.points.length;i++){
+      const [x0,z0]=haul.points[i-1],[x1,z1]=haul.points[i];
+      const length=Math.hypot(x1-x0,z1-z0),dx=(x1-x0)/length,dz=(z1-z0)/length;
+      let feet;
+      for(let j=0;j<=length;j+=.05){
+        const u=x0+dx*j+side*dz,v=z0+dz*j-side*dx;
+        const h=gen.ground(u,v,feet);
+        assert.equal(bodies.blocked(u,v,undefined,h)?.mesh,undefined,"haul road at "+u+", "+v);
+        if(feet!=null)assert.ok(Math.abs(h-feet)<.056,"clear grade in both directions");
+        feet=h;
+      }
+    }
+  }
+});
+
+test("stock rails stop actors on foot but leave a clear jump over the bars at the fold",()=>{
+  for(const [x,z] of [[-5506.04,-3439.09],[-5473.6,-3428.14]]){
+    const p=bodies.blocked(x,z),a=p.yaw*Math.PI/180;
+    assert.equal(p.mesh,"Fold bars");
+    for(const offset of [-.73,0,.73]){
+      const u=x+offset*Math.cos(a),v=z-offset*Math.sin(a),h=gen.height(u,v);
+      assert.equal(bodies.blocked(u,v,undefined,h),p);
+      assert.equal(bodies.blocked(u,v,undefined,h+1.39),undefined);
+      const rail=gen.ground(u,v,h+1.39)-h;
+      assert.ok(rail>1&&rail<1.42,"usable rail height "+rail);
+    }
+  }
+});
+
 test("Bramble Watch has two distinct levels and a lockbox reachable only upstairs",()=>{
   const n=gen.survey.brook.watch,top=n.y+n.walk,site=fields.sites.get("watch-keeper");
   for(const z of [2.77,3.16,3.44])for(const direction of [1,-1]){

@@ -67,7 +67,7 @@ function westernTracks(T){
 
 // Decode the Blender kit once. Each model retains its local coordinates,
 // per-face pigment, UV seams and material class, including the thin silk.
-async function westernPaint(T,renderer,packed,groundSource,cloudSource){
+async function westernPaint(T,renderer,packed,groundSource,cloudSource,sprigSource){
   const n=new DataView(packed).getUint32(0,true);
   const meta=JSON.parse(new TextDecoder().decode(new Uint8Array(packed,4,n)));
   const start=n+4;
@@ -83,7 +83,9 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
     return tex;
   }
   const grain=URL.createObjectURL(new Blob([new Uint8Array(packed,start+meta.brush[0],meta.brush[1])],{type:'image/jpeg'}));
-  const images=Promise.all([jpeg(grain),jpeg(groundSource),jpeg(cloudSource)]).finally(()=>URL.revokeObjectURL(grain));
+  const sprigs=new Image();
+  sprigs.src=sprigSource;
+  const images=Promise.all([jpeg(grain),jpeg(groundSource),jpeg(cloudSource),sprigs.decode()]).finally(()=>URL.revokeObjectURL(grain));
   const linear=Float32Array.from({length:256},(_,i)=>new T.Color(i*0x010101).r);
   const meshes=new Map();
   function load(name){
@@ -452,5 +454,5 @@ async function westernPaint(T,renderer,packed,groundSource,cloudSource){
   }
   const pasture=westernPasturePaint(T,ground,gravel,shadow,centre);
   pasture.bind(floor);pasture.bind(road,true);pasture.bind(lane,true);
-  return {meta,material,load,floor,road,river,woods,west,time,clouds,shade,shale,imprints,pasture};
+  return {meta,material,load,floor,road,river,woods,west,time,clouds,shade,shale,imprints,pasture,sprigs};
 }

@@ -12,7 +12,7 @@ async function load(){
   const bytes=Uint8Array.fromBase64?Uint8Array.fromBase64(raw):Uint8Array.from(atob(raw),c=>c.charCodeAt(0));
   const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
   const packed=await new Response(stream).arrayBuffer();
-  art=await westernPaint(T,{capabilities:{getMaxAnisotropy:()=>4}},packed,fieldPaving,fieldCloud);
+  art=await westernPaint(T,{capabilities:{getMaxAnisotropy:()=>4}},packed,fieldPaving,fieldCloud,fieldFoliage);
   // Both banks of the mill use the same orchard and masonry meshes.
   // Reuse the far silhouettes already packed for the western road.
   for(const name of ['Russet','Drystone'])fieldKit.set('Far'+name,art.load('~'+name));

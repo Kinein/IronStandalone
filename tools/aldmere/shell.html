@@ -203,6 +203,7 @@ const decode=data=>unpack(data).text();
 @@BELOW@@
 async function start(){
   const westData=unpack(@@WEST@@).arrayBuffer();
+  const sprigSource='data:image/png;base64,@@LEAVES@@';
   const groundSource='data:image/jpeg;base64,@@GROUND@@',cloudSource='data:image/jpeg;base64,@@CLOUDS@@';
   const url=URL.createObjectURL(new Blob([await decode(@@THREE@@)],{type:'text/javascript'}));
   const T=await import(url);

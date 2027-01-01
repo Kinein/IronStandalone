@@ -15,7 +15,7 @@ from craft import (b, bpy, bmesh, V, PROJECT, HOLLOW, assets, asset, prepare,
                    quilt, relief, chain, finish, cable, rgb, pick, rand, TIMBER, BOARDS, CLAY,
                    GOLD, CREAM, DARK, IRON, WOOD, STONE, LIME, BRONZE, MOSS)
 from compose import studio, camera, save
-import catalogue, woodlot, orchard, windthrow, highmill, mouths, meridian, charcoal, cleft, aqueduct
+import catalogue, woodlot, orchard, windthrow, highmill, mouths, meridian, charcoal, cleft, aqueduct, stockyard, wildflowers
 
 mode, version, *options = sys.argv[sys.argv.index('--') + 1:]
 kit = {'bramble':'Bramble','garth':'Garth'}[options[0]] if options else 'Hollowbrook'
@@ -35,14 +35,14 @@ def span():
                 for i in range(3):
                     loft(pick(sand),[(i-1,-1.13,s*2.39,.62,.48),(i-1,-.563,s*2.43,.67,.514),
                          (i-1,-.36,s*2.4,.546,.436)],6,.065,.17)
-        for i in range(17):
-            y=-.086-.063*(abs(i-8)/8)**3
-            with at(rand(-.061,.061),y,(i-8)*.366,yaw=rand(-.013,.013),roll=rand(-.015,.015)):
+        for i in range(23):
+            y=-.086-.063*(abs(i-11)/11)**3
+            with at(rand(-.061,.061),y,(i-11)*.271,yaw=rand(-.008,.008),roll=rand(-.012,.012)):
                 c=pick(cedar)
-                length=rand(2.309,2.546)
-                if i in (0,7,9,13,16):
+                length=rand(2.316,2.458)
+                if i in (0,4,8,17,22):
                     length+=.142
-                plank(c,0,0,0,length,.168,rand(.327,.35),.021)
+                plank(c,0,0,0,length,.168,rand(.249,.266),.017)
                 if study:
                     continue
                 # Bare nail heads sit above the runners. Dark tapered checks
@@ -53,7 +53,12 @@ def span():
                     if i%4!=3:
                         with at(s*length*.494,.084,rand(-.083,.076),yaw=rand(-.099,.099)):
                             rod(pick(TIMBER),(0,0,0),(-s*rand(.134,.45),.002,0),.014,.002,5)
-                if i in (1,6,9,10,14):
+                if i in (2,7,14,17,21):
+                    # Small, polished variations where water follows the
+                    # grain, below ankle height. The centre stays level.
+                    for x,z,d in [(-.617,-.024,.23),(.412,.033,.18)]:
+                        rod('d59959',(x-d,.084,z),(x+d,.085,z+.03),.008,.002,5)
+                if i in (1,6,9,13,19):
                     with at(.18,.083,-.09,yaw=.004):
                         for r,t in ((.047,.016),(.025,.007)):
                             loft('915630' if r>.03 else '683824',[(0,-.015,0,r,t),(0,.003,0,r,t)],8,.043)
@@ -78,7 +83,14 @@ def span():
             with finish(LIME,'linen'):
                 plank('4e97ac',-.935,.694,-.4,.054,.77,.431)
             return
+        # A low, slack stay spans the long opening. The open upstream
+        # edge is still an unobstructed route down to the stones.
+        cable('926136',[(-1.076,.646,-2.241),(-1.102,.404,-1.216),
+              (-1.124,.331,.143),(-1.095,.405,1.235),(-1.095,.651,2.246)],.028,7)
         for s in (-1,1):
+            with finish(surface='iron'):
+                hoop('58473e',-1.098,.213,2.242*s,.134,.027,.107,12)
+                pin(-1.094,.208,2.242*s+.142,.031,'b08259')
             # Two courses of splayed rope cross over the handrail and back
             # around the stanchion. Trim the proud ends of the post.
             lathe('c5864e',-1.11,2.247*s,[(1.113,.092),(1.122,.087)],8)
@@ -238,6 +250,8 @@ def hollowbrook():
     charcoal.build(study)
     cleft.build(study)
     aqueduct.build(study)
+    stockyard.build(study)
+    wildflowers.build(study)
     axes={'Wash bridge':(-7,1,1.05),'Washer rail':(-7,1,1.05),'Shingle':(-4.3,1,.46),
           'Marl':(-4.6,4,.65),'Wheelstone':(-4.4,-1.45,.05)}
     axes.update({'Rushes':(-3.31,3.8,0),'Pool leaves':(-3.2,2.1,0),
@@ -251,6 +265,8 @@ def hollowbrook():
     axes.update(charcoal.axes)
     axes.update(cleft.axes)
     axes.update(aqueduct.axes)
+    axes.update(stockyard.axes)
+    axes.update(wildflowers.axes)
     return axes
 
 

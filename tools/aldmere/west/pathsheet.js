@@ -72,8 +72,8 @@ function greenhollowSketch(west,kit,land){
     }
     c.restore();
   }
-  const crags=new Set(['Marl','Lichen tor','Riven slate','Sun shelf','Blast face','Cut bank','Boulder','Shelter rock']);
-  const fences=new Set(['Split rail','Drystone','Hurdle','Wool hurdles','Boundary wall','Lane stile']);
+  const crags=new Set(['Marl','Slate scarp','Lichen tor','Riven slate','Sun shelf','Blast face','Cut bank','Boulder','Shelter rock']);
+  const fences=new Set(['Split rail','Fold bars','Drystone','Hurdle','Wool hurdles','Boundary wall','Lane stile']);
   const marks=west.placed.concat(kit.sets).filter(t=>roofs.has(t.mesh)||crags.has(t.mesh)||fences.has(t.mesh)||
     ['Wash bridge','Pine crossing','Torn shelter','Hay cart'].includes(t.mesh));
   const paths=kit.lanes.map(lane=>{

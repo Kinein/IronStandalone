@@ -4,7 +4,7 @@ const {anchors,pieces,trails}=makePlaces(map),land=makeLand(map,anchors,trails);
 addWaysides(map,land,anchors,pieces);
 const canvas=$('scene'),renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
 $('status').textContent='Unpacking the western woods…';
-const art=await westernPaint(T,renderer,await westData,groundSource,cloudSource);
+const art=await westernPaint(T,renderer,await westData,groundSource,cloudSource,sprigSource);
 const west=makeWest(map,land,anchors,pieces,art.meta),route=westernPath(map,west);
 const country=westernRoadside(map,land,west,route,hash);
 greenhollow(land,west,country,hash);

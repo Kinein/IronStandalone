@@ -66,15 +66,15 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
   }
   function mark(road){
     const {points,width}=road;
-    const steps=width<2.7||points.length<4||width===3.21;
+    const steps=width<2.85||points.length<4||width===3.21||road.name==='Camp path';
     if(!strokes.has(road)){
       const line=axle(points);
-      const gauge=Math.min(.793,width*.216);
+      const gauge=Math.min(1.115,width*.223);
       strokes.set(road,{bed:path(points,0),heel:steps?path(line,.017):null,pair:steps?[]:[path(line,gauge),path(line,-gauge)]});
     }
     const {bed,pair,heel}=strokes.get(road);
     ink.strokeStyle='#ff0000';
-    for(const [w,a] of [[1.38,.074],[1.14,.11],[.96,.205],[.807,.297],[.61,steps?.344:.11]]){
+    for(const [w,a] of [[1.39,.082],[1.165,.137],[.997,.225],[.836,.312],[.626,steps?.314:.142]]){
       ink.lineWidth=width*w;ink.globalAlpha=a;ink.stroke(bed);
     }
     if(heel){
@@ -86,7 +86,7 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       }
     }
     for(const track of pair){
-      for(const [w,a,c] of [[1.28,.157,'#ff0000'],[.742,.23,'#ff0000'],[.58,.116,'#00ff00'],[.31,.353,'#00ff00'],[.182,.68,'#00ff00']]){
+      for(const [w,a,c] of [[1.53,.168,'#ff0000'],[.967,.198,'#ff0000'],[.91,.132,'#00ff00'],[.443,.212,'#00ff00'],[.211,.547,'#00ff00']]){
         ink.lineWidth=w;ink.globalAlpha=a;ink.strokeStyle=c;ink.stroke(track);
       }
     }
@@ -182,6 +182,27 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       vec2 uv=1.-abs(fract(q*.5)*2.-1.);
       return textureGrad(farmTurf,vec2(offset,0.)+.0055+uv*.489,dFdx(q)*.489,dFdy(q)*.489).rgb;
     }
+    // Flat chips pressed into the dry shoulder. Each has a chalky top
+    // and a short shadow on the downhill edge. Fade before subpixel scale.
+    vec3 chips(vec2 p,vec3 bed,float span,float weight){
+      vec2 q=mat2(1.51,-1.06,1.31,1.86)*p;
+      vec2 cell=floor(q);
+      vec3 k=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
+      k+=dot(k,k.yzx+33.33);
+      vec3 h=fract((k.xxy+k.yzz)*k.zyx);
+      vec2 a=fract(q)-.5-.51*(h.xy-.5);
+      a.x+=a.y*(h.x-.5)*1.13;
+      a.y*=1.+h.y*.55;
+      float r=.052+.131*h.z;
+      float d=max(abs(a.y),max(abs(.95*a.x+.37*a.y),abs(a.x*.72-a.y*.87)));
+      float fringe=max(.012,.98*span);
+      float edge=1.-smoothstep(r-fringe,r+fringe,d);
+      float inset=1.-smoothstep(r+.006,r+.038+fringe,d);
+      float soft=(1.-smoothstep(.041,.135,span))*weight*smoothstep(.22,.62,h.z);
+      vec3 chalk=mix(vec3(.387,.243,.142),vec3(.722,.568,.382),h.x);
+      float lit=1.-smoothstep(-.064,.065,a.x+a.y+r*.41);
+      return mix(bed*(1.-soft*inset*.37),chalk*(.93+.36*lit),soft*edge*.78);
+    }
     vec3 pastureBed(vec2 p,float detail){
       vec3 a=texture2D(farmGrain,p*.107).rgb;
       vec3 b=texture2D(farmGrain,p*mat2(.383,.174,-.174,.383)).rgb;
@@ -210,7 +231,7 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       green=mix(green,vec3(.358,.223,.060),mask.b*.82)*grain;
       vec3 clay=farmTile(p*mat2(.263,-.152,.152,.263),0.);
       float warmth=.5+.24*wave.x*wave.y+.26*sin(p.x*1.7-p.y*.94);
-      vec3 dirt=mix(vec3(.328,.182,.087),vec3(.447,.28,.134),warmth);
+      vec3 dirt=mix(vec3(.354,.188,.087),vec3(.481,.304,.16),warmth);
       dirt*=(.61+clay*1.37)*(1.+1.25*(a-.5)+.57*(b-.5));
       // The road is a warm oval in the sun, with a much cooler damp rut.
       // Compare both banks of the same imprint towards the afternoon sun.
@@ -218,19 +239,24 @@ function westernPasturePaint(T,ground,gravel,shadow,centre){
       float rut=mask.g;
       float grade=texture2D(farmSheet,st+sun+bend/192.).g-texture2D(farmSheet,st-sun+bend/192.).g;
       float dry=.43+.19*sin(p.x*.317+p.y*.53)+.22*cos(p.y*.21-p.x*.176)+.16*wave.y;
-      float wear=smoothstep(.041,.6,rut)*(.41+.62*dry+.26*a.r);
+      float bedrock=smoothstep(.22,.79,.43+.25*roots.y+.17*wave.x+1.62*(a.g-.5));
+      float wear=smoothstep(.034,.65,rut)*(.52+.49*dry+.13*a.r)*(1.-.61*bedrock);
       dirt*=vec3(1.)-wear*vec3(.335,.405,.42);
-      dirt*=1.-.291*grade+.044*wear*wave.y;
+      dirt*=1.-(.353-.18*bedrock)*grade+.052*wear*wave.y+.061*(bedrock-.5);
       float gravel=1.09*(a.r-.5)+.57*(b.r-.5)+.086*wave.x+.073*(warmth-.5);
       float crown=1.-smoothstep(.021,.321,mask.g);
       float shoulder=smoothstep(.039,.426,mask.r)*(1.-smoothstep(.69,.975,mask.r));
-      float wash=.176*(tuft-.47)+.087*roots.x+.06*wave.x*roots.y;
+      float wash=.229*(tuft-.47)+.092*roots.x+.067*wave.x*roots.y;
       float road=mask.r+gravel+.081*(dry-.5)+shoulder*wash;
-      float worn=smoothstep(.187,.749,road);
+      float worn=smoothstep(.168,.727,road);
       // A few strokes of living turf break through between dry ruts.
       worn*=1.-.44*shoulder*crown*smoothstep(.52,.92,tuft+.67*(grass.g-.24));
       vec3 clayLight=mix(vec3(.942,.84,.83),vec3(1.195,1.173,1.127),dry);
       dirt*=clayLight*(1.+.117*(b.r-b.b)+.15*(grass.g-.24));
+      if(span<.135&&worn>.01){
+        float shingle=mix(.13,1.,smoothstep(.44,.94,bedrock+.36*shoulder));
+        dirt=chips(p,dirt,span,shingle*(.3+.7*shoulder)*crown);
+      }
       // A scuffed verge, in short overlapping strokes, softens the transition
       // between the golden clay and the long grass under the hedgerow.
       green=mix(green,vec3(.252,.222,.079)*(.46+grass*2.35),.52*smoothstep(.08,.47,road));

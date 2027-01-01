@@ -46,8 +46,9 @@ The [original valley oak study](../../fieldwalks/concepts/valley-oaks.jpg) guide
 forks, light crowns and long sideways reach. [arbor.js](arbor.js) holds the shapes. Each knot
 is `[x,y,z,radius]` with Y up, each crown is `[x,y,z,halfWidth,halfHeight,halfDepth]`.
 [sapwood.js](sapwood.js) sweeps the wood, shades overlapping leaves and builds progressively
-subdivided versions of each surface. [grove.js](grove.js) paints the leaf and wood brushes, then
-uses the same approach transition in the lit and shadow passes. Fine geometry folds onto
+subdivided versions of each surface. [grove.js](grove.js) combines the oak and birch sprays from
+[leafwork.png](../../fieldwalks/concepts/leafwork.png) with lobed shoots, blossom sprays and
+bark in one set of brushes. The lit surface and its shadow share the same transition. Fine geometry folds onto
 the coarser surface before the instance batch changes. A worker prepares adjacent
 resolutions in the background, then releases its memory. Fast travel and browsers
 without workers can build the same buffers on the rendering thread. The movement allowance includes both
@@ -85,7 +86,7 @@ Three more Blender galleries can be opened individually in **Asset Browser → C
 
 | Source | Pieces | Examples |
 | --- | ---: | --- |
-| [Hollowbrook.blend](Hollowbrook.blend) | 69 | Bridge rail, orchard shelter, windpump, working ore skip, wolf oak, kiln and aqueduct |
+| [Hollowbrook.blend](Hollowbrook.blend) | 76 | Bridge, split rails, slate scarp, four wildflowers, orchard shelter, windpump, ore skip, wolf oak, kiln and aqueduct |
 | [Bramble.blend](Bramble.blend) | 25 | Stairs, watch roof, oven, chart desk and spyglass |
 | [Garth.blend](Garth.blend) | 25 | Summer lime, stile, street sign, writing desk and cider stall |
 
@@ -95,6 +96,13 @@ Start in [valley.js](valley.js) to pick an existing pivot, or name a sample from
 - [hollowbank.js](hollowbank.js), [uplands.js](uplands.js) and [waterway.js](waterway.js) stage the cave mouths, the high trail, the cleft and the waterworks. The multi-level surfaces, waterline and local grading are in `hollowbrook()` in [land.js](../land.js). The live and preview builds use that same function.
 - [terrain.js](terrain.js) tests a moving character's feet against the height of the object at the contact point. When adding a jumpable piece, opt in to both a footprint in [export.py](export.py) and the low obstacle list in the terrain code. Check the camera, the top, both approaches and the landing.
 - Place herbs, timber and iron with `herb`, `alder` and `vein`. The latter two keep their stump or slate face when depleted. Use `coffer` for an independent chest and supply an accessible approach. Test with [the live patrols](../live/README.md#playing-and-editing-greenhollow) and all six field layouts.
+
+### Pastures and crossings
+
+- [stockyard.py](stockyard.py) supplies a capped `Fold post` and paired `Fold bars`. A level span measures 3.8 m. Use `wall(points, side, true)` in a farm group to share posts at corners. The bars take their slope from both ends. Test a jump across the middle of a span and check the landing.
+- [wildflowers.py](wildflowers.py) supplies scarlet poppies, oxeyes, a bell spire and field scabious. The `verges` map selects a flower for each planting in the valley. Keep openings in front of gates and interactive herbs.
+- The wagon and scout roads take their widths from [path.js](path.js). Keep the downhill grade, brook knots, bridge scale and watch frame together in `hollowbrook()`. Use `watch.loc` for the stairs and upper floor. The arch, walking surfaces, loot, lamps and guardrails all follow this frame.
+- The exposed seams at Blue Cut face the lower court. The haul road bends around the south end of the scarp to reach the foreman’s stores. The winch the player operates is farther along the route at Hollowbank.
 
 ### Rebuild a roadside set
 

@@ -22,12 +22,12 @@ function greenhollowMesh(tree,level){
   function put(p,n,c,u,v,type,parent=p,pn=n,pc=c,pv=v){
     const i=surface.length;
     pos.push(...p);normal.push(...n);color.push(...c);
-    uv.push(u,v);surface.push(type);next.push(...parent);nextNorm.push(...pn);nextColor.push(...pc);nextV.push(pv);
+    uv.push(type>=2?u*.5:u,v);surface.push(type);next.push(...parent);nextNorm.push(...pn);nextColor.push(...pc);nextV.push(pv);
     return i;
   }
   function quad(a,b,c,d){index.push(a,b,c,c,d,a);}
-  const bark=tint(pale?0xded1ac:pine?0x795343:kind==='willow'?0x796347:0x865c40);
-  const barkShade=tint(pale?0x947963:0x402d34),moss=tint(pale?0x979559:0x787536);
+  const bark=tint(pale?0xded1ac:pine?0x795343:kind==='willow'?0x796347:0xa67652);
+  const barkShade=tint(pale?0x947963:0x453031),moss=tint(pale?0x979559:0x808130);
   // A transported frame keeps the grain flowing around elbows and past
   // knots. The roots bury their small ends on sloped ground.
   function tube(points,order,id){
@@ -86,7 +86,7 @@ function greenhollowMesh(tree,level){
           const a=k*tau/n+id*.615+.227*sin(h*1.7)+.08*h;
           const radial=add(mul(start,cos(a)),mul(turn,sin(a)));
           const ridge=sin(a*5+.3*h)+.61*sin(a*3-.53*h)+.33*sin(a*8+1.2*h);
-          const grain=.058*ridge*(pale?.37:1);
+          const grain=.047*ridge*(pale?.37:1);
           const cuff=leading?1+.22*sat(1-p[1]/max(1.32*foot,.1)):
             (1+.17*sat(1-h/(3*neck)))*(.48+.52*sat(h/(neck*.84)));
           const v=add(p,mul(radial,r*cuff*(1+grain)*(n===3?1.135:1)));
@@ -99,7 +99,7 @@ function greenhollowMesh(tree,level){
             const flute=.5+.5*cos(az*5+phase+.6*height+.431*sin(az*3+height));
             const tip=1.41+.483*cos(az*3-.6*phase)+.28*sin(az+.45*phase);
             const rise=sat(1-height/tip);
-            const reach=foot*rise**1.49*(.13+1.66*flute**1.71)*(.94+.251*sin(2*az+phase));
+            const reach=foot*rise**1.59*(.073+1.48*flute**2.07)*(.94+.251*sin(2*az+phase));
             relief=1+rise*.76*(flute-.48);
             v[0]+=radial[0]*reach;v[2]+=radial[2]*reach;
             v[1]+=base*(p[1]-v[1]);
@@ -114,12 +114,12 @@ function greenhollowMesh(tree,level){
           }
           const shadow=.5+.5*sin(a*3-.64*h+.47*id);
           const shade=.146+.34*sat(-norm[1])+.27*sat(h/arc[last])+.065*shadow;
-          let c=mul(mix(bark,barkShade,shade),.975+grain*2.58+.185*sin(a*2+.32*h));
+          let c=mul(mix(bark,barkShade,shade),1+grain*2.88+.23*sin(a*2+.41*h));
           if(leading&&foot){
             const green=sat(1-v[1]/(foot*1.37)+sin(a*4+h*2)*.35);
-            c=mul(mix(c,moss,green*.812*(.6+.4*sin(a-1))),relief);
+            c=mul(mix(c,moss,green*.754*(.73+.27*sin(a-1))),relief);
           }
-          row.push({v,norm,c,u:k/n,y:h/(.61+1.87*points[0][3]),axis:p});
+          row.push({v,norm,c,u:k/n,y:h/(.48+1.354*points[0][3]),axis:p});
         }
         rows.push(row);
       }
@@ -227,11 +227,14 @@ function greenhollowMesh(tree,level){
   // Crown shoulders stay in all three meshes. The curled edge sprays
   // fold back into the shoulders, never snap to a different tree.
   const shades=(tree.palette||(pine?[0x214143,0x477452,0x9eae59]:
-    pale?[0x344e43,0x84ac52,0xdef079]:[0x243f36,0x708c37,0xe2bd4d])).map(tint);
+    pale?[0x344e43,0x84ac52,0xdef079]:[0x304937,0x7d9138,0xffcf50])).map(tint);
+  const oak=kind==='oak'&&!tree.palette;
   const top=max(...crowns.map(q=>q[1]+q[4]));
   function green(v){
     return v<.52?mix(shades[0],shades[1],sat(v/.52)):mix(shades[1],shades[2],sat((v-.52)/.48));
   }
+  const bloom=kind==='pear'||kind==='briar';
+  const petal=tint(kind==='pear'?0xffcdc6:0xffb5c1);
   function cluster(q,j){
     const [x,y,z,w,h,d]=q;
     const rng=i=>noise(j*167+51+i);
@@ -242,26 +245,26 @@ function greenhollowMesh(tree,level){
       if(v<=y+.23*h)continue;
       cover=max(cover,sat(1-Math.hypot(u-x,b-z)/(w*.57+r))*sat(1-(v-y)/(5*r)));
     }
-    const light=sat(y/top*1.68-.682-cover*.61+.245*(rng(101)-.5));
+    const light=sat(y/top*1.68-.619-cover*.436+.126*(rng(101)-.5)+(oak?.038:0));
     const angle=rng(51)*tau;
     // Not every crown is a radial umbrella. The upper fans drift
     // sideways, overlap their neighbours and turn toward one lit edge.
-    const lean=(rng(158)-.5)*.61,drift=(rng(149)-.5)*.46;
-    const sun=angle+.51+rng(129)*2.33,cap=.74+.321*rng(131);
-    const axis=.58*(rng(149)-.5),tilt=.74*(rng(98)-.5);
+    const lean=(rng(158)-.5)*.357,drift=(rng(149)-.5)*.31;
+    const sun=angle+.51+rng(129)*2.33,cap=(oak?.824:.74)+.321*rng(131);
+    const axis=.39*(rng(149)-.5),tilt=.48*(rng(98)-.5);
     const spot=(a,r,v)=>[
       x+(r*cos(a)+lean*v)*w,
       y+(v*cap+r*(axis*cos(a)+tilt*sin(a)))*h,
       z+(r*sin(a)+drift*v)*d
     ];
     const n=5;
-    const base=put(spot(angle+.8,.16,-.458),[0,-1,0],mul(green(.032),.93),.25,.25,2);
+    const base=put(spot(angle+.8,.13,-.227),[0,-1,0],green(.19),.25,.25,2);
     const peak=put(spot(angle+.7,.11,.949),[0,1,0],green(.42+.55*light),.25,.25,2);
     for(let k=0;k<n;k++){
       const a=angle+k*tau/n;
-      const r=.857+.23*rng(k),v=.473*(rng(k+16)-.5);
-      const color=.144+.129*light+.124*(rng(k+35)-.5);
-      const u=.207*cos(a),b=.207*sin(a);
+      const r=.736+.141*rng(k),v=.292*(rng(k+16)-.5);
+      const color=.184+.184*light+.106*(rng(k+35)-.5);
+      const u=.239*cos(a),b=.239*sin(a);
       put(spot(a,r,v+.038),unit([cos(a),.13,sin(a)]),green(color),.25+u,.25+b,2);
       const i=base+2+k,adjacent=base+2+((k+1)%n);
       index.push(peak,adjacent,i,base,i,adjacent);
@@ -274,6 +277,8 @@ function greenhollowMesh(tree,level){
       const c=cos(a),s=sin(a);
       const reach=depth+drop;
       const type=column===1?3:4;
+      const flower=bloom&&column===3;
+      const tile=pine?3:flower?(tier===2?5:7):column===1?(sin(2*a+.7*j)>.39?6:1):pale?4:2;
       const norm=unit([.67*c,.84,.67*s]);
       const id=surface.length;
       const m=tier===2?1:2;
@@ -281,16 +286,17 @@ function greenhollowMesh(tree,level){
         const t=i/m*2-1,arch=m===1?.79:1-t*t;
         for(let k=0;k<2;k++){
           const r=k?reach+.11*arch:depth+.035*arch;
-          const u=t*width*(k?1:.57);
+          const u=t*width*(k?1:pine?.57:.826);
           const v=(k?end:high)+arch*(k?.15:.064)+t*start;
           const p=spot(a,r,v);
           p[0]-=u*s*w;p[2]+=u*c*d;
           const face=unit(add(norm,[-.49*t*s,(k?-.41:.32)+arch*.19,.49*t*c]));
-          const shade=glow+.149*arch+(k?-.142:.033)+.064*cos(a-sun);
-          const baseU=pine||column===1?.5:0,baseV=pine||column!==1?.5:0;
-          const u0=baseU+.012+.476*i/m,v0=baseV+.012+.476*(1-k);
+          const shade=glow+.083*arch+(k?-.088:.073)+.073*cos(a-sun);
+          const baseU=(tile>3?1:0)+tile%2*.5,baseV=tile%4>1?.5:0;
+          const u0=baseU+.006+.488*(cos(a)>.02?i/m:1-i/m),v0=baseV+.006+.488*((tile===1&&tier===1)?k:1-k);
           const pivotSpread=mix(pivot,spot(a,.62,-.02),.41);
-          put(p,face,green(shade),u0,v0,type,level===tier&&tier<2?pivotSpread:p);
+          const paint=flower?mul(petal,.58+.35*sat(shade)):green(shade);
+          put(p,face,paint,u0,v0,type,level===tier&&tier<2?pivotSpread:p);
           if(i&&k){
             const b=id+2*i;
             quad(b-2,b,b+1,b-1);
@@ -300,12 +306,35 @@ function greenhollowMesh(tree,level){
     }
     for(let i=0;i<n;i++){
       const a=angle+tau*(i+.52)/n;
-      fan(a,.29,.612+.264*rng(62+i),.767+.21*rng(i+22),.758+.279*rng(74+i),
-          .46*(rng(107+i)-.5),-.387-rng(98+i)*.58,.169+.403*light+.23*(rng(i+103)-.5),2,1);
-      if(!pine&&kind!=='willow'&&i%2===0){
-        // A shorter shoot turns out of the shade on one shoulder.
-        fan(a+.35,.617,.198+.133*rng(81+i),.384+.148*rng(142+i),.553+.271*rng(84+i),
-          .316*(rng(i+47)-.5),-.29-.264*rng(i+14),.188+.29*light+.145*rng(i+26),1,2);
+      // The broad skirts interlock and hold the overall outline at
+      // every range. Alternate the slant and length of the tips so that
+      // the outside reads as one bough turning through the light.
+      const extent=pine?.764:.907;
+      fan(a,.159,extent+.171*rng(62+i),.895+.207*rng(i+22),.968+.206*rng(74+i),
+          .361*(rng(107+i)-.5),-.563-rng(98+i)*.397,.24+.448*light+.134*(rng(i+103)-.5),2,1);
+      if(oak){
+        // High shoulders curve back into the apex. A few hands of
+        // strongly lit leaves follow them right out to the skyline.
+        const side=.22+.141*rng(262+i);
+        const tilt=.241*(rng(306+i)-.5);
+        fan(a-.328,.042,.394+side,1.182+tilt,.72,tilt,.06+.38*rng(i+217),
+          .374+.532*light,2,2);
+        fan(a+.201,.394,.174+side,1.062+tilt,.454,tilt,.123-.287*rng(i+91),
+          .341+.469*light,0,2);
+      }
+      if(!pine&&kind!=='willow'){
+        fan(a+.341,.509,.279+.149*rng(81+i),.488+.179*rng(142+i),.546+.168*rng(84+i),
+          .339*(rng(i+47)-.5),-.387-.436*rng(i+14),.186+.393*light+.129*rng(i+26),1,2);
+        // Curl back beneath the shoulder, so the bottom of the tree
+        // has a leafy rim even when the camera is right under a branch.
+        fan(a-.092,.12,.566+.221*rng(61+i),.006,.897+.102*rng(i+117),
+          .29*(rng(i+37)-.5),-.656-.201*rng(i+13),.082+.167*light,1,1);
+      }
+      if(bloom&&(kind==='pear'?i%2===0:i===2)){
+        // Keep some of the pink blossom on the far silhouette. It rests
+        // just on the surface, allowing green to show between racemes.
+        fan(a,.272,.675,.996+.19*rng(i+22),1.043+.179*rng(74+i),
+          .307*(rng(107+i)-.5),-.782-rng(98+i)*.471,light,2,3);
       }
       if(kind==='willow'&&y<5.84){
         fan(a+.32,.748,.34,.38,.31,.168,-1.549-1.169*rng(32+i),.158+.29*light,2,2);
@@ -325,21 +354,19 @@ function greenhollowMesh(tree,level){
       if(kind==='pear'||kind==='briar'||kind==='lime'){
         for(let i=0;i<(kind==='lime'?2:5);i++){
           const a=angle+tau*(i+.54)/n,r=(kind==='lime'?.038:.114)*w;
-          const p=spot(a,1.048,.168-.496*rng(37+i));
+          const p=spot(a,.953,.218-.331*rng(37+i));
           blossom(p,a,r);
           if(j%3!==1)blossom(add(p,[-sin(a)*r*1.198,r*.661,cos(a)*r*1.198]),a-.3,r*.71);
         }
       }
-      for(let i=0;i<9;i++){
-        const a=angle+tau*(i+.07)/9;
+      for(let i=0;i<6;i++){
+        const a=angle+tau*(i+.07)/6;
         const side=cos(a-sun);
         const lift=.097*side+.061*sin(2*a);
-        fan(a+.113,.063,.327+.265*rng(i+71),.915+.139*rng(i+86)+lift,.499+.405*rng(i+118),
-          .29*(rng(i+36)-.5),-.039+.365*rng(111+i)+lift,.288+.452*light+.131*side+.254*(rng(i+43)-.5),0,2);
-        fan(a-.17,.527,.253+.184*rng(58+i),.32+.421*rng(33+i),.456+.235*rng(131+i),
-          .343*(rng(i+43)-.5),-.382-.43*rng(i+29),.117+.34*light+.28*(rng(i+66)-.5),0,2);
-        if(i%3!==1)fan(a+.09,.24,.27+.21*rng(i+38),-.19,.39+.29*rng(47+i),
-          .41*(rng(i+59)-.5),-.62-rng(51+i)*.34,.023+.129*light+.121*rng(i+122),0,2);
+        fan(a+.113,.042,.302+.235*rng(i+71),.988+.157*rng(i+86)+lift,.625+.321*rng(i+118),
+          .308*(rng(i+36)-.5),-.031+.37*rng(111+i)+lift,.333+.421*light+.125*side+.13*(rng(i+43)-.5),0,2);
+        if(i%2===0)fan(a-.17,.54,.299+.134*rng(58+i),.299+.417*rng(33+i),.48+.268*rng(131+i),
+          .39*(rng(i+43)-.5),-.428-.438*rng(i+29),.152+.303*light+.227*(rng(i+66)-.5),0,2);
       }
     }
   }

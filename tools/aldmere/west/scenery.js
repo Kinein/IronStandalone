@@ -195,11 +195,12 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
   }
   outside.add(meadow.group);
   const deg=Math.PI/180,boxes=new Map(),key=(i,j)=>i+j*4096;
-  for(const p of roadside.plants){
+  function plant(p){
     const id=key(Math.floor(p.x/64),Math.floor(p.z/64));
     if(!boxes.has(id))boxes.set(id,[]);
     boxes.get(id).push(p);
   }
+  for(const p of roadside.plants)plant(p);
   function matrix(p){
     dummy.position.set(p.x,p.y,p.z);
     dummy.rotation.set((p.pitch||0)*deg,p.yaw*deg,(p.roll||0)*deg,'YXZ');
@@ -511,5 +512,5 @@ function westernScenery(T,land,art,west,roadside,hash,fields){
     }
     grove.prepare(byName);
   }
-  return {outside,still,pieceName,pickable,show,matrix,wakes,batches};
+  return {outside,still,pieceName,plant,pickable,show,matrix,wakes,batches};
 }

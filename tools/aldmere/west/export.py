@@ -34,7 +34,7 @@ SOLID = {
     'Rest chapel', 'Lychgate', 'Wheat marker', 'Old tablet',
     'Sun shelf', 'River stones', 'Split slate', 'Lichen tor', 'Moss slab', 'Rock shelter', 'Hollow snag',
     'Nurse log', 'Trail coffer', 'Empty coffer',
-    'Washer rail', 'Skid log', 'Saw block', 'Marl', 'Fallen cart', 'Riven slate', 'Log shelter', 'Ore windlass',
+    'Fold post', 'Fold bars', 'Slate scarp', 'Washer rail', 'Skid log', 'Saw block', 'Marl', 'Fallen cart', 'Riven slate', 'Log shelter', 'Ore windlass',
     'Bee house', 'Picker ladder', 'Crook light', 'High shelf', 'Windthrow', 'Shield and pack', 'Windpump', 'Pump trough',
     'Red Sail fork', 'Ore headframe', 'Rail stop', 'Alder flume', 'Blast face', 'Blue schist', 'Wolf oak', 'Sun wheel', 'Lost hour',
     'Charcoal kiln', 'Ash awning', 'Charcoal basket', 'Cleaved billets',
@@ -115,7 +115,7 @@ def footprint(key, mesh, coords):
                'Watch bell','Hurdle','Wool hurdles','Hay cart','Thorn fence','Hayrick',
                'Split rail','Drystone','Garden gate','Log pile','Nurse log','Moss slab',
                'River stones','Sun shelf','Split slate','Stock trough','Empty coffer','Chopping block',
-               'Washer rail','Skid log','Saw block','Marl','Fallen cart','Riven slate','High shelf','Windthrow','Shield and pack','Pump trough',
+               'Fold post','Fold bars','Slate scarp','Washer rail','Skid log','Saw block','Marl','Fallen cart','Riven slate','High shelf','Windthrow','Shield and pack','Pump trough',
                'Rail stop','Alder flume','Blast face','Blue schist','Wolf oak','Ore headframe','Lost hour',
                'Charcoal kiln','Charcoal basket','Cleaved billets','Bakeboard','Chart desk','Watch glass',
                'Boundary wall','Lane stile','Rook ward','Writing bench','Cider stall','Kiln jars'):
@@ -329,7 +329,7 @@ def pasture_models(source, walks):
         assert len(pieces) == expected, (name, len(pieces))
         return sha256(path.read_bytes()).hexdigest(), pieces
 
-    brook, brook_pieces = gallery('Hollowbrook', 69, {
+    brook, brook_pieces = gallery('Hollowbrook', 76, {
         'Barked alder':.206, 'Late pear':1.074, 'Cliff pine':.581, 'Scarp yew':.583})
     bramble, bramble_pieces = gallery('Bramble', 25, {'Crest oak':1.427, 'Briar apple':.506})
     garth, garth_pieces = gallery('Garth', 25, {'Summer lime':1.636})

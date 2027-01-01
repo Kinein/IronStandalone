@@ -11,7 +11,7 @@ axes={'Log shelter':(.1,2.1,0),'Saw block':(.7,-.6,0),'Skid log':(-1.26,-2.72,.1
       'Ore windlass':(6,4,0),'Ore bucket':(6,1.81,2.75),'Fallen cart':(7,-3.3,0),'Mattock':(5.83,-4.76,.054),
       'Riven slate':(3,-2,0),'Iron flowers':(3,-2,0)}
 bark=('684329','593422','674029','52332a','754129','764529','71442c')
-canvas=('36696f','3d7679','3b7072','3f7a7c','498282')
+canvas=('366870','40777b','437d82','477e84','467c80')
 shale=('58535b','72615c','52525a','81726a','675d5f')
 
 
@@ -25,7 +25,7 @@ def shed_cover():
         return x,h,z
     grid=[[point(i/8,j/10) for i in range(-8,9)] for j in range(-10,11)]
     with finish(LIME,'linen'):
-        strip(lambda i,j: '9eac84' if j in (1,16) else canvas[(3*j+i//6)%len(canvas)],grid,(0,-.041,0),.052)
+        strip(lambda i,j: 'bcb98d' if j in (1,16) else canvas[min(abs(j-8)//2,4)],grid,(0,-.041,0),.018)
         for v in (-1,1):
             cable('8c9f79',[point(i/8,v) for i in range(-8,9)],.021,5)
             for i in range(5):
@@ -40,6 +40,17 @@ def shed_cover():
                     row.append((x+j*.046*u,y-.014-j*(.156+.049*cos(1.7*i)),z))
                 grid.append(row)
             strip(lambda _,j:canvas[j%5],grid,(u*.031,0,0))
+        # Reinforce each seam and hem the long scalloped return. Avoid
+        # a dark, straight stripe across the open side of the shelter.
+        for u in (-.625,0,.625):
+            cable('729e92',[point(u,j/10) for j in range(-10,11)],.014,6)
+        for s in (-1,1):
+            for u in (-.91,.875):
+                x,y,z=point(u,s)
+                with at(x,y,z):
+                    strip('ca9c64',[[(-.054,.056,.017),(.054,.048,.018)],
+                          [(-.052,-.066,.061),(.04,-.071,.063)],
+                          [(-.033,-.156,.027),(.046,-.139,.038)]],(0,0,-.014))
     for j in range(3):
         x=(-2.33,-.177,2.025)[j]
         # The fork peeks above the tarp on the corner poles.
@@ -63,17 +74,24 @@ def shed_cover():
         for j in range(5-i):
             x=-1.674+.492*j+.249*i
             y=.388+.424*i
-            z=rand(.997,1.265)
-            r=rand(.22,.255)
-            rod(pick(bark),(x,y,-1.281),(x,y,z),r,.245,10)
+            z=rand(.918,1.267)
+            r=rand(.222,.25)
+            rod(pick(bark),(x,y,-1.281),(x,y,z),r,r+.003,15)
             for side,d in ((1,z),(-1,-1.281)):
                 rod(pick(('dca26b','cf9b65','e8b982')),(x,y,d-.019*side),
-                    (x,y,d+.006*side),.207,.214,10)
-                rod('c08755',(x+.024,y-.009,d),(x+.024,y-.009,d+.011*side),.131,.12,9)
-                rod('e4ac73',(x+.024,y-.009,d),(x+.024,y-.009,d+.013*side),.107,.10,9)
-                rod('825632',(x+.019,y,d),(x+.019,y,d+.016*side),.024,n=6)
-                with at(x,y,d+.015*side,roll=rand(-pi,pi)):
+                    (x,y,d+.006*side),r*.875,r*.897,16)
+                # Eccentric rings and radial splits on the cut, with
+                # pale sapwood visible just inside the dark rind.
+                u,v=rand(-.044,.033),rand(-.042,.042)
+                for k,(ratio,c) in enumerate(((.722,'b47743'),(.666,'e7b577'),
+                          (.415,'bf8750'),(.357,'d7a563'),(.112,'855631'))):
+                    a=x+u*(1-ratio)
+                    f=y+v*(1-ratio)
+                    rod(c,(a,f,d+.001*side),(a,f,d+(.009+.0034*k)*side),r*ratio,n=14)
+                with at(x,y,d+.022*side,roll=rand(-pi,pi)):
                     rod('775138',(0,.203,0),(.033,.073,.001),.012,.003,5)
+                    if j%2==0:
+                        rod('80522b',(-.167,-.134,0),(-.116,-.068,.002),.008,.002,5)
     # The stack of kindling occupies only one side, leaving a shelter.
     for j in range(3):
         with at(.93+.36*j,0,rand(-.7,.18),roll=rand(-.11,.1)):
@@ -305,10 +323,11 @@ def seam():
                   (.246,1.03,.23),(.552,1.201,.124),(.704,1.323,.201),(.862,1.426,.154),
                   (1.087,1.393,.113)]:
                 with at(x,v,gem(x,v)+.031,roll=.424,pitch=.136):
-                    loft(pick(('6690ae','8292a5','4b6884','7e98b5')),
+                    loft(pick(('81a8c0','a1b7c8','597c9f','84a8c6')),
                          [(0,-d,-.076,d*.819,d*.924),(0,-.014,0,d*1.132,d*1.073),
                           (.045,d*.68,.031,d*.841,d*.896),(.031,d,.079,d*.452,d*.517)],6,.175,.057)
-                    rod('a2d9ed',(-d*.33,d*.41,d*.86),(d*.41,d*.78,d*.94),.017,.008,5)
+                    rod('c0e8ff',(-d*.33,d*.41,d*.86),(d*.41,d*.78,d*.94),.018,.006,6)
+                    rod('b8d5e0',(d*.39,-d*.61,d*.913),(d*.774,-d*.24,d*.81),.014,.005,5)
 
 
 def barrow():

@@ -3,7 +3,7 @@
 function westernRoadside(map,land,west,path,random){
   const sections=new Map(),cell=32,code=(i,j)=>i+j*4096;
   const roads=[...map.roads,...path.tracks];
-  function width(r){return r.branch?.88:r.foot?1.18:r.minor?2.16:3.47;}
+  function width(r){return r.width&&(r.branch||r.name==='Wagon track')?r.width*.5:r.foot?1.18:r.minor?2.16:3.47;}
   for(const r of roads){
     for(let i=1;i<r.points.length;i++){
       const [x,z]=r.points[i-1],[u,v]=r.points[i];

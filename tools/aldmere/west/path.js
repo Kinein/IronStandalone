@@ -103,12 +103,17 @@ function westernPath(map,west){
 
   // Smaller paths branch from the expedition road. They appear on the
   // atlas and on the ground without diverting the walk through town.
+  const widths={'Scout trail':4.45,'Boar run':3.61,'Camp path':3.47,'Orchard path':3.78,
+    'Dry Mouth track':3.09,'Forest trail':2.74,'Spring Mouth track':3.24};
   const branch=(name,...knots)=>{
     track(...knots);
-    Object.assign(tracks.at(-1),{name,branch:true});
+    Object.assign(tracks.at(-1),{name,branch:true,width:widths[name]});
   };
   branch('Scout trail',[-5497,-3613],[-5499,-3599],[-5517,-3566],[-5527,-3491],
-    [-5517,-3460],[-5511,-3444],[-5511,-3420],[-5489,-3407],[-5464,-3382],[-5452,-3334],[-5474,-3254],[-5486,-3232],[-5495,-3225]);
+    [-5517,-3460],[-5511,-3444],[-5511,-3420],[-5489,-3407],[-5464,-3382],
+    // Reach the deck squarely, then swing past the bank and turn
+    // through the stone gap before the arch.
+    [-5452,-3334],[-5451.117,-3311.317],[-5466.71,-3288.583],[-5474,-3254],[-5486,-3232],[-5495,-3225]);
   branch('Boar run',[-5497,-3212],[-5494,-3192],[-5516,-3145],[-5532,-3075],
     [-5520,-2991],[-5469,-2903],[-5461,-2837],[-5479,-2778],[-5480,-2766]);
   branch('Camp path',[-5473,-2760],[-5443,-2756],[-5378,-2780],[-5301,-2773],

@@ -36,14 +36,8 @@ function wagonMill({kit,west,grouping,alder,vein,herb,station,flowers,edge,berry
   edge(mill,'Brake',[-8.391,-9.327,-43,.861],[-9.932,-14.141,-57,1.172]);
   // The wheel track through the grain is raised and dry. The lee of
   // the bank catches blossom around one split tree and its old picker.
-  mill.grove([['Late pear',-8.682,-40.54,34,1.202],['River birch',-7.136,-35.492,-54,.917],
-    ['River birch',-5.648,-38.472,11,1.247],['HillOak',-31.471,-39.283,-89,1.641],
-    ['Russet',-9.918,-53.26,73,.946],['Cypress',-11.868,-57.441,19,1.012],
-    ['Cypress',-10.32,-57.56,81,1.18],['HillOak',-28.517,-61.711,146,1.793],
-    ['Pasture oak',29.224,-51.048,-108,1.473],['River birch',27.996,-55.89,103,.991],
-    ['WindOak',-23.028,-80.203,14,1.636],['WaysideOak',-19.683,-94.711,47,1.805],
-    ['River birch',-13.483,-93.911,93,1.112],['River birch',-9.472,-91.521,45,.82],
-    ['Cypress',13.871,-84.339,37,1.329],['Cypress',15.781,-88.022,78,1.031]]);
+  mill.grove([['Late pear',-8.682,-40.54,34,1.172],['HillOak',-32.471,-39.283,-89,1.761],
+    ['Pasture oak',33.124,-48.048,-108,1.473],['River birch',-13.483,-93.911,93,1.112]]);
   mill.edge('Pear drift',-6.472,-39.411,41,1.124);
   mill.piece('Marl',-5.286,-41.8,56,[.891,.767,1.221],-.376);
   mill.edge('Moss slab',-7.584,-42.533,27,1.039);
@@ -64,7 +58,7 @@ function wagonMill({kit,west,grouping,alder,vein,herb,station,flowers,edge,berry
   mill.edge('Hay crib',13.93,-68.772,6,.952);
   mill.edge('Pail',12.103,-63.412,47,.88);
   mill.edge('Wool hurdles',14.396,-73.202,-58,.948);
-  mill.edge('Crook light',5.38,-65.628,61,1.07,-.283);
+  mill.edge('Crook light',4.932,-63.537,61,1.07,-.283);
   mill.yard(9.269,-64.071,4.971,2.974,48,.862);
   mill.yard(9.048,-68.64,4.452,3.681,-48,.42);
   mill.path(1.738,[[1.132,-60.821],[2.158,-62.69],[2.079,-65.821],
@@ -91,25 +85,24 @@ function brambleWatch({kit,land,grouping,clearing,herb,coffer,edge}){
   const n=land.brook.watch,watch=grouping(n);
   kit.bends.watch=n;
   kit.places.push({x:n.x,z:n.z,label:'Bramble Watch',symbol:'lookout'});
-  clearing(n,-3.3,4.933,19.453,10.497);
+  clearing(n,-3.3,4.933,19.453*n.span,10.497*n.depth);
   function mount(mesh,u,v,h=0,turn=0,k=1){
-    const p=watch.piece(mesh,u,v,turn,k);
+    const p=watch.piece(mesh,u,v,turn,[k*n.span,k*n.rise,k*n.depth]);
     p.y=n.y+h;
     return p;
   }
   mount('Watch stair',0,0);
   mount('Watch trestle',0,0);
   mount('Watch canopy',-4.153,3.16,n.walk);
-  mount('Watch drape',1.479,4.372,n.walk+.925);
-  mount('Watch ivy',-3.451,4.475,n.walk-.192);
-  mount('Spill ivy',-.765,4.49,n.walk-.277,0,1.278);
-  mount('Spill ivy',-6.121,4.498,5.148,-4,1.684);
-  mount('Spill ivy',-.897,-1.709,5.291,179,1.161);
-  mount('Latcher',2.769,4.451,3.727,-9,1.032);
-  watch.grove([['Crest oak',5.917,3.338,-13,.906,1.158],['River birch',-15.584,-2.61,64,1.075],
-    ['Cypress',-17.519,-3.981,-64,1.12],['River birch',-14.29,-3.721,-45,.843]]);
+  mount('Watch drape',1.479,4.372,n.walk+.925*n.rise);
+  mount('Watch ivy',-3.451,4.475,n.walk-.192*n.rise);
+  mount('Spill ivy',-.765,4.49,n.walk-.277*n.rise,0,1.278);
+  mount('Spill ivy',-6.121,4.498,5.148*n.rise,-4,1.684);
+  mount('Spill ivy',-.897,-1.709,5.291*n.rise,179,1.161);
+  mount('Latcher',2.769,4.451,3.727*n.rise,-9,1.032);
+  watch.grove([['Crest oak',7.934,3.28,-13,1.145,1.093]]);
   watch.yard(-16.227,3.246,3.322,1.523,-3,.668);
-  watch.path(1.386,[[3.171,12.803],[.628,11.636],[-3.178,10.228],[-6.652,9.662],
+  watch.path(3.36,[[3.171,12.803],[.628,11.636],[-3.178,10.228],[-6.652,9.662],
     [-12.241,9.41],[-16.212,8.118],[-18.106,5.773],[-18.137,4.341],[-16.642,3.204]]);
   for(const [u,v,a,w,h,d,y] of [[-5.363,5.264,17,.813,.741,.674,-.271],
     [-3.455,5.131,63,.641,.561,.646,-.123],[-8.574,4.567,37,.934,1.583,.671,-.263],
@@ -137,11 +130,8 @@ function scoutApproach({kit,bend,alder,vein,herb,flowers,edge,berry}){
   const bendFruit=bend('verge',29,30);
   // A single trail from the wreck. The rider cut through the fence and
   // scattered fruit downhill. The next clue is the packing yard below.
-  bendFruit.grove([['Briar apple',5.229,6.927,-14,1.102,1.121],
-    ['River birch',13.549,-2.974,-13,.902],['River birch',12.799,-.791,-34,1.121],
-    ['WindOak',-9.558,24.017,36,1.281,1.163],['Cypress',-17.428,20.837,-17,1.156],
-    ['Russet',-20.132,.314,-14,.911],['Russet',-22.631,-4.593,14,.879],
-    ['WindOak',-38.296,-12.712,166,1.657]]);
+  bendFruit.grove([['Briar apple',5.229,6.927,-14,1.132,1.102],
+    ['WindOak',-39.296,-16.712,166,2.133]]);
   bendFruit.piece('Marl',6.26,13.114,116,[.785,.58,.624],-.254);
   bendFruit.piece('Marl',5.153,15.383,69,[.719,.664,.546],-.174);
   bendFruit.edge('Marl',6.678,4.26,47,[.947,.771,.684],-.201);
@@ -176,8 +166,6 @@ function scoutApproach({kit,bend,alder,vein,herb,flowers,edge,berry}){
   bendFruit.edge('Skid log',-6.936,-3.178,-52,.784);
   flowers(bendFruit,'WoodSorrel',[-6.593,-3.621,5,4.649,1.766,1.142],
     [7.367,-9.623,72,5.193,1.242,1.306],[3.72,-17.916,98,8.546,2.261,1.139]);
-  bendFruit.grove([['HillOak',9.268,-17.417,-1,1.742],['Cypress',11.459,-21.041,-41,.928],
-    ['River birch',16.655,-28.732,68,.917],['Russet',-16.84,-23.607,99,1.03]]);
   bendFruit.edge('Marl',6.594,-22.143,-48,[.828,.658,1.112],-.292);
   bendFruit.edge('Gold bracken',5.676,-21.116,82,.821);
   bendFruit.edge('Moss slab',5.363,-23.479,53,1.024);
@@ -186,9 +174,6 @@ function scoutApproach({kit,bend,alder,vein,herb,flowers,edge,berry}){
   // The cottage has a line of trampled grass running from the pasture to
   // a narrow lode. Its stonework came from exactly the same hillside.
   const pasture=bend('copseView',22,28);
-  pasture.grove([['River birch',4.607,13.557,43,.951],['River birch',6.342,12.41,18,1.153],
-    ['WindOak',-12.468,18.483,-33,1.385],['WaysideOak',10.269,-19.041,116,1.798],
-    ['HillOak',-12.913,-9.261,90,1.373],['Cypress',13.687,-20.879,19,1.231]]);
   pasture.piece('Marl',7.609,5.439,45,[.943,.867,1.312],-.268);
   pasture.edge('Split slate',7.282,-1.227,28,.832);
   pasture.edge('Marl',14.783,-6.649,11,[1.113,1.369,1.616],-.344);
@@ -202,11 +187,14 @@ function scoutApproach({kit,bend,alder,vein,herb,flowers,edge,berry}){
   vein(pasture,'cut-wall',11.71,-7.566,-91,.896,-.227);
   berry(pasture,'seeds',-5.597,-6.102,-81,.976);
   alder(pasture,'strut',4.067,-18.589,42,.936);
-  edge(pasture,'Crab rose',[-6.263,1.673,64,.942],[6.279,-16.849,-57,1.069]);
+  // A low band of oxeyes and a few taller foxgloves. Leave the berry
+  // patch exposed between the stones and the nearest flowers.
+  flowers(pasture,'Daisy',[-4.92,1.044,81,4.815,1.476,1.365]);
+  flowers(pasture,'Poppy',[-5.017,-8.836,82,3.951,1.246,1.126]);
   edge(pasture,'Gold bracken',[4.416,3.537,58,1.017],[4.669,4.561,135,.873],
     [12.914,-12.926,-14,1.014]);
-  flowers(pasture,'Foxglove',[-5.883,-2.134,82,5.664,1.217,.842],[4.643,7.997,101,6.443,1.259,.811]);
-  flowers(pasture,'Daisy',[2.861,-20.576,46,5.814,2.318,1.202],[-6.543,-11.681,134,3.86,.959,.912]);
+  flowers(pasture,'Foxglove',[-5.361,-2.047,82,5.644,1.617,1.043],[4.643,7.997,101,6.443,1.259,.811]);
+  flowers(pasture,'Daisy',[2.861,-20.576,46,5.814,2.318,1.202],[-5.644,-11.681,104,4.71,1.183,1.023]);
   herb(pasture,'lime-bank',2.477,-1.763,-106,.851);
 
   // Downstream a watering place is cut into the pen. The line right
@@ -229,12 +217,7 @@ function scoutApproach({kit,bend,alder,vein,herb,flowers,edge,berry}){
   flowers(pen,'WoodSorrel',[-7.742,-1.866,73,4.344,1.782,.987],
     [-10.563,4.816,147,4.701,1.379,.927]);
   pen.edge('Tread flags',-.397,-3.841,61,.743,.006);
-  pen.grove([['Briar apple',6.829,4.338,30,.988,1.059],['River birch',6.416,7.853,-91,1.087],
-    ['River birch',10.317,6.277,17,1.119],['HillOak',11.642,-9.327,-19,1.479],
-    ['WindOak',-14.736,-11.782,71,1.579],['River birch',-7.314,-15.268,116,.923],
-    ['River birch',-6.384,-17.717,-42,1.109],['Russet',-4.794,-26.611,-13,.844],
-    ['WindOak',-12.613,-29.761,81,1.452],['Cypress',13.647,-22.695,23,.983],
-    ['Cypress',16.624,-23.741,-117,1.296]]);
+  pen.grove([['Briar apple',6.829,4.338,30,.988,1.059]]);
   pen.edge('Crab rose',5.263,3.313,-41,.853);
   pen.edge('Rope coil',6.733,1.711,138,1.126);
   pen.edge('Lost basket',7.29,1.839,24,1.036);
@@ -262,11 +245,7 @@ function scoutApproach({kit,bend,alder,vein,herb,flowers,edge,berry}){
   // The climb out of the brook frames the watch. Keep the first view
   // of the gate open across low pasture. Tracks break toward the thicket.
   const hill=bend('timber',25,24);
-  hill.grove([['Cypress',-17.441,19.608,71,1.102],['Cypress',-15.164,17.989,52,1.308],
-    ['WindOak',-9.823,24.931,-104,1.664,1.097],['River birch',-9.584,8.447,51,.924],
-    ['HillOak',-24.698,1.278,134,1.564],['Briar apple',11.182,1.034,61,1.163],
-    ['River birch',9.612,4.246,-146,1.371],['River birch',11.386,6.747,3,1.132],
-    ['WindOak',17.681,-10.738,118,1.589],['Cypress',22.113,-14.116,11,1.068]]);
+  hill.grove([['WindOak',-39.361,29.882,-102,2.361,1.06],['Briar apple',18.182,1.034,61,1.294]]);
   hill.edge('Marl',-8.319,23.149,84,[1.142,.657,1.184],-.273);
   hill.edge('Moss slab',-6.241,21.955,76,.973);
   hill.edge('Scree',-4.59,21.46,-18,1.078);
@@ -374,7 +353,7 @@ function grainRoad({bend,alder,vein,herb,berry,flowers,edge}){
   gate.grove([['Briar apple',-6.541,-1.778,-25,.914,1.116],
     ['River birch',-7.527,-4.165,61,.724],['River birch',-8.922,-2.671,-35,.958],
     ['Pasture oak',16.942,-22.432,-127,1.16],['WaysideOak',23.843,-13.21,114,1.142],
-    ['WindOak',-16.606,-26.481,31,1.31]]);
+    ['WindOak',-31.686,-33.481,31,1.761]]);
   gate.edge('Wool hurdles',-6.191,-6.984,104,1.091);
   gate.edge('Sheaf',-5.73,-5.029,-12,1.043);
   gate.edge('Sheaf',-5.394,-5.916,74,.884);

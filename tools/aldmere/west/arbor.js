@@ -488,10 +488,18 @@ function greenhollowTree(name){
     ])crown(...pad);
   }else return null;
   if(tree.kind==='oak'){
-    const w=name==='HillOak'?.81:name==='WaysideOak'?.835:name==='WindOak'?.866:.9;
+    // The field oaks show a band of sky under the long, low branches.
+    // Carry the stems and their crowns up by the same amount, keeping
+    // the roots seated. Some knots are shared by adjoining limbs.
+    if(!tree.palette){
+      const lift=name==='WindOak'?.389:.221;
+      const knots=new Set(branches.flatMap(b=>b.points).concat(crowns));
+      for(const p of knots)p[1]+=lift*Math.max(0,Math.min(1,(p[1]-.34)/1.94));
+    }
+    const w=name==='HillOak'?.957:name==='WaysideOak'?.982:name==='WindOak'?1.043:.983;
     for(const q of crowns){
       q[3]*=w;
-      q[4]*=name==='Oak'?.819:.935;
+      q[4]*=tree.palette?(name==='Oak'?.821:.918):1.046;
       q[5]*=w;
     }
   }

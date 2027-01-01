@@ -1,8 +1,9 @@
-// Paint in groups, not confetti. The same four masks are used across
-// every broadleaf. Values are light and shade, not a second green tint.
-function greenhollowPaint(){
+// One set of leaves for the footpath, meadow and ridge. Large sprays
+// carry the silhouette. The outer shoots add a handful of lobes up close.
+// Atlas channels encode value and coverage, leaving hue to the tree.
+function greenhollowPaint(sprigs){
   const atlas=document.createElement('canvas'),bark=document.createElement('canvas');
-  atlas.width=atlas.height=1024;bark.width=bark.height=512;
+  atlas.width=2048;atlas.height=1024;bark.width=bark.height=512;
   const g=atlas.getContext('2d'),ink=bark.getContext('2d');
   let seed=31;
   function roll(){seed=seed*16807%2147483647;return seed/2147483647;}
@@ -24,67 +25,105 @@ function greenhollowPaint(){
     g.beginPath();g.moveTo(-.02,.04);g.lineTo(.05,.35);g.lineTo(-.03,.82);
     g.lineTo(-.04,.47);g.closePath();g.fill();g.restore();
   }
-  function spray(x,y,a,r,tone,n){
-    g.save();g.translate(x,y);g.rotate(a);
-    for(let i=n;i>=0;i--){
-      for(const sign of i?[1,-1]:[1]){
-        const t=sign*i/n;
-        const h=r*(.93-.27*Math.abs(t)+roll()*.16);
-        leaf(-t*r*.25,0,t*(.83+roll()*.27),h,h*(.21+roll()*.12),tone+roll()*55-26);
-      }
-    }
-    g.restore();
-  }
   function tile(i,fn){
     // Three's canvas texture starts at the lower left.
-    g.save();g.translate(i%2*512,i<2?512:0);g.beginPath();g.rect(0,0,512,512);g.clip();
+    g.save();g.translate((i>3?1024:0)+i%2*512,i%4<2?512:0);g.beginPath();g.rect(0,0,512,512);g.clip();
     fn();g.restore();
   }
+  // Use the original painted oak and the tooth-edged birch from the
+  // field kit. Keep the darker gaps below the sunlit leaves. A pair of
+  // different crops avoids a repeated diagonal along a whole bough.
+  const half=sprigs.naturalWidth/2;
+  function branch(x,y,w,h,lean=0,mirror=false,birch=false){
+    g.save();g.translate(x,y);g.rotate(lean);if(mirror)g.scale(-1,1);
+    g.drawImage(sprigs,birch?0:half,0,half,half,-w/2,-h/2,w,h);g.restore();
+  }
   tile(0,()=>{
-    g.fillStyle=grey(137);g.beginPath();g.arc(256,256,174,0,Math.PI*2);g.fill();
-    for(let i=0;i<26;i++){
-      const a=i*2.4,r=151*Math.sqrt(1-i/26);
-      spray(256+Math.sin(a)*r,256+Math.cos(a)*r,-a,84+roll()*29,139+roll()*49,3);
-    }
+    // A shadowed underskirt. Keep the centre solid, then break its
+    // perimeter into tapered hands visible between the forks.
+    g.fillStyle=grey(126);g.beginPath();g.ellipse(255,259,116,132,.36,0,Math.PI*2);g.fill();
+    branch(218,192,365,301,-.58);
+    branch(340,289,314,343,1.51,true);
+    branch(197,344,366,339,3.54);
   });
-  // Fruiting shoots turn out of the crown at different angles. Use
-  // broad outer leaves and a few shorter pairs to break the outline.
-  function shoot(x,y,a,h,tone){
-    g.save();g.translate(x,y);g.rotate(a);
-    for(const sign of [1,-1]){
-      leaf(-sign*h*.081,h*.385,sign*(.45+roll()*.34),h*(.57+roll()*.15),h*.19,tone-31+roll()*25);
+  tile(1,()=>branch(255,252,492,497));
+  tile(4,()=>branch(254,253,488,487,.02,false,true));
+  tile(6,()=>{
+    branch(323,254,344,343,-.16,true);
+    branch(182,265,338,404,.14);
+    branch(287,195,289,302,.16,true);
+  });
+
+  // Short terminal shoots. The notches, veins and folded sunny edges
+  // remain visible under a crown even when most of it is in shadow.
+  function lobe(x,y,turn,length,width,tone){
+    g.save();g.translate(x,y);g.rotate(turn);g.scale(width,length);
+    for(const side of [-1,1]){
+      g.save();g.scale(side,1);g.beginPath();g.moveTo(-.016,.028);
+      g.bezierCurveTo(.22,.18,.81,.092,.718,.262);
+      g.bezierCurveTo(.642,.364,.281,.344,.614,.381);
+      g.bezierCurveTo(1.18,.414,1.064,.583,.658,.604);
+      g.bezierCurveTo(.48,.634,.935,.624,.823,.748);
+      g.bezierCurveTo(.723,.85,.348,.771,.384,.871);
+      g.quadraticCurveTo(.431,.945,0,1);g.lineTo(-.018,.391);
+      const light=g.createLinearGradient(.031,.114,.391,.923);
+      light.addColorStop(0,grey(tone-27+side*14));light.addColorStop(.7,grey(tone+side*13));
+      light.addColorStop(1,grey(tone+15+side*11));g.fillStyle=light;g.fill();g.restore();
     }
-    leaf(.05*h,.35*h,.13,h*.71,h*.218,tone+roll()*22);
-    for(const sign of [1,-1]){
-      leaf(-sign*h*.14,h*.19,sign*(.77+roll()*.23),h*(.51+roll()*.18),h*.18,tone-17+roll()*39);
+    g.fillStyle=grey(tone+36);
+    g.beginPath();g.moveTo(0,.02);g.lineTo(.036,.426);g.lineTo(0,.88);g.lineTo(-.033,.3);g.fill();
+    for(const sign of [-1,1])for(const [t,r] of [[.2,.485],[.351,.685],[.56,.513]]){
+      g.beginPath();g.moveTo(0,t);g.lineTo(sign*r,t+.113);g.lineTo(0,t+.031);g.fill();
     }
-    leaf(h*.061,-h*.08,-.19,h*.72,h*.211,tone+28);
     g.restore();
   }
-  tile(1,()=>{
-    g.fillStyle=grey(111);g.beginPath();g.ellipse(255,217,159,149,0,0,Math.PI*2);g.fill();
-    shoot(135,225,.24,184,127);shoot(258,214,-.04,237,136);shoot(382,202,-.071,198,140);
-    shoot(175,268,.014,150,156);shoot(330,286,-.23,140,146);
-    shoot(345,136,-.504,148,164);shoot(208,167,.48,193,175);shoot(311,162,.018,176,184);
-    shoot(148,72,.207,143,174);shoot(302,110,-.68,137,199);
-    shoot(197,38,-.11,148,204);shoot(284,33,-.077,129,220);
-  });
   tile(2,()=>{
-    shoot(179,188,.039,197,147);shoot(281,146,-.312,221,159);
-    shoot(251,248,.042,186,169);shoot(212,121,.384,147,194);
-    shoot(262,51,-.45,164,201);shoot(205,47,.217,146,215);
+    lobe(262,64, .934,252,81,134);lobe(214,64,-1.01,241,77,146);
+    lobe(265,119,-.614,298,92,133);lobe(233,122,.677,316,96,164);
+    lobe(246,114,-.084,354,101,178);lobe(261,65,.431,282,73,206);
+    lobe(242,64,-.719,244,78,191);
   });
+  // The pear mass stays in bloom at every distance. The few dimensional
+  // flowers that grow from the tips are reserved for the nearest tree.
+  function raceme(x,y,r){
+    for(let j=0;j<13;j++){
+      const a=2.39996*j,d=.228*r*Math.sqrt(j),radius=r*(.194+roll()*.161);
+      g.save();g.translate(x+Math.cos(a)*d,y+Math.sin(a)*d*.73);
+      g.scale(radius,radius);g.rotate(a);
+      const tone=135+36*(1-j/13)+roll()*46;
+      for(let k=0;k<5;k++){
+        g.rotate(Math.PI*.4);g.beginPath();
+        g.moveTo(0,0);g.bezierCurveTo(-.754,.35,-.42,1.23,.018,.937);
+        g.bezierCurveTo(.417,1.228,.728,.402,0,0);
+        g.fillStyle=grey(tone+k*4.13);g.fill();
+      }
+      g.beginPath();g.arc(0,0,.224,0,Math.PI*2);g.fillStyle=grey(106);g.fill();g.restore();
+    }
+  }
+  tile(5,()=>{
+    for(const p of [[104,272,61],[177,362,59],[345,348,72],[306,227,96],
+      [147,181,63],[209,105,66],[376,143,41],[229,281,73]])raceme(...p);
+  });
+  tile(7,()=>{raceme(273,286,141);raceme(138,186,81);raceme(319,144,63);});
+  const value=g.getImageData(0,0,atlas.width,atlas.height);
+  for(let i=0;i<value.data.length;i+=4){
+    const p=value.data;
+    if(!p[i+3]||p[i]===p[i+1]&&p[i]===p[i+2])continue;
+    const v=25+.582*p[i+1]+.407*p[i];
+    p[i]=p[i+1]=p[i+2]=v;
+  }
+  g.putImageData(value,0,0);
   tile(3,()=>{
     for(let i=0;i<29;i++)leaf(254,89,(i-14)*.062,400-Math.abs(i-14)*16-roll()*63,37,131+roll()*78);
     for(let i=0;i<17;i++)leaf(248,47,(i-8)*.13,241-Math.abs(i-8)*8,31,164+roll()*55);
   });
   // Soft tapered brushstrokes, painted in cylindrical coordinates along
   // the growth direction so that the grain bends with each fork.
-  ink.fillStyle=grey(161);ink.fillRect(0,0,512,512);
+  ink.fillStyle=grey(158);ink.fillRect(0,0,512,512);
   for(let i=0;i<165;i++){
     const start=roll()*512,top=roll()*512,h=69+roll()*327;
-    const w=i<44?9+roll()*36:1+roll()*13;
-    const shade=grey((i%4===0?31:87)+roll()*132);
+    const w=i<44?7+roll()*28:1+roll()*9;
+    const shade=grey(i%5===0?222+roll()*32:i%4===0?51+roll()*53:82+roll()*120);
     for(const dx of [-512,0,512])for(const dy of [0,-512]){
       ink.beginPath();
       for(const side of [-1,1])for(let j=0;j<=14;j++){
@@ -97,10 +136,10 @@ function greenhollowPaint(){
   }
   // Tapered splits and the pale lip of a healed knot. Leave stretches
   // of quiet bark between them. The tile wraps around each limb.
-  ink.globalAlpha=.57;
-  for(const [x,y,w,h] of [[83,282,17,66],[333,135,13,37],[426,386,9,26]]){
+  ink.globalAlpha=.41;
+  for(const [x,y,w,h] of [[83,282,8.75,63],[337,134,6,37],[426,386,4.23,23]]){
     ink.save();ink.translate(x,y);ink.rotate(-.13);
-    for(const [size,tone] of [[1.51,98],[1.08,217],[.89,76],[.75,181],[.47,54]]){
+    for(const [size,tone] of [[1.37,201],[1.04,98],[.81,197],[.5,61]]){
       ink.beginPath();ink.moveTo(w*size*.57,-h*size);
       ink.bezierCurveTo(w*size*1.69,-h*size*.18,w*.67,h*size,0,h*size);
       ink.bezierCurveTo(-w*size*1.46,h*size*.09,-w*size*.76,-h*size*.51,w*size*.57,-h*size);
@@ -131,11 +170,12 @@ function greenhollowBuffers(tree,level){
   };
 }
 function greenhollowGrove(T,land,art,foliage){
-  const {atlas,bark}=greenhollowPaint();
+  const {atlas,bark}=greenhollowPaint(art.sprigs);
   const leaves=new T.CanvasTexture(atlas),grain=new T.CanvasTexture(bark);
   // Average colour and coverage together in the mip chain. Recover
   // the colour after sampling, so sky-facing leaves have no black rim.
   leaves.premultiplyAlpha=true;
+  leaves.anisotropy=4;grain.anisotropy=4;
   grain.wrapS=grain.wrapT=T.RepeatWrapping;
   const view=new T.Vector4(),models=new Map(),sources=new Map();
   const material=new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true});
@@ -206,8 +246,12 @@ function greenhollowGrove(T,land,art,foliage){
           diffuseColor.a=smoothstep(.45-edge-.001,.45+edge+.001,paint.a);
           if(diffuseColor.a<=.0)discard;
         `:'if(paint.a<.45)discard;'}
-        diffuseColor.rgb*=max(.19,1.59*paint.g/max(paint.a,.01)-.058);
-        diffuseColor.rgb*=vec3(1.+.29*bough.w,1.+.085*bough.w,1.-.158*bough.w);
+        float value=paint.g/max(paint.a,.01);
+        diffuseColor.rgb*=max(.19,1.59*value-.058);
+        // Gold on the lit face of each leaf, deep olive in the folds.
+        float rim=smoothstep(.57,.98,value)*smoothstep(.119,.27,diffuseColor.g);
+        diffuseColor.rgb*=vec3(1.+.247*rim,1.+.064*rim,1.-.117*rim);
+        diffuseColor.rgb*=vec3(1.+.147*bough.w,1.+.048*bough.w,1.-.097*bough.w);
       }else if(bough.z>-.5){
         float stroke=texture2D(trunkBrush,bough.xy).g;
         diffuseColor.rgb*=max(.32,1.67*stroke-.071);
@@ -223,6 +267,14 @@ function greenhollowGrove(T,land,art,foliage){
       normal*=faceDirection;
     `).replace('#include <opaque_fragment>',`
       outgoingLight+=diffuseColor.rgb*(bough.z>1.5?.167:bough.z<-.5?.4:.071);
+      #if NUM_DIR_LIGHTS > 0
+        if(abs(bough.z)<.5){
+          // Broad reflected warmth on the sunward shoulders and roots.
+          // Let the natural shadow of the forks carry through the sheen.
+          float face=smoothstep(.04,.93,dot(normal,directionalLights[0].direction));
+          outgoingLight+=outgoingLight*vec3(.546,.369,.134)*face;
+        }
+      #endif
       #include <opaque_fragment>
     `).replace('#include <fog_fragment>',`
       // Keep a little local colour at the treeline. A solid patch of

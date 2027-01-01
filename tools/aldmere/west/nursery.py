@@ -37,8 +37,14 @@ def bake(path):
             page = browser.new_page()
             page.context.set_offline(True)
             page.add_script_tag(content=(HERE / 'grove.js').read_text())
+            source = HERE.parents[1] / 'fieldwalks/concepts/leafwork.png'
             for name, data in page.evaluate(
-                'Object.entries(greenhollowPaint()).map(([k,canvas])=>[k,canvas.toDataURL()])'
+                """async url=>{
+                    const sprigs=new Image();
+                    sprigs.src=url;
+                    await sprigs.decode();
+                    return Object.entries(greenhollowPaint(sprigs)).map(([k,c])=>[k,c.toDataURL()]);
+                }""", 'data:image/png;base64,' + base64.b64encode(source.read_bytes()).decode('ascii')
             ):
                 (Path(working) / (name + '.png')).write_bytes(base64.b64decode(data.split(',')[1]))
             browser.close()

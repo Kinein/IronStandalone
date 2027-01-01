@@ -47,8 +47,8 @@ function readPlan(html){
 }
 function makeSurvey(prior,pack){
   const {map,land,anchors,route}=pack,{zones,sites,bridges}=map,byId=id=>zones.find(z=>z.id===id);
-  const roads=map.roads.map(r=>({...r,width:r.minor?4.3:6.9}));
-  const foot=route.tracks.map(r=>({...r,width:r.branch?1.76:2.36}));
+  const roads=map.roads.map(r=>({...r,width:r.width??(r.minor?4.3:6.9)}));
+  const foot=route.tracks.map(r=>({...r,width:r.width??(r.branch?1.76:2.36)}));
   // Bind the old crossing to the Lodge-to-Oakheart line. The crossing
   // itself already has a hand-built path, two fords and a ridge stair.
   const final=foot.find(t=>t.points[0][0]===-3586);

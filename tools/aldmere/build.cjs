@@ -44,6 +44,7 @@ function build(repack=false) {
     (key,v)=>typeof v==='number'?Math.round(v*1000)/1000:v);
   const parts = {'THREE': '/*three@'+version+'*/"'+engine+'"', LICENSE:read('THREE-LICENSE.txt'),
     WEST:'/*western@1*/"'+encode(west)+'"',GROUND:jpeg('causeway'),CLOUDS:jpeg('clouds-study'),
+    LEAVES:fs.readFileSync(file('../fieldwalks/concepts/leafwork.png')).toString('base64'),
     ROAD:read('west/path.js'),WESTERN:read('west/terrain.js'),WALK:read('west/walk.js'),ROADSIDE:read('west/roadside.js'),
     FIELD_LAYOUT:read('west/field-layout.js'),FIELD_SITES:read('west/field-sites.js'),PLACEMENT:read('west/placement.js'),
     PASTURE:read('west/pathsheet.js')+'\n'+read('west/hollowbank.js')+'\n'+read('west/waterway.js')+'\n'+read('west/lanes.js')+'\n'+read('west/uplands.js')+'\n'+read('west/byways.js')+'\n'+read('west/valley.js')+'\n'+read('west/greenhollow.js'), MEADOW:read('west/meadow.js'),FOLIAGE:['foliage','arbor','sapwood','grove'].map(id=>read('west/'+id+'.js')).join('\n'),SCENERY:read('west/stream.js')+'\n'+read('west/scenery.js'),

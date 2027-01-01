@@ -288,9 +288,11 @@ function makeLand(map,anchors,trails=[]){
 // The two-metre lattice deliberately matches the player's collision surface.
 function hollowbrook(){
   const x=-5452.36,z=-3332,heading=-4.5,deckY=65.59;
+  // One socket for the timbers, the rail and the surface underfoot.
+  const bridge=[1.71,1.16,1.58];
   const knots=[[23,5.6,1.3],[18,6.1,2.38],[12.5,4.31,1.91],[9.1,2.9,1.87],
-    [6.8,2.26,3.54],[4.3,.96,2.89],[.3,.03,2.12],[-4,.36,2.23],
-    [-9,1.33,1.91],[-14,-.27,2.74],[-18,-4.58,2.33],[-18.6,-10,1.88],
+    [6.8,2.26,3.95],[4.3,.96,3.67],[.3,.03,3.54],[-4,.36,3.38],
+    [-9,1.33,2.87],[-14,-.27,2.91],[-18,-4.58,2.33],[-18.6,-10,1.88],
     [-20.4,-13.1,1.92],[-25,-15.7,2.65],[-29.12,-19.57,2.094],[-31,-26.91,2.36],
     [-34.4,-32.8,1.74],[-40.3,-35.6,2.45],[-43.37,-39.42,3.12],
     [-44,-44.75,5.38],[-48.97,-49.74,7.276],[-54.9,-51,4.61]];
@@ -298,7 +300,7 @@ function hollowbrook(){
     const [u,v,w]=knots[i],dx=a-u,dz=b-v;
     return {u,v,w,dx,dz,dr:r-w,q:1/(dx*dx+dz*dz)};
   });
-  const inReach=(a,b)=>a>x-66&&a<x+52&&b>z-65&&b<z+22;
+  const inReach=(a,b)=>a>x-66&&a<x+65&&b>z-65&&b<z+29;
   const cap=t=>t<0?0:t>1?1:t;
   const ease=t=>(t=cap(t),t*t*(3-2*t));
   function bank(a,b){
@@ -327,9 +329,9 @@ function hollowbrook(){
   const sin=Math.sin(heading*Math.PI/180),cos=Math.cos(heading*Math.PI/180);
   // A second crossing to the flowers below the spring. The tops of
   // the exposed shingle use the same coordinates as the Blender stones.
-  const stones=[[3.026,-1.23,1.07,-23,.097],[3.32,-.292,.974,41,.127],
-    [3.515,.512,.838,78,.083],[3.48,1.439,1.131,-31,.117],[3.749,2.367,.849,41,.065],
-    [4.041,3.271,.98,73,.147]];
+  const stones=[[3.621,-2.65,1.04,17,.088],[3.97,-1.76,1.07,-23,.097],[4.17,-.829,.974,41,.127],
+    [4.288,.108,.92,78,.083],[4.4,1.119,1.131,-31,.117],[4.638,2.162,.879,41,.065],
+    [4.828,3.065,.98,73,.147],[5.16,4.037,1.062,-71,.177],[5.22,4.981,.974,28,.208]];
   function deck(a,b,from){
     if(from!=null&&hoist.near(a,b,5))return highHoist(a,b,from);
     if(from!=null&&tower.near(a,b,5))return highTower(a,b,from);
@@ -337,12 +339,12 @@ function hollowbrook(){
     if(from!=null&&log.near(a,b,11))return highPath(a,b,from);
     if(from!=null&&arch.near(a,b,19))return highRace(a,b,from);
     const dx=a-x,dz=b-z;
-    if(dx>2.31&&dx<4.8&&dz>-2&&dz<4.1){
+    if(dx>2.85&&dx<5.98&&dz>-3.47&&dz<5.73){
       for(const [u,v,k,,h] of stones)if((dx-u)**2+(dz-v)**2<(.581*k)**2)return stage(x+u,z+v)+h;
     }
-    if(Math.abs(dx)>1.57||Math.abs(dz)>3.2)return;
-    const u=Math.abs(dx*cos-dz*sin),v=Math.abs(dx*sin+dz*cos);
-    if(u<1.173&&v<3.12)return deckY-.088*ease((v-2.5)/.62);
+    if(Math.abs(dx)>2.6||Math.abs(dz)>5.22)return;
+    const u=Math.abs(dx*cos-dz*sin)/bridge[0],v=Math.abs(dx*sin+dz*cos)/bridge[2];
+    if(u<1.173&&v<3.12)return deckY-.088*bridge[1]*ease((v-2.5)/.62);
   }
   // Carve a traversable bench across the natural 1 in 2 cross-slope.
   // Keep the rise along the path and feather into the untouched flanks.
@@ -506,10 +508,15 @@ function hollowbrook(){
   }
   // Bramble Watch is a T. The short head looks out over the gate,
   // the longer limb rests against the intact wall of the high pier.
-  const watch=Object.assign(frame(-5484.1,-3234.49,136),{
-    y:68.82,walk:5.544,stair:{mesh:'Watch stair'},gallery:{mesh:'Watch trestle'},roof:{mesh:'Watch canopy'}
-  });
-  const stairRise=u=>Math.max(0,Math.min(watch.walk,(u+16.45)*.55));
+  // Keep the stair, arch, balcony and coffer in the same scaled frame.
+  // Horizontal run grows more than the rise so each step stays gentle.
+  const gate=frame(-5484.1,-3234.49,136),span=1.79,rise=1.26,depth=1.31;
+  const watch={...gate,span,rise,depth,loc:(u,v)=>gate.loc(u*span,v*depth),
+    u:(a,b)=>gate.u(a,b)/span,v:(a,b)=>gate.v(a,b)/depth,
+    near:(a,b,r)=>gate.near(a,b,r*span),
+    y:68.82,walk:5.544*rise,stair:{mesh:'Watch stair'},gallery:{mesh:'Watch trestle'},roof:{mesh:'Watch canopy'}
+  };
+  const stairRise=u=>Math.max(0,Math.min(watch.walk,(u+16.45)*.55*rise));
   function onWatch(u,v){
     return u>=-6.2&&u<=3.64&&v>1.828&&v<4.508||Math.abs(u)<1.17&&v> -1.768&&v<1.871;
   }
@@ -533,7 +540,7 @@ function hollowbrook(){
       // vaulted, including a jump from downhill onto the first steps.
       const rise=stairRise(u);
       const side=Math.abs(Math.abs(v-3.18)-1.12)<.116+pad;
-      if(h<rise+(side?.854:view?0:-.64)||feet==null&&!view)return watch.stair;
+      if(h<rise+(side?.854*watch.rise:view?0:-.64)||feet==null&&!view)return watch.stair;
     }
     const above=h-watch.walk;
     if(above<-.458){
@@ -547,11 +554,11 @@ function hollowbrook(){
     }
     if(view&&onWatch(u,v)&&above<.094)return watch.gallery;
     if(u> -6.614&&u< -1.692&&v>1.314&&v<5.048){
-      if(view&&above>2.376&&above<4.63-.824*Math.abs(v-3.16))return watch.roof;
-      if(above<2.786&&Math.abs(Math.abs(v-3.18)-1.126)<.142+pad&&
+      if(view&&above>2.376*rise&&above<(4.63-.824*Math.abs(v-3.16))*rise)return watch.roof;
+      if(above<2.786*rise&&Math.abs(Math.abs(v-3.18)-1.126)<.142+pad&&
         Math.abs(Math.abs(u+4.153)-1.837)<.14+pad)return watch.roof;
     }
-    if(above>.882)return;
+    if(above>.882*rise)return;
     const d=.105+pad;
     if(u> -6.221&&u<3.632&&Math.abs(v-4.327)<d||
        v>1.931&&v<4.346&&Math.abs(u-3.455)<d||
@@ -686,8 +693,22 @@ function hollowbrook(){
     const length=list=>list.slice(1).reduce((d,[x,z],k)=>d+Math.hypot(x-list[k][0],z-list[k][1]),0);
     for(let v=46;v>=-26;v-=2)way.push(lane.loc(lane.centre(v),v));
     way.push(old.at(-1));
-    road.detour=length(way)-length(old);
+    // The wagon wheels take the hollow, bend around the baked bank
+    // and rise again to the press. Keep the oven, village and entrance
+    // tangents on their sockets. The atlas and the walk use these bends.
+    const before=length(points);
+    // Stay on the old alignment at the trail orchard (points 13–15).
+    // The trees, encounter and discovery on this verge share a save key.
+    const bends=[[0,0],[3,0],[6,-7.29],[8,0],[9,-4.22],[10,1.68],
+      [11,2.816],[12,1.879],[13,0],[15,0],[17,4.731],[19,0],
+      [20,0],[22,-5.86],[24,0],[25,0],[27,-5.062],[30,0]];
+    for(let k=1;k<bends.length;k++){
+      const [a,from]=bends[k-1],[b,to]=bends[k];
+      for(let n=a;n<b&&n<i;n++)points[n][1]+=from+(to-from)*ease((n-a)/(b-a));
+    }
     points.splice(i,j+1-i,...way);
+    road.width=6.74;
+    road.detour=length(points)-before;
   };
   function hollowWay(a,b,h){
     const u=lane.u(a,b),v=lane.v(a,b),x=u-lane.centre(v);
@@ -705,12 +726,33 @@ function hollowbrook(){
   // A level, trampled shelf on the grain road. One frame and one sill
   // height for all the removable pieces under the awning.
   const oven=Object.assign(frame(-5357.11875,-3554.37338,-42.555),{y:76.456});
-  const refined=(a,b)=>lane.near(a,b,65)||oven.near(a,b,13)||inReach(a,b)||onRidge(a,b)||mark(a,b)||apron(a,b)||log.near(a,b,28)||arch.near(a,b,63);
-  const fineTile=(a,b)=>Math.abs(a-x)<170&&Math.abs(b-z)<170||
+  // Cut a shelf into the descent. The lane falls towards the fold,
+  // but its shoulders are close to level across a wagon's axle.
+  const slope=(a,b)=>a> -5546&&a< -5501&&b> -3523&&b< -3452;
+  const rib=[[-3524,-5523.66,83.15],[-3504,-5526.03,81.12],[-3491,-5527,79.21],
+    [-3485,-5526.39,77.93],[-3479,-5524.82,76.29],[-3473,-5522.69,74.41],
+    [-3460,-5517,69.92],[-3451,-5513,68.06]];
+  function bankRoad(a,b,h){
+    let k=1;
+    while(rib[k][0]<b)k++;
+    const [z,x,y]=rib[k-1],[v,u,t]=rib[k],mix=(b-z)/(v-z);
+    // Give the uphill verge room to meet the pasture. A narrow, crowned
+    // cut here left a steep bank through the boar run above the pens.
+    const off=a-(x+(u-x)*mix),edge=1-ease((Math.abs(off)-2.03)/(off<0?12.4:8.31));
+    const center=y+(t-y)*mix-.032*off-.013*off*Math.abs(off);
+    return h+(center-h)*edge*ease((b+3523)/14)*ease((-3452-b)/11);
+  }
+  const refined=(a,b)=>slope(a,b)||watch.near(a,b,22)||lane.near(a,b,65)||oven.near(a,b,13)||inReach(a,b)||onRidge(a,b)||mark(a,b)||apron(a,b)||log.near(a,b,28)||arch.near(a,b,63);
+  const fineTile=(a,b)=>slope(a,b)||Math.abs(a-x)<170&&Math.abs(b-z)<170||
     Math.abs(a-ridge.x)<164&&Math.abs(b-ridge.z)<164||
     Math.abs(a+4900)<165&&Math.abs(b+2957)<165||
     lane.near(a,b,174)||oven.near(a,b,146)||log.near(a,b,157)||arch.near(a,b,194)||ledges.some(p=>Math.abs(a-p.x)<166&&Math.abs(b-p.z)<166);
   function cut(a,b,h){
+    if(slope(a,b))return bankRoad(a,b,h);
+    if(watch.near(a,b,22)){
+      const u=watch.u(a,b),v=watch.v(a,b);
+      return h+(watch.y-h)*(1-ease((Math.abs(u+5.812)-12.341)/4.225))*(1-ease((Math.abs(v-1.88)-4.489)/6.27));
+    }
     if(lane.near(a,b,65))return hollowWay(a,b,h);
     if(oven.near(a,b,13)){
       const u=Math.abs(oven.u(a,b)+1.426),v=Math.abs(oven.v(a,b)-.179);
@@ -723,9 +765,14 @@ function hollowbrook(){
     const u=a-x,v=b-z;
     // The iron cut is an open bench in the same hill as the spring.
     // Leave room to stand below the rope, with a walk-up on either side.
-    if(u>23&&u<49){
-      const blend=ease((u-24.25)/5.8)*(1-ease((u-39.6)/8.5))*(1-ease((Math.abs(v-4.81)-5.8)/6.7));
-      const ledge=69.823+.054*(u-31)+.088*(v-3.634)+2.126*ease((u-34.56)/2.411);
+    if(u>18&&u<64){
+      const blend=ease((u-18)/10.21)*(1-ease((u-48.5)/15.35))*(1-ease((Math.abs(v-4.81)-8.4)/10.75));
+      // The worked wall has a steep face. The earthen return runs
+      // *around* it up the south end, out of the way of the hoist.
+      const rise=4.46*ease((u-36.23+.065*(v-4))/4.176);
+      const haul=ease((v-9.36)/6.814);
+      const floor=69.762+.041*(u-31)+.031*(v-3.634);
+      const ledge=floor+rise*(1-haul)+4.46*ease((u-29)/14.44)*haul;
       h+=(ledge-h)*blend;
     }
     const d=bank(a,b);
@@ -735,8 +782,8 @@ function hollowbrook(){
     let bed=stage(a,b)-depth+(.452+depth)*ease((d+1.23)/(1.958+width*.46));
     // Undercut the lip to keep the 2 m terrain triangles beneath the fall.
     bed-=.427*(1-ease((Math.abs(u-7.5)-1.28)/1.2))*(1-ease((d+.85)/1.63));
-    const apron=(1-ease((Math.abs(u)-1.9)/2.24))*ease((Math.abs(v)-1.29)/1.48);
-    bed+=(deckY-.112-bed)*apron;
+    const apron=(1-ease((Math.abs(u*cos-v*sin)-2.49)/1.36))*ease((Math.abs(u*sin+v*cos)-3.06)/1.383);
+    bed+=(deckY-.113-bed)*apron;
     return bed+(h-bed)*ease((d-1.15)/4.7);
   }
   function water(a,b){
@@ -755,6 +802,6 @@ function hollowbrook(){
         sample(u+2,v+2)*(i+j-1)+sample(u,v+2)*(1-i)+sample(u+2,v)*(1-j);
     };
   }
-  return {x,z,heading,deckY,deck,cut,stage,water,bank,inReach,refine,knots,stones,fineTile,cistern,poolY,spring,log,highSide,arch,basin,watch,tower,hoist,ladders,grip,oven,lane};
+  return {x,z,heading,bridge,deckY,deck,cut,stage,water,bank,inReach,refine,knots,stones,fineTile,cistern,poolY,spring,log,highSide,arch,basin,watch,tower,hoist,ladders,grip,oven,lane};
 }
 if(typeof module!=='undefined')module.exports=Object.assign(makeLand,{hash});

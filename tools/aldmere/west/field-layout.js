@@ -26,7 +26,7 @@ function westernLayout(route){
   }
   along(null,[
     // The wagon, the village slope and the river crossing.
-    ['first-oak','sunlace',67,-7.3,-24,0],
+    ['first-oak','sunlace',67,-9.17,-24,0],
     ['cart-cut','copper',256,9.3,18],
     ['orchard-stash','cache',483,-13.5,26,4],
     ['apple-fall','wallow',768,12.5,23],
@@ -64,7 +64,7 @@ function westernLayout(route){
   ]);
   along('Scout trail',[
     ['vanished-patrol','lookout',93,-8.4,8],
-    ['scout-bank','sunlace',328,7.9,11]
+    ['scout-bank','sunlace',328,13.43,11]
   ]);
   along('Boar run',[
     ['rooted-soil','wallow',210,9,17],

@@ -44,21 +44,33 @@ function westernStream(T,land,art,wakes){
       float wave=sin(p.y*7.7+1.36*w+p.x*.72+.58*t)*cos(3.21*along+1.84*t+w);
       float fleck=sin(14.62*p.y+sin(2.81*p.x)+.79*t)*cos(p.x*3.2+p.y*1.27+t);
       float glitter=smoothstep(.818,.99,.78*wave+.39*fleck);
-      float fall=smoothstep(6.91,7.97,p.x)*(1.-smoothstep(8.81,9.43,p.x));
+      float drop=p.x+.125*sin(5.3*p.y+.278*t)+.079*w;
+      float fall=smoothstep(6.87,7.62,drop)*(1.-smoothstep(8.79,9.64,drop));
       float ripple=max(1.-smoothstep(.0,1.3,abs(run-9.11)),1.-smoothstep(.0,1.56,abs(run-38.77)));
-      float race=sin(21.*p.y+2.7*w+sin(14.*p.x+12.*t))*.27+.58;
-      float froth=fall*max(.16,race*(.95+.366*sin(p.y*10.4+.22*w))+.24*wave)+ripple*max(.02,wave*.36+.18);
-      vec2 fan=vec2(p.x-7.22,p.y-2.67);
-      float splash=length(fan*vec2(1.31,.69));
-      froth+=smoothstep(.83,1.18,1.-splash*.5+.24*w+.6*fleck+.52*wave);
+      // Uneven curtains of glacial blue over the ledge. Short flashes
+      // run over the lip and break up into eddies before the stones.
+      float race=p.x+.99*t;
+      float seam=p.y+.132*sin(3.43*p.y+1.41*p.x)+.051*sin(7.7*race+p.y);
+      float streak=.5+.24*sin(5.63*seam)+.16*sin(13.23*seam+.72*w)+.10*sin(26.75*seam);
+      float broken=sin(14.03*race+seam*4.3+1.41*sin(6.34*seam));
+      float pour=smoothstep(.22,.91,streak+.131*broken);
+      float lip=1.-smoothstep(.0,.28,abs(drop-8.99));
+      float froth=fall*(.11+.35*pour+.095*broken)+lip*(.14+.27*pour);
+      froth+=ripple*max(.02,wave*.36+.18);
+      float toe=p.x-7.18+.16*w+.062*wave+.077*fleck;
+      float basin=1.-smoothstep(.02,.91+.371*streak,abs(toe));
+      froth+=basin*(.59+.21*streak+.27*wave+.15*fleck);
+      froth+=smoothstep(.11,.88,basin+.25*w+.22*fleck)*.17;
       float d=max(.0,wet+.015*w);
       float rimLine=(1.-smoothstep(.0,.055,d))*max(.0,.43+wave*.49);
       vec3 jade=mix(vec3(.103,.302,.174),vec3(.009,.131,.119),smoothstep(.0,.36,d));
       jade=mix(jade,vec3(.007,.048,.077),smoothstep(.39,.8,d));
       jade+=vec3(.009,.046,.026)*w+vec3(.016,.043,.039)*wave;
       jade+=rim*rim*vec3(.047,.094,.116);
+      jade=mix(jade,vec3(.11,.466,.532)+vec3(.21,.152,.19)*streak,fall*.91);
       // The shadow of the low timber deck breaks the band of sky.
-      jade*=1.-.59*(1.-smoothstep(.94,1.82,abs(p.x-.12))) * (1.-smoothstep(2.4,3.,abs(p.y)));
+      jade*=1.-.62*(1.-smoothstep(1.47,2.52,abs(p.x+.078*p.y-.19)))*
+        (1.-smoothstep(3.61,4.98,abs(p.y-.078*p.x)));
       float reflection=1.-smoothstep(16.,62.,farBank);
       if(pool>.41 && reflection>.0){
         for(int i=0;i<3;i++){
