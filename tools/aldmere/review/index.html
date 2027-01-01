@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>Aldmere · Art review</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="review.css">
+</head>
+<body>
+<header id="mast">
+  <div class="wordmark">
+    <svg width="48" height="38" viewBox="0 0 60 46" fill="currentColor" aria-hidden="true">
+      <path d="M30 43C27 32 21 29 13 28L9 23C19 24 23 26 26 29C23 22 13 22 8 20L4 14Q18 16 24 21C19 14 8 14 4 11L0 2C13 7 23 7 27 18C28 21 29 25 30 32C31 24 31 21 33 18C37 7 47 7 60 2L56 11C52 14 41 14 36 21Q42 16 56 14L52 20C47 22 37 22 34 29C37 26 41 24 51 23L47 28C39 29 33 32 30 43Z"/>
+      <path d="M30 2L33 9L30 16L27 9Z"/>
+    </svg>
+    <span>Aldmere</span><i></i><span class="eyebrow">Art review</span>
+  </div>
+  <div class="push"></div>
+  <button id="sync" class="sync flat" title="Where comments are saved"><i></i><span>Starting</span></button>
+  <button id="notes" aria-label="Notes" class="quiet" aria-controls="drawer" aria-expanded="false" title="Review comments (N)"><i data-icon="comments"></i><span>Notes</span><b id="total">0</b></button>
+  <button id="share" class="gold"><i data-icon="send"></i><span>Share notes</span></button>
+  <button id="help" class="flat square" title="Help and shortcuts (?)" aria-label="Help and shortcuts"><i data-icon="help"></i></button>
+</header>
+<div id="desk">
+<main id="main">
+  <div id="heading">
+    <div class="location">
+      <div class="eyebrow"><span id="region">Greenhollow</span><i></i><span id="counter"></span></div>
+      <h1 id="scene"></h1>
+      <button class="flat square" id="info" title="Artwork and camera sources" aria-label="Artwork and camera sources"><i data-icon="info"></i></button>
+    </div>
+    <div class="viewMode group" id="mode" role="group" aria-label="Comparison view">
+      <button data-view="pair" aria-pressed="true" title="Side by side (1)"><i data-icon="pair"></i>Pair</button>
+      <button data-view="wipe" aria-pressed="false" title="Drag a divider (2)"><i data-icon="wipe"></i>Wipe</button>
+      <button data-view="art" aria-pressed="false" title="View concept (3)">Concept</button>
+      <button data-view="game" aria-pressed="false" title="View game capture (4)">Game</button>
+    </div>
+    <button id="play" class="quiet" aria-label="Play here"><i data-icon="play"></i><span>Play here</span></button>
+  </div>
+  <div id="workspace" data-mode="pair" data-tool="pin">
+    <section id="art" class="cell" data-side="art">
+      <div class="photo-label">
+        <span class="key"><i></i>AI concept</span>
+        <label><span></span><i data-icon="chev"></i><select id="artChoice" aria-label="Choose ImageGen reference"></select></label>
+        <button class="flat square max" title="Enlarge concept" aria-label="Enlarge concept"><i data-icon="expand"></i></button>
+      </div>
+      <div class="pane" tabindex="0" role="application" aria-label="Concept image, click to mark or press Enter for a central pin"></div>
+    </section>
+    <section id="game" class="cell" data-side="game">
+      <div class="photo-label">
+        <span class="key"><i></i>Game capture</span>
+        <label><span></span><i data-icon="chev"></i><select id="gameChoice" aria-label="Choose game frame"></select></label>
+        <button id="hud" class="flat" aria-pressed="true" title="Toggle game interface (H)"><span class="switch"></span>HUD</button>
+        <button class="flat square max" title="Enlarge game" aria-label="Enlarge game"><i data-icon="expand"></i></button>
+      </div>
+      <div class="pane" tabindex="0" role="application" aria-label="Game image, click to mark or press Enter for a central pin"></div>
+    </section>
+    <div id="divider" tabindex="0" role="slider" aria-label="Concept and game divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><i data-icon="moveH"></i></div>
+    <div id="loading" role="status">Loading views…</div>
+  </div>
+  <div id="utilities">
+    <div class="hint"><span id="hint">Click either image to add a note</span></div>
+    <div class="tools" role="toolbar" aria-label="Marking tools">
+      <button data-tool="pin" title="Pin (P)" aria-label="Pin" aria-pressed="true"><i data-icon="pin"></i><span>Pin</span></button>
+      <button data-tool="oval" title="Circle an area (O)" aria-label="Circle an area"><i data-icon="circle"></i></button>
+      <button data-tool="arrow" title="Point an arrow (A)" aria-label="Arrow"><i data-icon="arrow"></i></button>
+      <button data-tool="pen" title="Draw freely (D)" aria-label="Draw"><i data-icon="pen"></i></button>
+      <button data-tool="pan" title="Pan (Space)" aria-label="Pan"><i data-icon="pan"></i></button>
+      <i></i>
+      <button id="undo" title="Undo (⌘Z)" aria-label="Undo" disabled><i data-icon="undo"></i></button>
+      <button id="redo" title="Redo (⇧⌘Z)" aria-label="Redo" disabled><i data-icon="redo"></i></button>
+      <i></i>
+      <button id="visibility" title="Show or hide marks (M)" aria-label="Show marks" aria-pressed="true"><i data-icon="eye"></i></button>
+    </div>
+    <div class="zoom">
+      <button id="out" title="Zoom out (−)" aria-label="Zoom out"><i data-icon="minus"></i></button>
+      <button id="percent" title="Fit images (0)">100%</button>
+      <button id="in" title="Zoom in (+)" aria-label="Zoom in"><i data-icon="plus"></i></button>
+      <button id="focus" title="Hide or restore filmstrip (F)" aria-label="Hide or restore filmstrip"><i data-icon="focus"></i></button>
+    </div>
+  </div>
+  <nav id="bottom" aria-label="Scenes">
+    <div id="navHead">
+      <div id="sections" role="group" aria-label="Scene groups"></div>
+      <button id="all" aria-label="All scenes" class="flat" title="All scenes (G)"><i data-icon="grid"></i>All scenes</button>
+    </div>
+    <div class="strip">
+      <button id="prev" aria-label="Previous scene" title="Previous scene (left arrow)"><i data-icon="left"></i></button>
+      <div id="thumbs"></div>
+      <button id="next" aria-label="Next scene" title="Next scene (right arrow)"><i data-icon="right"></i></button>
+    </div>
+  </nav>
+</main>
+<aside id="drawer" hidden>
+  <div class="row"><h2>Notes</h2><button class="flat square" data-close="drawer" aria-label="Close notes"><i data-icon="x"></i></button></div>
+  <div class="group" id="filters"><button data-filter="here" aria-pressed="true">This scene</button><button data-filter="all">All scenes</button></div>
+  <div id="noteList"></div>
+</aside>
+</div>
+<form id="composer" hidden>
+  <div class="row"><strong id="number"></strong><div id="editingImage"></div><button type="button" data-close="composer" class="flat square" title="Cancel" aria-label="Cancel"><i data-icon="x"></i></button></div>
+  <div id="feel" class="group" role="group" aria-label="Feedback type">
+    <button type="button" data-tone="note"><i></i>Note</button>
+    <button type="button" data-tone="keep"><i></i>Keep</button>
+    <button type="button" data-tone="change"><i></i>Change</button>
+  </div>
+  <textarea id="words" aria-label="Comment" maxlength="3000" rows="3" placeholder="What catches your eye?" required></textarea>
+  <div class="row">
+    <button id="remove" class="flat square" type="button" aria-label="Delete note" title="Delete note"><i data-icon="trash"></i></button>
+    <span class="push"></span><button type="button" class="flat" data-close="composer">Cancel</button><button id="submit" type="submit" class="gold" title="Save (⌘Enter)">Add note</button>
+  </div>
+</form>
+<dialog id="pop">
+  <div class="row"><h2 id="popTitle"></h2><button class="flat square" data-close="pop" aria-label="Close"><i data-icon="x"></i></button></div>
+  <div id="contents"></div>
+</dialog>
+<dialog id="playWindow">
+  <div class="playHead">
+    <strong id="playTitle"></strong><span class="helpLive">WASD to move · P to capture</span>
+    <span class="push"></span>
+    <button id="resetLive" aria-label="Reset" class="quiet" title="Reset to this camera"><i data-icon="reset"></i><span>Reset</span></button>
+    <button id="freeze" class="gold" aria-label="Capture view"><i data-icon="camera"></i><span>Capture view</span></button>
+    <button class="quiet" data-close="playWindow"><i data-icon="back"></i>Review</button>
+  </div>
+  <div id="gameMount"></div>
+  <div id="gameNotice" role="status"></div>
+</dialog>
+<div id="notice" role="status" hidden></div>
+<div id="paper"></div>
+<noscript>JavaScript is required for this review.</noscript>
+<script src="album.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+<script src="stage.js"></script>
+<script src="play.js"></script>
+</body></html>
